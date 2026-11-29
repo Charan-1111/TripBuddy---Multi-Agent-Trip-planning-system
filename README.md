@@ -14,7 +14,7 @@ Planning a trip usually requires checking many separate sources and manually coo
 Key capabilities include:
 
 - **Combined planning:** Creates flight, hotel, and day-by-day itinerary recommendations from one request.
-- **Location-aware departure options:** Uses the user's browser location to find the nearest scheduled airport in the Indian airport dataset.
+- **Location-aware airport matching:** Finds a nearby scheduled airport for the user's current location and can resolve a destination mentioned in the request to its nearest airport.
 - **Live flight information:** Uses AviationStack for route, schedule, terminal, gate, status, delay, and airport information.
 - **Hotel and destination research:** Uses Tavily to find recent web sources and snippets for hotels and destination recommendations.
 - **Structured itinerary generation:** Uses a Groq-hosted LLM to produce an itinerary that matches the application's Pydantic schema before presenting the final answer.
@@ -26,7 +26,7 @@ TripBuddy is intended as a planning assistant, not a booking engine. AviationSta
 ## Features
 
 - Travel request form and quick example prompts
-- Browser geolocation permission and nearest-airport lookup
+- Browser geolocation permission, nearest departure-airport lookup, and destination-to-nearest-airport lookup
 - FastAPI travel and health endpoints
 - LangGraph workflow with specialized flight, hotel, itinerary, and final-response agents
 - Groq LLM integration
@@ -111,6 +111,7 @@ TAVILY_API_KEY=replace_with_your_tavily_key
 AVIATIONSTACK_API_KEY=replace_with_your_aviationstack_key
 DATABASE_URL=postgresql://username:password@host:5432/database
 DEFAULT_ORIGIN_IATA=VGA
+LOCATION_API=https://nominatim.openstreetmap.org/search
 FRONTEND_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
@@ -124,6 +125,7 @@ Environment variable details:
 | `AVIATIONSTACK_API_KEY` | Yes | Authenticates live flight searches. |
 | `DATABASE_URL` | Yes | PostgreSQL connection used for LangGraph checkpoints. |
 | `DEFAULT_ORIGIN_IATA` | No | Fallback airport code; defaults to `VGA` if omitted. |
+| `LOCATION_API` | Yes for destination matching | Nominatim-compatible forward-geocoding endpoint used to turn a destination name into coordinates. |
 | `FRONTEND_ORIGINS` | No | Reserved for frontend-origin configuration; the current CORS middleware allows all origins. |
 | `NEXT_PUBLIC_API_URL` | Frontend/Docker | Backend URL embedded into the Next.js browser bundle. |
 | `PORT` | No | Backend server port; defaults to `8000`. |
@@ -228,8 +230,11 @@ A healthy API returns a status message. Visit `http://localhost:8000/docs` to vi
 flowchart LR
     U[Browser user] -->|Trip text and coordinates| UI[Next.js HomePage]
     UI -->|POST /api/travel| API[FastAPI travel handler]
-    API -->|Latitude and longitude| AIR[Nearest-airport lookup]
-    AIR -->|Origin IATA codes| LG[LangGraph workflow]
+    API -->|Browser latitude and longitude| AIR[Nearest scheduled airport lookup]
+    API -->|Destination text| EXTRACT[Destination extraction]
+    EXTRACT --> GEO[Forward geocoder]
+    GEO -->|Destination coordinates| AIR
+    AIR -->|Origin and destination IATA codes| LG[LangGraph workflow]
     LG --> FLIGHT[Flight agent]
     LG --> HOTEL[Hotel agent]
     FLIGHT -->|AviationStack| AVIA[AviationStack API]
@@ -264,13 +269,21 @@ The backend URL is resolved from `NEXT_PUBLIC_API_URL`, with `http://localhost:8
 
 `backend/server/application.py` creates the FastAPI app, loads airport data from `backend/india_airports.json`, opens a PostgreSQL connection, initializes `AsyncPostgresSaver`, and compiles the LangGraph workflow. Route registration and CORS middleware are handled by `backend/server/router.py`.
 
+#### Finding the nearest airport for a location
+
+The travel handler uses the browser's latitude and longitude to find the nearest scheduled airport with an IATA code in `backend/india_airports.json`. It calculates great-circle distance for each eligible airport and selects the nearest one for the departure airport.
+
+For a destination included in the user's message, the handler extracts the destination name, resolves it to coordinates through the configured `LOCATION_API` forward-geocoding endpoint, then applies the same nearest-airport search to those coordinates. The resulting destination IATA code is passed to the flight-search workflow. If the geocoder returns no matching location, no destination airport is supplied, so the flight tool can continue with its own route parsing and location-to-airport matching.
+
+`LOCATION_API` must be set for requests that include a destination to geocode. The example uses the Nominatim search endpoint; the backend sends requests with a `TripBuddy` User-Agent and applies connection and response timeouts.
+
 The main API endpoints are:
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | `GET` | `/health` | Verifies that the API process is running. |
 | `POST` | `/api/travel` | Generates a complete travel plan. |
-| `POST` | `/get/flights` | Returns the nearest scheduled airports for supplied coordinates. |
+| `POST` | `/get/flights` | Returns the nearest scheduled airport for supplied coordinates. |
 | `GET` | `/docs` | Displays interactive OpenAPI documentation. |
 
 ### Multi-agent LangGraph workflow
@@ -286,7 +299,7 @@ START
   -> END
 ```
 
-Shared state is defined in `backend/graph/state.py` and includes the original query, origin IATA codes, flight and hotel results, the structured itinerary, messages, and LLM call count.
+Shared state is defined in `backend/graph/state.py` and includes the original query, origin and resolved destination IATA codes, flight and hotel results, the structured itinerary, messages, and LLM call count.
 
 | Agent | Responsibility |
 | --- | --- |
