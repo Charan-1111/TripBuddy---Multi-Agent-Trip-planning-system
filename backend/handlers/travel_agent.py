@@ -26,6 +26,8 @@ async def travel_planner(request_data: TravelRequest, request : Request) -> Trav
                 }
             )
 
+        print(f"origin geolocation : {request_data.latitude}, {request_data.longitude}")
+
         nearest_aiports = find_nearby_airports((request_data.latitude, request_data.longitude), request.app.state.airports)
 
         origin_iatas = [
@@ -33,13 +35,17 @@ async def travel_planner(request_data: TravelRequest, request : Request) -> Trav
             for airport, _distance in nearest_aiports
         ]
 
+        print(f"origin airports : {origin_iatas}")
+
         destination_iata = None
         destination = extract_destination_from_query(user_message)
+        print("destination : ", destination)
         if destination:
             destination_coordinates = await get_geolocation_for_provided_place(
                 request.app.state.http_client,
                 destination,
             )
+            print(f"destination coordinates : {destination_coordinates}")
             if destination_coordinates:
                 nearest_destination_airports = find_nearby_airports(
                     destination_coordinates,
@@ -48,6 +54,8 @@ async def travel_planner(request_data: TravelRequest, request : Request) -> Trav
                 )
                 if nearest_destination_airports:
                     destination_iata = nearest_destination_airports[0][0].iata_code
+
+        print(f"destination iata : {destination_iata}")
 
         result = await run_travel_agent(
             request.app.state.travel_graph,

@@ -16,11 +16,11 @@ const initialProfile: SignupProfile = {
   whatsappUpdates: false,
   emailUpdates: false,
   termsAccepted: false,
-  selectedStyles: ["Nature & Serenity", "Heritage & Culture"],
-  dietary: "Pure Vegetarian",
-  pace: "Slow & Serene",
-  stay: "Heritage Havens & Homestays",
-  entourage: "Couple / 2 Adults",
+  selectedStyles: [],
+  dietary: "",
+  pace: "",
+  stay: "",
+  entourage: "",
   notice: "",
 };
 
