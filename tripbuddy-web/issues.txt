@@ -1,1 +1,2 @@
 - Text is very small in the webpage
+- icons are not proper
