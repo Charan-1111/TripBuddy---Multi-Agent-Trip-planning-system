@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import httpx
 from dotenv import load_dotenv
@@ -6,6 +7,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 LOCATION_API = os.getenv("LOCATION_API")
+logger = logging.getLogger(__name__)
 
 
 async def get_geolocation_for_provided_place(
@@ -36,21 +38,22 @@ async def main() -> None:
         try:
             coordinates = await get_geolocation_for_provided_place(client, "Srisailam")
         except httpx.ConnectTimeout:
-            print("Timed out while establishing a connection to Nominatim.")
+            logger.error("Timed out while establishing a connection to Nominatim.")
         except httpx.ReadTimeout:
-            print("Timed out while waiting for data from Nominatim.")
+            logger.error("Timed out while waiting for data from Nominatim.")
         except httpx.HTTPStatusError as exc:
-            print(f"Nominatim returned HTTP {exc.response.status_code}.")
+            logger.error("Nominatim returned HTTP %s.", exc.response.status_code)
         except httpx.RequestError as exc:
-            print(f"Request failed: {exc!r}")
+            logger.error("Request failed: %s", exc)
         else:
             if coordinates is None:
-                print("No matching location found.")
+                logger.info("No matching location found.")
                 return
 
             latitude, longitude = coordinates
-            print(f"Latitude: {latitude}, Longitude: {longitude}")
+            logger.info("Latitude: %s, Longitude: %s", latitude, longitude)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     asyncio.run(main())

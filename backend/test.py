@@ -24,10 +24,6 @@ class FindNearbyAirportsTest(unittest.TestCase):
             limit=2,
         )
 
-        print("=================")
-        print(nearby)
-        print("=================")
-
         self.assertEqual(
             [airport.iata_code for airport, _ in nearby],
             ["DEL", "BOM"],
