@@ -38,11 +38,11 @@ export function PersonalizationPreview({
         <div className="preference-preview-grid">
           <span>
             <small>Your pace</small>
-            <strong>{pace}</strong>
+            <strong>{pace || "Choose your travel pace"}</strong>
           </span>
           <span>
             <small>Stay inspiration</small>
-            <strong>{stay}</strong>
+            <strong>{stay || "Choose a stay style"}</strong>
           </span>
         </div>
       </div>
