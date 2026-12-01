@@ -14,7 +14,7 @@ func (app *Application) Routes() *fiber.App {
 	apiGroup := appServer.Group("/auth")
 
 	handler := handlers.NewHandler(app.log, app.store)
-
+	
 	apiGroup.Post("/signup", handler.SignUp)
 
 	return appServer
