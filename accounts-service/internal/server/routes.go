@@ -6,14 +6,16 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-func (app *Application) Routes() {
+func (app *Application) Routes() *fiber.App {
 	appServer := fiber.New()
 
 	// Add the middleware
 
 	apiGroup := appServer.Group("/auth")
 
-	handler := handlers.NewHandler(app.log)
+	handler := handlers.NewHandler(app.log, app.store)
 
 	apiGroup.Post("/signup", handler.SignUp)
+
+	return appServer
 }

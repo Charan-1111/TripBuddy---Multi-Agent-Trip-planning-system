@@ -1,0 +1,11 @@
+-- name : ACCOUNT_CREATION
+
+CREATE TABLE IF NOT EXISTS accounts (
+    user_id SERIAL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    terms_accepted BOOLEAN NOT NULL DEFAULT FALSE,
+    mobile_number VARCHAR(20),
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+)
