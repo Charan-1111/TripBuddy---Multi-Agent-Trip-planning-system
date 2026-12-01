@@ -6,21 +6,24 @@ import (
 )
 
 type Application struct {
-	log *log.Log
+	log   *log.Log
 	store store.StoreRepo
 }
 
-func NewApplication() *Application {
+func NewApplication() (*Application, error) {
+
 	log := log.New()
 
 	var store store.StoreRepo
 
 	return &Application{
-		log: log,
+		log:   log,
 		store: store,
-	}
+	}, nil
 }
 
 func (app *Application) StartServer() {
-
+	appServer := app.Routes()
+	appServer.Listen(":8000")
 }
+ 
