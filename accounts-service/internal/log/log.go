@@ -18,3 +18,7 @@ func New() *Log {
 
 // Close is a shutdown hook; stdout is process-owned and is not closed here.
 func (l *Log) Close() {}
+
+func (l *Log) Error() *zerolog.Event {
+	return l.log.Error()
+}

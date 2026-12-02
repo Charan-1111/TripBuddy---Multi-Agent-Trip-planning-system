@@ -16,5 +16,7 @@ func main() {
 		panic(err)
 	}
 
-	app.StartServer()
+	if err := app.StartServer(); err != nil {
+		panic(err)
+	}
 }
