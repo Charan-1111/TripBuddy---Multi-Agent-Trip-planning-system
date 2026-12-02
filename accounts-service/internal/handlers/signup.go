@@ -32,7 +32,8 @@ func (h *Handler) SignUp(c fiber.Ctx) error {
 		})
 	}
 
-	if err := h.logic.SignUp(requestBody); err != nil {
+	if err := h.logic.SignUp(c.Context(), &requestBody); err != nil {
+		h.log.Error().Err(err).Msg("signup failed")
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"message": "Unable to send verification email",
 		})

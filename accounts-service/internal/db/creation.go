@@ -12,11 +12,10 @@ var creationSQL string
 
 type CreationQuery struct {
 	Name string
-	SQL string
+	SQL  string
 }
 
-var CreationQueries = make([]CreationQuery, 0)
-
+var CreationQueries = mustGetCreationQueries()
 
 func getCreationQueries() ([]CreationQuery, error) {
 	queries := make([]CreationQuery, 0)
@@ -26,7 +25,7 @@ func getCreationQueries() ([]CreationQuery, error) {
 	}
 
 	for _, tableName := range tablenames {
-		query, _ := getQuery(creationSQL, tableName)
+		query := getQuery(creationSQL, tableName)
 		queries = append(queries, CreationQuery{
 			Name: tableName,
 			SQL:  query,
@@ -36,8 +35,15 @@ func getCreationQueries() ([]CreationQuery, error) {
 	return queries, nil
 }
 
+func mustGetCreationQueries() []CreationQuery {
+	queries, err := getCreationQueries()
+	if err != nil {
+		panic(fmt.Sprintf("load database creation queries: %v", err))
+	}
+	return queries
+}
 
-func getQuery(embeddedSQL, tableName string) (string, error) {
+func getQuery(embeddedSQL, tableName string) string {
 	marker := "-- name : " + strings.TrimSpace(tableName)
 	var query strings.Builder
 	found := false
@@ -58,12 +64,12 @@ func getQuery(embeddedSQL, tableName string) (string, error) {
 	}
 
 	if !found {
-		return "", fmt.Errorf("query %q not found", tableName)
+		return ""
 	}
 
 	result := strings.TrimSpace(query.String())
 	if result == "" {
-		return "", fmt.Errorf("query %q is empty", tableName)
+		return ""
 	}
-	return result, nil
+	return result
 }
