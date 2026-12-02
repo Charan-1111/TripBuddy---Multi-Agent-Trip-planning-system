@@ -31,6 +31,10 @@ func (app *Application) StartServer() error {
 		return err
 	}
 
+	if err := app.store.InitializeRedis(context.Background()); err != nil {
+		return err
+	}
+
 	appServer := app.Routes()
 	return appServer.Listen(":8000")
 }
