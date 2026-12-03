@@ -12,7 +12,7 @@ type Logic struct {
 
 func NewLogic(log *log.Log, store store.StoreRepo) *Logic {
 	return &Logic{
-		log: log,
+		log:   log,
 		store: store,
 	}
 }
