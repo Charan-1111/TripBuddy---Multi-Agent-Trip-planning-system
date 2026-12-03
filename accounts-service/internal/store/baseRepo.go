@@ -5,4 +5,5 @@ type StoreRepo interface {
 	SchemaRepo
 	AccountsRepo
 	Redis
+	RedisRepo
 }

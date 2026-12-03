@@ -15,11 +15,14 @@ func (l *Logic) SignUp(ctx context.Context, requestBody *models.SignUpRequest) e
 		return fmt.Errorf("generate OTP: %w", err)
 	}
 
-	// dump the data into the persistent store along with otp in the redis only send the mail if this is done
+	// storing the data into the persistent store along with otp in the redis only send the mail if this is done
 	err = l.store.InsertAccountDetails(ctx, requestBody)
 	if err != nil {
 		return fmt.Errorf("insert account details: %w", err)
 	}
+
+	// Storing the otp in the redis with a 10-minute expiration time
+	err = l.store.StoreOTP(ctx, requestBody.Email, otp)
 
 	// Sending the otp to the user's email address
 	err = mail.SendVerificationEmail(requestBody.Email, mail.VerificationEmail{
