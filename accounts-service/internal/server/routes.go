@@ -17,7 +17,7 @@ func (app *Application) Routes() *fiber.App {
 
 	apiGroup.Post("/signup", handler.SignUp)
 	apiGroup.Post("/verify/email", handler.VerifyEmail)
-	apiGroup.Post("/resentOtp", handler.ResendOtp)
-	
+	apiGroup.Post("/resendOtp", handler.ResendOtp)
+
 	return appServer
 }
