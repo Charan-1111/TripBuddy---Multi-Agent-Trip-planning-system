@@ -3,18 +3,18 @@ import { Icon } from "@/components/Icon";
 
 type SignupActionsProps = {
   emailUpdates: boolean;
-  termsAccepted: boolean;
   notice: string;
+  isSubmitting: boolean;
+  isSubmitted: boolean;
   onEmailUpdatesChange: (checked: boolean) => void;
-  onTermsAcceptedChange: (checked: boolean) => void;
 };
 
 export function SignupActions({
   emailUpdates,
-  termsAccepted,
   notice,
+  isSubmitting,
+  isSubmitted,
   onEmailUpdatesChange,
-  onTermsAcceptedChange,
 }: SignupActionsProps) {
   return (
     <section className="signup-card signup-actions-card" aria-label="Complete your sign-up">
@@ -29,27 +29,27 @@ export function SignupActions({
           <strong> You can opt out at any time.</strong>
         </span>
       </label>
-      <label className="consent-option">
-        <input
-          checked={termsAccepted}
-          onChange={(event) => onTermsAcceptedChange(event.target.checked)}
-          required
-          type="checkbox"
-        />
-        <span>
-          I understand this sign-up preview does not save or send my account
-          details.
-        </span>
-      </label>
-
       {notice && (
-        <p className="signup-notice" role="status">
+        <p
+          className={`signup-notice${isSubmitted ? " signup-notice-success" : ""}`}
+          role="status"
+        >
           {notice}
         </p>
       )}
 
-      <button className="submit-button signup-submit-button" type="submit">
-        <span>Create my TripBuddy account</span>
+      <button
+        className="submit-button signup-submit-button"
+        disabled={isSubmitting || isSubmitted}
+        type="submit"
+      >
+        <span>
+          {isSubmitting
+            ? "Creating account..."
+            : isSubmitted
+              ? "Verification email sent"
+              : "Create my TripBuddy account"}
+        </span>
         <Icon name="arrow-right" />
       </button>
 

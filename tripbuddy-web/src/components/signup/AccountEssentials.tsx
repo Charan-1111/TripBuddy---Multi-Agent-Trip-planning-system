@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Icon } from "@/components/Icon";
 
 type AccountEssentialsProps = {
@@ -8,12 +7,17 @@ type AccountEssentialsProps = {
   password: string;
   passwordVisible: boolean;
   whatsappUpdates: boolean;
+  termsAccepted: boolean;
+  termsError: boolean;
   onFullNameChange: (value: string) => void;
   onEmailChange: (value: string) => void;
   onPhoneChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onPasswordVisibilityChange: () => void;
   onWhatsappUpdatesChange: (checked: boolean) => void;
+  onTermsAcceptedChange: (checked: boolean) => void;
+  onVerifyEmail: () => void;
+  isVerifying: boolean;
 };
 
 function getPasswordStrength(password: string) {
@@ -39,12 +43,17 @@ export function AccountEssentials({
   password,
   passwordVisible,
   whatsappUpdates,
+  termsAccepted,
+  termsError,
   onFullNameChange,
   onEmailChange,
   onPhoneChange,
   onPasswordChange,
   onPasswordVisibilityChange,
   onWhatsappUpdatesChange,
+  onTermsAcceptedChange,
+  onVerifyEmail,
+  isVerifying,
 }: AccountEssentialsProps) {
   const strength = getPasswordStrength(password);
 
@@ -60,7 +69,7 @@ export function AccountEssentials({
         </div>
         <span className="local-preview-badge">
           <Icon name="lock" />
-          Private preview
+          Account sign-up
         </span>
       </div>
 
@@ -126,7 +135,7 @@ export function AccountEssentials({
         <div className="account-field">
           <div className="field-label-row">
             <label className="field-label" htmlFor="signup-phone">
-              Mobile number
+              Mobile number (optional)
             </label>
             <label className="whatsapp-option">
               <input
@@ -147,14 +156,10 @@ export function AccountEssentials({
               name="phone"
               onChange={(event) => onPhoneChange(event.target.value)}
               placeholder="Mobile number"
-              required
               type="tel"
               value={phone}
             />
           </div>
-          <Link className="otp-preview-link" href="/verify-otp">
-            Preview the phone verification screen
-          </Link>
         </div>
         <div className="account-field">
           <div className="field-label-row">
@@ -189,6 +194,30 @@ export function AccountEssentials({
           </div>
         </div>
       </div>
+      <label className={`consent-option signup-terms-option${termsError ? " has-error" : ""}`}>
+        <input
+          aria-describedby={termsError ? "signup-terms-error" : undefined}
+          aria-invalid={termsError}
+          checked={termsAccepted}
+          onChange={(event) => onTermsAcceptedChange(event.target.checked)}
+          type="checkbox"
+        />
+        <span>I agree to TripBuddy&apos;s terms and conditions.</span>
+      </label>
+      {termsError && (
+        <p className="signup-terms-error" id="signup-terms-error" role="alert">
+          Please accept the terms and conditions to continue.
+        </p>
+      )}
+      <button
+        className="submit-button signup-submit-button verify-email-button"
+        disabled={isVerifying}
+        type="button"
+        onClick={onVerifyEmail}
+      >
+        <span>{isVerifying ? "Sending verification code..." : "Verify email"}</span>
+        <Icon name="arrow-right" />
+      </button>
     </section>
   );
 }

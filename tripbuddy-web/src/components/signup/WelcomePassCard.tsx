@@ -6,7 +6,7 @@ export function WelcomePassCard() {
       <div className="welcome-pass-topline">
         <span className="welcome-pass-label">
           <Icon name="ticket" />
-          Your traveler profile
+          Welcome traveler card
         </span>
         <span className="preview-only-badge">PREVIEW</span>
       </div>

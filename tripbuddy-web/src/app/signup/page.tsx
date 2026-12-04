@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SignupExperience } from "@/components/signup/SignupExperience";
-import { SignupIntro } from "@/components/signup/SignupIntro";
+import styles from "./signup.module.css";
 
 export const metadata: Metadata = {
   title: "Create your account | TripBuddy",
@@ -14,9 +14,8 @@ export default function SignupPage() {
   return (
     <>
       <SiteHeader page="signup" />
-      <main className="signup-main" id="top">
+      <main className={styles.signupPage} id="top">
         <div className="signup-shell">
-          <SignupIntro />
           <SignupExperience />
         </div>
       </main>

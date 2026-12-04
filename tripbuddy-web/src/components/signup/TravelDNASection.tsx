@@ -92,7 +92,7 @@ export function TravelDNASection({
           <span className="section-index accent-index">2.</span>
           <h2 id="travel-dna-title">Calibrate your Travel DNA</h2>
         </div>
-        <span className="section-aside">Your picks personalize suggestions</span>
+        <span className="section-aside">Preview only — preferences are not saved yet</span>
       </div>
 
       <fieldset className="preference-group">
