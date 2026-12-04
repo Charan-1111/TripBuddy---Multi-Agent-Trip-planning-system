@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"errors"
 	"strings"
 
 	"tribuddy-accounts-service/internal/models"
+	"tribuddy-accounts-service/internal/logic"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -107,4 +109,45 @@ func (h *Handler) ResendOtp(c fiber.Ctx) error {
 	return c.Status(fiber.StatusAccepted).JSON(fiber.Map{
 		"message": "Verification code sent",
 	})
+}
+
+func (h *Handler) Login(c fiber.Ctx) error {
+	var requestBody models.LoginRequest
+	if err := c.Bind().Body(&requestBody); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"message": "Invalid login request",
+		})
+	}
+
+	requestBody.Email = strings.TrimSpace(requestBody.Email)
+	if requestBody.Email == "" || requestBody.Password == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"message": "Email and password are required",
+		})
+	}
+
+	err := h.logic.Login(c.Context(), requestBody)
+	switch {
+	case errors.Is(err, logic.ErrInvalidLoginInput):
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"message": "Email and password are required",
+		})
+	case errors.Is(err, logic.ErrInvalidCredentials):
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"message": "Invalid email or password",
+		})
+	case errors.Is(err, logic.ErrEmailNotVerified):
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"message": "Email is not verified",
+		})
+	case err != nil:
+		h.log.Error().Err(err).Msg("login failed")
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"message": "Unable to log in",
+		})
+	default:
+		return c.Status(fiber.StatusOK).JSON(fiber.Map{
+			"message": "Login successful",
+		})
+	}
 }
