@@ -6,11 +6,14 @@ import (
 	"time"
 	"tribuddy-accounts-service/internal/db"
 	"tribuddy-accounts-service/internal/models"
+
+	"github.com/jackc/pgx/v5"
 )
 
 type AccountsRepo interface {
 	InsertAccountDetails(ctx context.Context, accountDetails *models.SignUpRequest) error
 	UpdateEmailDetials(ctx context.Context, email string) error
+	VerifyCredentials(ctx context.Context, email, password string) (verified bool, found bool, err error)
 }
 
 func (store *Store) InsertAccountDetails(ctx context.Context, accountDetails *models.SignUpRequest) error {
@@ -49,4 +52,22 @@ func (store *Store) UpdateEmailDetials(ctx context.Context, email string) error 
 	}
 
 	return txn.Commit(ctx)
+}
+
+
+func (store *Store) VerifyCredentials(ctx context.Context, email, password string) (bool, bool, error) {
+	if store.db == nil {
+		return false, false, fmt.Errorf("database connection is not initialized")
+	}
+
+	var emailVerified bool
+	err := store.db.QueryRow(ctx, db.IsEmailVerified, email, password).Scan(&emailVerified)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return false, false, nil
+		}
+		return false, false, fmt.Errorf("verify account credentials: %w", err)
+	}
+
+	return emailVerified, true, nil
 }

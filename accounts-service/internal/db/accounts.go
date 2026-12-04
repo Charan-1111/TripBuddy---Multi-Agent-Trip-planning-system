@@ -7,5 +7,6 @@ var accountsSQL string
 
 var (
 	InsertAccountDetails = getQuery(accountsSQL, "INSERT_ACCOUNT_DETAILS")
-	UpdateEmailDetails = getQuery(accountsSQL, "UPDATE_EMAIL_VERIFIED")
+	UpdateEmailDetails   = getQuery(accountsSQL, "UPDATE_EMAIL_VERIFIED")
+	IsEmailVerified      = getQuery(accountsSQL, "IS_EMAIL_VERIFIED")
 )

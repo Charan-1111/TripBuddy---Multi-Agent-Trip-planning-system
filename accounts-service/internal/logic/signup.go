@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"tribuddy-accounts-service/internal/mail"
 	"tribuddy-accounts-service/internal/models"
@@ -13,6 +14,9 @@ import (
 var (
 	ErrInvalidVerificationCode = errors.New("invalid or expired verification code")
 	ErrInvalidVerifyEmailInput = errors.New("email and OTP are required")
+	ErrInvalidLoginInput       = errors.New("email and password are required")
+	ErrInvalidCredentials      = errors.New("invalid email or password")
+	ErrEmailNotVerified        = errors.New("email is not verified")
 )
 
 func (l *Logic) SignUp(ctx context.Context, requestBody *models.SignUpRequest) error {
@@ -95,5 +99,26 @@ func (l *Logic) ResendOtp(ctx context.Context, requestBody *models.ResendOtp) er
 	if err != nil {
 		return fmt.Errorf("send OTP email: %w", err)
 	}
+	return nil
+}
+
+
+func (l *Logic) Login(ctx context.Context, requestBody models.LoginRequest) error {
+	requestBody.Email = strings.TrimSpace(requestBody.Email)
+	if requestBody.Email == "" || requestBody.Password == "" {
+		return ErrInvalidLoginInput
+	}
+
+	emailVerified, found, err := l.store.VerifyCredentials(ctx, requestBody.Email, requestBody.Password)
+	if err != nil {
+		return fmt.Errorf("verify account credentials: %w", err)
+	}
+	if !found {
+		return ErrInvalidCredentials
+	}
+	if !emailVerified {
+		return ErrEmailNotVerified
+	}
+
 	return nil
 }
