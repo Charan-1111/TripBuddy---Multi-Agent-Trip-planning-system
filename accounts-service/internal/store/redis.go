@@ -15,9 +15,9 @@ type Redis interface {
 }
 
 func (store *Store) InitializeRedis(ctx context.Context) error {
-	redisURL := os.Getenv("REDIS")
+	redisURL := os.Getenv("REDIS_URL")
 	if redisURL == "" {
-		return fmt.Errorf("environment variable 'REDIS' is not set")
+		return fmt.Errorf("environment variable 'REDIS_URL' is not set")
 	}
 
 	var initializeErr error
