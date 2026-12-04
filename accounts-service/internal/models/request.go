@@ -8,3 +8,13 @@ type SignUpRequest struct {
 	MobileNumber       string   `json:"mobileNum"`
 	NotificationsOptIn []string `json:"notificationsOptIn"`
 }
+
+type VerifyEmail struct {
+	Email string `json:"email"`
+	Otp   string `json:"otp"`
+}
+
+type ResendOtp struct {
+	Email string `json:"email"`
+	Name  string `json:"name"`
+}
