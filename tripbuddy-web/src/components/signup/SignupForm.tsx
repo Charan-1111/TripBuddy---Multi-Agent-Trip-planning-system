@@ -6,6 +6,12 @@ import type { SignupProfile } from "@/components/signup/SignupProfile";
 
 type SignupFormProps = {
   profile: SignupProfile;
+  step: 1 | 2;
+  isSubmitting: boolean;
+  isSubmitted: boolean;
+  onVerifyEmail: () => void;
+  onTermsAcceptedChange: (checked: boolean) => void;
+  termsError: boolean;
   onProfileChange: <K extends keyof SignupProfile>(
     key: K,
     value: SignupProfile[K],
@@ -16,6 +22,12 @@ type SignupFormProps = {
 
 export function SignupForm({
   profile,
+  step,
+  isSubmitting,
+  isSubmitted,
+  onVerifyEmail,
+  onTermsAcceptedChange,
+  termsError,
   onProfileChange,
   onToggleStyle,
   onSubmit,
@@ -39,8 +51,13 @@ export function SignupForm({
         passwordVisible={profile.passwordVisible}
         phone={profile.phone}
         whatsappUpdates={profile.whatsappUpdates}
+        termsAccepted={profile.termsAccepted}
+        termsError={termsError}
+        onTermsAcceptedChange={onTermsAcceptedChange}
+        isVerifying={isSubmitting}
+        onVerifyEmail={onVerifyEmail}
       />
-      <TravelDNASection
+      {step === 2 && <TravelDNASection
         dietary={profile.dietary}
         entourage={profile.entourage}
         onDietaryChange={(value) => onProfileChange("dietary", value)}
@@ -51,18 +68,16 @@ export function SignupForm({
         pace={profile.pace}
         selectedStyles={profile.selectedStyles}
         stay={profile.stay}
-      />
-      <SignupActions
+      />}
+      {step === 2 && <SignupActions
         emailUpdates={profile.emailUpdates}
+        isSubmitting={isSubmitting}
+        isSubmitted={isSubmitted}
         notice={profile.notice}
         onEmailUpdatesChange={(checked) =>
           onProfileChange("emailUpdates", checked)
         }
-        onTermsAcceptedChange={(checked) =>
-          onProfileChange("termsAccepted", checked)
-        }
-        termsAccepted={profile.termsAccepted}
-      />
+      />}
     </form>
   );
 }
