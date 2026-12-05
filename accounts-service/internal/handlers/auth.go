@@ -92,7 +92,6 @@ func (h *Handler) ResetPassword(c fiber.Ctx) error {
 	})
 }
 
-
 func (h *Handler) Logout(c fiber.Ctx) error {
 	return nil
 }

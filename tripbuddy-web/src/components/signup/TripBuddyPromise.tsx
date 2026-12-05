@@ -1,7 +1,7 @@
 import { Icon } from "@/components/Icon";
 
 const promises = [
-  { icon: "lock" as const, label: "Your choices stay in this preview" },
+  { icon: "lock" as const, label: "Your Travel DNA is saved with your account" },
   { icon: "route" as const, label: "No booking or payment happens here" },
   { icon: "sparkles" as const, label: "Suggestions are starting points" },
   { icon: "check" as const, label: "You choose what fits your trip" },

@@ -60,6 +60,7 @@ export function SignupForm({
       {step === 2 && <TravelDNASection
         dietary={profile.dietary}
         entourage={profile.entourage}
+        isSaved={isSubmitted}
         onDietaryChange={(value) => onProfileChange("dietary", value)}
         onEntourageChange={(value) => onProfileChange("entourage", value)}
         onPaceChange={(value) => onProfileChange("pace", value)}

@@ -9,7 +9,7 @@ const securityPoints = [
   },
   {
     title: "Confirm the recovery request",
-    description: "A live service should verify account ownership first.",
+    description: "The emailed reset link confirms account ownership.",
     icon: "check" as const,
   },
   {
@@ -20,9 +20,9 @@ const securityPoints = [
 ];
 
 const nextSteps = [
-  "A connected service would verify the recovery request.",
-  "Your new password would be saved only after confirmation.",
-  "You could then sign in and review your saved trip details.",
+  "Open the reset link sent to your email.",
+  "Choose a new password that meets each requirement.",
+  "Return to sign in and use the new password.",
 ];
 
 export function PasswordSecurityGuidance() {
@@ -31,13 +31,13 @@ export function PasswordSecurityGuidance() {
       <section className="password-security-overview">
         <div className="password-security-label">
           <Icon name="shield" />
-          Password security preview
-          <span>Demo</span>
+          Password security
+          <span>Email reset</span>
         </div>
         <h2>Keep your account and trip plans protected.</h2>
         <p>
-          These are general account-safety suggestions. No account is connected
-          to this screen.
+          Reset links are single-use and expire after 15 minutes. Session
+          management is not enabled yet.
         </p>
 
         <div className="password-security-list" aria-label="Security suggestions">
@@ -66,19 +66,19 @@ export function PasswordSecurityGuidance() {
           ))}
         </ol>
         <p className="password-preview-note">
-          This demo does not update credentials, invalidate sessions, or send
-          security notifications.
+          Password reset updates the account password; it does not create or
+          revoke sessions.
         </p>
       </section>
 
       <div className="password-not-requested">
         <Icon name="shield" />
         <span>
-          <strong>Didn&apos;t request a password change?</strong>
-          <small>No change has been made. Return to the recovery preview.</small>
+          <strong>Didn&apos;t request a password reset?</strong>
+          <small>Ignore the email unless you opened its reset link.</small>
         </span>
         <Link href="/password-reset" aria-label="Return to recovery methods">
-          Back
+          Reset
         </Link>
       </div>
     </aside>

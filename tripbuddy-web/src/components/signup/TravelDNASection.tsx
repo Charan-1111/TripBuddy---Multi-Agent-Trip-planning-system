@@ -53,6 +53,7 @@ const entourageOptions = [
 ];
 
 type TravelDNASectionProps = {
+  isSaved: boolean;
   selectedStyles: string[];
   dietary: string;
   pace: string;
@@ -74,6 +75,7 @@ function ChoiceIcon({ name }: { name: IconName }) {
 }
 
 export function TravelDNASection({
+  isSaved,
   selectedStyles,
   dietary,
   pace,
@@ -92,7 +94,9 @@ export function TravelDNASection({
           <span className="section-index accent-index">2.</span>
           <h2 id="travel-dna-title">Calibrate your Travel DNA</h2>
         </div>
-        <span className="section-aside">Preview only — preferences are not saved yet</span>
+        <span className="section-aside">
+          {isSaved ? "Travel DNA saved to your account" : "Save your preferences to complete sign-up"}
+        </span>
       </div>
 
       <fieldset className="preference-group">

@@ -32,6 +32,8 @@ export function SignupExperience() {
   const [step, setStep] = useState<1 | 2>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const [userId, setUserId] = useState("");
+  const [verificationEmail, setVerificationEmail] = useState("");
   const [termsError, setTermsError] = useState(false);
   const [isOtpOpen, setIsOtpOpen] = useState(false);
   const [otp, setOtp] = useState("");
@@ -63,25 +65,40 @@ export function SignupExperience() {
       updateProfile("notice", "Choose at least two travel styles to build your profile.");
       return;
     }
+    if (!userId) {
+      updateProfile("notice", "Verify your email before saving your travel profile.");
+      return;
+    }
 
     setIsSubmitting(true);
     updateProfile("notice", "");
 
     try {
-      const response = await fetch("/api/auth/signup", {
-        method: "POST",
+      const response = await fetch("/api/account/user/details", {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          user_id: userId,
           name: profile.fullName.trim(),
           email: profile.email.trim(),
-          password: profile.password,
-          isTermsAccepted: profile.termsAccepted,
+          mobile_number: profile.phone.trim(),
+          travel_preferences: {
+            interests: profile.selectedStyles,
+            dietary_preference: profile.dietary,
+            sightseeing_pace: profile.pace,
+            stay_type: profile.stay,
+            usual_travel_group: profile.entourage,
+            notification_preferences: {
+              email_updates: profile.emailUpdates,
+              whatsapp_updates: profile.whatsappUpdates,
+            },
+          },
         }),
       });
       const result = (await response.json()) as { message?: string };
 
       if (!response.ok) {
-        throw new Error(result.message || "Unable to create your account.");
+        throw new Error(result.message || "Unable to save your travel profile.");
       }
 
       updateProfile("notice", "Travel DNA saved. Your TripBuddy profile is ready.");
@@ -91,7 +108,7 @@ export function SignupExperience() {
         "notice",
         error instanceof Error
           ? error.message
-          : "Unable to create your account. Please try again.",
+          : "Unable to save your travel profile. Please try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -119,21 +136,41 @@ export function SignupExperience() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: profile.fullName.trim(),
-          email: profile.email.trim(),
-          password: profile.password,
-          isTermsAccepted: profile.termsAccepted,
-        }),
-      });
+      const response = userId
+        ? await fetch("/api/auth/resend-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email: verificationEmail || profile.email.trim(),
+              name: profile.fullName.trim(),
+            }),
+          })
+        : await fetch("/api/auth/signup", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: profile.fullName.trim(),
+              email: profile.email.trim(),
+              password: profile.password,
+              isTermsAccepted: profile.termsAccepted,
+              mobileNum: profile.phone.trim(),
+              notificationsOptIn: profile.whatsappUpdates ? ["whatsapp"] : [],
+            }),
+          });
       const result = (await response.json()) as { message?: string };
       if (!response.ok) throw new Error(result.message || "Unable to send verification code.");
 
+      if (!userId) {
+        const createdUserId = response.headers.get("X-User-ID");
+        if (!createdUserId) {
+          throw new Error("Account created, but the service did not return a user ID.");
+        }
+        setUserId(createdUserId);
+        setVerificationEmail(profile.email.trim());
+      }
+
       setOtpStatus("sent");
-      setOtpNotice(`Enter the 6-digit code sent to ${profile.email.trim()}.`);
+      setOtpNotice(`Enter the 6-digit code sent to ${verificationEmail || profile.email.trim()}.`);
     } catch (error) {
       setOtpStatus("error");
       setOtpNotice(
@@ -158,7 +195,7 @@ export function SignupExperience() {
       const response = await fetch("/api/auth/verify-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: profile.email.trim(), otp }),
+        body: JSON.stringify({ email: verificationEmail || profile.email.trim(), otp }),
       });
       const result = (await response.json()) as { message?: string };
       if (!response.ok) throw new Error(result.message || "The verification code is invalid.");
@@ -181,7 +218,10 @@ export function SignupExperience() {
       const response = await fetch("/api/auth/resend-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: profile.email.trim(), name: profile.fullName.trim() }),
+        body: JSON.stringify({
+          email: verificationEmail || profile.email.trim(),
+          name: profile.fullName.trim(),
+        }),
       });
       const result = (await response.json()) as { message?: string };
       if (!response.ok) throw new Error(result.message || "Unable to resend the code.");

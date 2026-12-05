@@ -28,7 +28,7 @@ func (store *Store) InsertAccountDetails(ctx context.Context, accountDetails *mo
 	}
 	defer txn.Rollback(ctx)
 
-	_, err = txn.Exec(ctx, db.InsertAccountDetails, accountDetails.UserId, accountDetails.Name, accountDetails.Email, accountDetails.Password, accountDetails.IsTermsAccepted)
+	_, err = txn.Exec(ctx, db.InsertAccountDetails, accountDetails.UserId, accountDetails.Name, accountDetails.Email, accountDetails.Password, accountDetails.IsTermsAccepted, accountDetails.MobileNumber)
 	if err != nil {
 		return fmt.Errorf("insert account details: %w", err)
 	}

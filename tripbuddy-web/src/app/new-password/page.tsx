@@ -8,8 +8,7 @@ import { PasswordSecurityGuidance } from "@/components/recovery/PasswordSecurity
 
 export const metadata: Metadata = {
   title: "Create a new password | TripBuddy",
-  description:
-    "Preview the password update step for a TripBuddy account recovery.",
+  description: "Choose a new password to complete your TripBuddy account recovery.",
 };
 
 export default function NewPasswordPage() {
@@ -25,11 +24,11 @@ export default function NewPasswordPage() {
             </Link>
             <div className="new-password-step">
               <span className="recovery-status-dot" aria-hidden="true" />
-              Step 02 of 02: Credential update &amp; security confirmation
+              Step 02 of 02: Set a new password
             </div>
             <span className="new-password-preview-pill">
               <span className="new-password-preview-dot" aria-hidden="true" />
-              Password update preview
+              Secure password reset
             </span>
           </div>
 
