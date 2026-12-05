@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Icon, type IconName } from "@/components/Icon";
 
 const travelStyles = [
@@ -53,7 +54,6 @@ const entourageOptions = [
 ];
 
 type TravelDNASectionProps = {
-  isSaved: boolean;
   selectedStyles: string[];
   dietary: string;
   pace: string;
@@ -75,7 +75,6 @@ function ChoiceIcon({ name }: { name: IconName }) {
 }
 
 export function TravelDNASection({
-  isSaved,
   selectedStyles,
   dietary,
   pace,
@@ -92,11 +91,11 @@ export function TravelDNASection({
       <div className="signup-section-heading travel-dna-heading">
         <div className="signup-section-title">
           <span className="section-index accent-index">2.</span>
-          <h2 id="travel-dna-title">Calibrate your Travel DNA</h2>
+          <h2 id="travel-dna-title">Travel Preferences</h2>
         </div>
-        <span className="section-aside">
-          {isSaved ? "Travel DNA saved to your account" : "Save your preferences to complete sign-up"}
-        </span>
+        <Link className="section-aside signup-skip-link" href="/">
+          Skip this step
+        </Link>
       </div>
 
       <fieldset className="preference-group">

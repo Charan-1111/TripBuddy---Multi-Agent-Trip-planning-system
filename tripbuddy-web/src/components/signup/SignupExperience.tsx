@@ -202,7 +202,7 @@ export function SignupExperience() {
 
       setIsOtpOpen(false);
       setStep(2);
-      updateProfile("notice", "Email verified. Now calibrate your Travel DNA.");
+      updateProfile("notice", "");
     } catch (error) {
       setOtpNotice(error instanceof Error ? error.message : "Unable to verify email.");
     } finally {

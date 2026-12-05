@@ -726,6 +726,42 @@
   margin-top: 10px;
 }
 
+.signupPage :global(.signup-action-buttons) {
+  display: grid;
+  grid-template-columns: minmax(115px, 0.65fr) minmax(0, 1.35fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.signupPage :global(.signup-action-buttons .signup-submit-button) {
+  margin-top: 0;
+}
+
+.signupPage :global(.skip-preferences-button) {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #d5e2d9;
+  border-radius: 6px;
+  color: #43584a;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.signupPage :global(.skip-preferences-button:hover),
+.signupPage :global(.signup-skip-link:hover) {
+  color: var(--terracotta);
+  text-decoration: underline;
+}
+
+.signupPage :global(.signup-skip-link) {
+  color: #647168;
+  font-size: 11px;
+  text-decoration: none;
+}
+
 .signupPage :global(.existing-account) {
   margin: 10px 0 0;
   color: #6d786f;

@@ -34,51 +34,52 @@ export function SignupForm({
 }: SignupFormProps) {
   return (
     <form className="signup-form" onSubmit={onSubmit}>
-      <AccountEssentials
-        email={profile.email}
-        fullName={profile.fullName}
-        onEmailChange={(value) => onProfileChange("email", value)}
-        onFullNameChange={(value) => onProfileChange("fullName", value)}
-        onPasswordChange={(value) => onProfileChange("password", value)}
-        onPasswordVisibilityChange={() =>
-          onProfileChange("passwordVisible", !profile.passwordVisible)
-        }
-        onPhoneChange={(value) => onProfileChange("phone", value)}
-        onWhatsappUpdatesChange={(checked) =>
-          onProfileChange("whatsappUpdates", checked)
-        }
-        password={profile.password}
-        passwordVisible={profile.passwordVisible}
-        phone={profile.phone}
-        whatsappUpdates={profile.whatsappUpdates}
-        termsAccepted={profile.termsAccepted}
-        termsError={termsError}
-        onTermsAcceptedChange={onTermsAcceptedChange}
-        isVerifying={isSubmitting}
-        onVerifyEmail={onVerifyEmail}
-      />
-      {step === 2 && <TravelDNASection
-        dietary={profile.dietary}
-        entourage={profile.entourage}
-        isSaved={isSubmitted}
-        onDietaryChange={(value) => onProfileChange("dietary", value)}
-        onEntourageChange={(value) => onProfileChange("entourage", value)}
-        onPaceChange={(value) => onProfileChange("pace", value)}
-        onStayChange={(value) => onProfileChange("stay", value)}
-        onToggleStyle={onToggleStyle}
-        pace={profile.pace}
-        selectedStyles={profile.selectedStyles}
-        stay={profile.stay}
-      />}
-      {step === 2 && <SignupActions
-        emailUpdates={profile.emailUpdates}
-        isSubmitting={isSubmitting}
-        isSubmitted={isSubmitted}
-        notice={profile.notice}
-        onEmailUpdatesChange={(checked) =>
-          onProfileChange("emailUpdates", checked)
-        }
-      />}
+      {step === 1 && (
+        <AccountEssentials
+          email={profile.email}
+          fullName={profile.fullName}
+          onEmailChange={(value) => onProfileChange("email", value)}
+          onFullNameChange={(value) => onProfileChange("fullName", value)}
+          onPasswordChange={(value) => onProfileChange("password", value)}
+          onPasswordVisibilityChange={() =>
+            onProfileChange("passwordVisible", !profile.passwordVisible)
+          }
+          onPhoneChange={(value) => onProfileChange("phone", value)}
+          onWhatsappUpdatesChange={(checked) =>
+            onProfileChange("whatsappUpdates", checked)
+          }
+          password={profile.password}
+          passwordVisible={profile.passwordVisible}
+          phone={profile.phone}
+          whatsappUpdates={profile.whatsappUpdates}
+          termsAccepted={profile.termsAccepted}
+          termsError={termsError}
+          onTermsAcceptedChange={onTermsAcceptedChange}
+          isVerifying={isSubmitting}
+          onVerifyEmail={onVerifyEmail}
+        />
+      )}
+      {step === 2 && (
+        <TravelDNASection
+          dietary={profile.dietary}
+          entourage={profile.entourage}
+          onDietaryChange={(value) => onProfileChange("dietary", value)}
+          onEntourageChange={(value) => onProfileChange("entourage", value)}
+          onPaceChange={(value) => onProfileChange("pace", value)}
+          onStayChange={(value) => onProfileChange("stay", value)}
+          onToggleStyle={onToggleStyle}
+          pace={profile.pace}
+          selectedStyles={profile.selectedStyles}
+          stay={profile.stay}
+        />
+      )}
+      {step === 2 && (
+        <SignupActions
+          isSubmitting={isSubmitting}
+          isSubmitted={isSubmitted}
+          notice={profile.notice}
+        />
+      )}
     </form>
   );
 }
