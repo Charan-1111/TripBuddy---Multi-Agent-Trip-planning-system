@@ -2,72 +2,72 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"time"
 	"tribuddy-accounts-service/internal/db"
 	"tribuddy-accounts-service/internal/models"
 
 	"github.com/jackc/pgx/v5"
 )
 
+var ErrUserNotFound = errors.New("user not found")
+
 type AccountsRepo interface {
-	InsertAccountDetails(ctx context.Context, accountDetails *models.SignUpRequest) error
-	UpdateEmailDetials(ctx context.Context, email string) error
-	VerifyCredentials(ctx context.Context, email, password string) (verified bool, found bool, err error)
+	UserDetails(ctx context.Context, userID string) (models.User, error)
+	UpdateUserDetails(ctx context.Context, user models.User) error
 }
 
-func (store *Store) InsertAccountDetails(ctx context.Context, accountDetails *models.SignUpRequest) error {
+func (store *Store) UserDetails(ctx context.Context, userID string) (models.User, error) {
 	if store.db == nil {
-		return fmt.Errorf("database connection is not initialized")
+		return models.User{}, fmt.Errorf("database connection is not initialized")
 	}
 
-	txn, err := store.db.Begin(ctx)
+	var user models.User
+	err := store.db.QueryRow(ctx, db.UserDetails, userID).Scan(
+		&user.Name,
+		&user.Email,
+		&user.MobileNumber,
+		&user.TravelPreferences,
+	)
 	if err != nil {
-		return fmt.Errorf("begin transaction: %w", err)
-	}
-	defer txn.Rollback(ctx)
-
-	_, err = txn.Exec(ctx, db.InsertAccountDetails, accountDetails.Name, accountDetails.Email, accountDetails.Password, accountDetails.IsTermsAccepted)
-	if err != nil {
-		return fmt.Errorf("insert account details: %w", err)
-	}
-
-	return txn.Commit(ctx)
-}
-
-func (store *Store) UpdateEmailDetials(ctx context.Context, email string) error {
-	if store.db == nil {
-		return fmt.Errorf("database connection is not initialized")
-	}
-
-	txn, err := store.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin transaction: %w", err)
-	}
-	defer txn.Rollback(ctx)
-
-	_, err = txn.Exec(ctx, db.UpdateEmailDetails, time.Now(), email)
-	if err != nil {
-		return fmt.Errorf("update email verification: %w", err)
-	}
-
-	return txn.Commit(ctx)
-}
-
-
-func (store *Store) VerifyCredentials(ctx context.Context, email, password string) (bool, bool, error) {
-	if store.db == nil {
-		return false, false, fmt.Errorf("database connection is not initialized")
-	}
-
-	var emailVerified bool
-	err := store.db.QueryRow(ctx, db.IsEmailVerified, email, password).Scan(&emailVerified)
-	if err != nil {
-		if err == pgx.ErrNoRows {
-			return false, false, nil
+		if errors.Is(err, pgx.ErrNoRows) {
+			return models.User{}, ErrUserNotFound
 		}
-		return false, false, fmt.Errorf("verify account credentials: %w", err)
+		return models.User{}, fmt.Errorf("fetch user details: %w", err)
 	}
 
-	return emailVerified, true, nil
+	return user, nil
+}
+
+func (store *Store) UpdateUserDetails(ctx context.Context, user models.User) error {
+	if store.db == nil {
+		return fmt.Errorf("database connection is not initialized")
+	}
+	if user.UserId == "" {
+		return fmt.Errorf("user ID is required")
+	}
+
+	txn, err := store.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin user details update transaction: %w", err)
+	}
+	defer txn.Rollback(ctx)
+
+	result, err := txn.Exec(ctx, db.UpdateUserDetails, user.Name, user.MobileNumber, user.UserId)
+	if err != nil {
+		return fmt.Errorf("update account details: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return ErrUserNotFound
+	}
+
+	_, err = txn.Exec(ctx, db.UpdateUserTravelPreferences, user.TravelPreferences, user.UserId)
+	if err != nil {
+		return fmt.Errorf("update travel preferences: %w", err)
+	}
+
+	if err := txn.Commit(ctx); err != nil {
+		return fmt.Errorf("commit user details update: %w", err)
+	}
+	return nil
 }

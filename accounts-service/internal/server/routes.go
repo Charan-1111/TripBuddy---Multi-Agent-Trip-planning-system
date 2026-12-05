@@ -19,6 +19,12 @@ func (app *Application) Routes() *fiber.App {
 	apiGroup.Post("/verify/email", handler.VerifyEmail)
 	apiGroup.Post("/resendOtp", handler.ResendOtp)
 	apiGroup.Post("/login", handler.Login)
+	apiGroup.Post("/reset/password", handler.ResetPassword)
+	apiGroup.Post("/logout", handler.Logout)
+
+	account := appServer.Group("/account")
+	account.Get("/user/details", handler.GetUserDetails)
+	account.Patch("/user/details", handler.UpdateUserDetails)
 
 	return appServer
 }
