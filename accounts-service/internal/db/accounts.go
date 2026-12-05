@@ -6,7 +6,7 @@ import _ "embed"
 var accountsSQL string
 
 var (
-	InsertAccountDetails = getQuery(accountsSQL, "INSERT_ACCOUNT_DETAILS")
-	UpdateEmailDetails   = getQuery(accountsSQL, "UPDATE_EMAIL_VERIFIED")
-	IsEmailVerified      = getQuery(accountsSQL, "IS_EMAIL_VERIFIED")
+	UserDetails                 = getQuery(accountsSQL, "USER_DETAILS")
+	UpdateUserDetails           = getQuery(accountsSQL, "UPDATE_USER_DETAILS")
+	UpdateUserTravelPreferences = getQuery(accountsSQL, "UPDATE_USER_TRAVEL_PREFERENCES")
 )

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 	"tribuddy-accounts-service/internal/mail"
 	"tribuddy-accounts-service/internal/models"
@@ -25,6 +24,8 @@ func (l *Logic) SignUp(ctx context.Context, requestBody *models.SignUpRequest) e
 	if err != nil {
 		return fmt.Errorf("generate OTP: %w", err)
 	}
+
+	requestBody.UserId = utils.GenerateUserId()
 
 	// storing the data into the persistent store along with otp in the redis only send the mail if this is done
 	err = l.store.InsertAccountDetails(ctx, requestBody)
@@ -99,26 +100,5 @@ func (l *Logic) ResendOtp(ctx context.Context, requestBody *models.ResendOtp) er
 	if err != nil {
 		return fmt.Errorf("send OTP email: %w", err)
 	}
-	return nil
-}
-
-
-func (l *Logic) Login(ctx context.Context, requestBody models.LoginRequest) error {
-	requestBody.Email = strings.TrimSpace(requestBody.Email)
-	if requestBody.Email == "" || requestBody.Password == "" {
-		return ErrInvalidLoginInput
-	}
-
-	emailVerified, found, err := l.store.VerifyCredentials(ctx, requestBody.Email, requestBody.Password)
-	if err != nil {
-		return fmt.Errorf("verify account credentials: %w", err)
-	}
-	if !found {
-		return ErrInvalidCredentials
-	}
-	if !emailVerified {
-		return ErrEmailNotVerified
-	}
-
 	return nil
 }

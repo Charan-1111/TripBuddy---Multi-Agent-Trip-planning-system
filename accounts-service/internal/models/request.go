@@ -7,6 +7,7 @@ type SignUpRequest struct {
 	IsTermsAccepted    bool     `json:"isTermsAccepted"`
 	MobileNumber       string   `json:"mobileNum"`
 	NotificationsOptIn []string `json:"notificationsOptIn"`
+	UserId             string
 }
 
 type VerifyEmail struct {
@@ -22,4 +23,10 @@ type ResendOtp struct {
 type LoginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
+}
+
+type ResetPasswordRequest struct {
+	Email       string `json:"email"`
+	OldPassword string `json:"oldPassword"`
+	NewPassword string `json:"newPassword"`
 }

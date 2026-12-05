@@ -22,6 +22,7 @@ func getCreationQueries() ([]CreationQuery, error) {
 
 	tablenames := []string{
 		"ACCOUNT_CREATION",
+		"TRAVEL_PREFERENCES",
 	}
 
 	for _, tableName := range tablenames {
