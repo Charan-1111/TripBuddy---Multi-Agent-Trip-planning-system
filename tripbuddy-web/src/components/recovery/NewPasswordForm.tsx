@@ -76,9 +76,9 @@ export function NewPasswordForm() {
   const [confirmation, setConfirmation] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmationVisible, setConfirmationVisible] = useState(false);
-  const [signOutSessions, setSignOutSessions] = useState(true);
-  const [freshSignIn, setFreshSignIn] = useState(false);
   const [notice, setNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSubmitted, setIsSubmitted] = useState(false);
 
   const ruleResults = passwordRules.map((rule) => ({
     ...rule,
@@ -96,11 +96,11 @@ export function NewPasswordForm() {
   const passwordsMatch = confirmation.length > 0 && password === confirmation;
   const passwordsMismatch = confirmation.length > 0 && password !== confirmation;
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (strength !== passwordRules.length) {
-      setNotice("Meet each password requirement before previewing this step.");
+      setNotice("Meet each password requirement before submitting.");
       return;
     }
 
@@ -109,9 +109,37 @@ export function NewPasswordForm() {
       return;
     }
 
-    setNotice(
-      "Preview complete. No password was changed or saved because account recovery is not connected.",
-    );
+    const token = new URLSearchParams(window.location.search).get("token");
+    if (!token) {
+      setNotice("This reset link is missing its token. Request a new reset link.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, newPassword: password }),
+      });
+      const result = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to update your password.");
+      }
+
+      setIsSubmitted(true);
+      window.history.replaceState(null, "", "/new-password");
+      setNotice("Password updated. You can now sign in with your new password.");
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Unable to update your password. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -120,12 +148,11 @@ export function NewPasswordForm() {
       <div className="new-password-card-content">
         <div className="recovery-eyebrow">
           <Icon name="lock" />
-          <span>Secure password setup · Preview</span>
+          <span>Secure password setup</span>
         </div>
         <h1 id="new-password-title">Create a new password</h1>
         <p className="new-password-intro">
-          Choose a resilient password to help protect your TripBuddy account.
-          This screen is a frontend preview.
+          Choose a new password to complete your account recovery.
         </p>
 
         <div className="password-account-preview">
@@ -133,10 +160,9 @@ export function NewPasswordForm() {
             <Icon name="user" />
           </span>
           <span className="password-account-copy">
-            <small>Recovery contact example</small>
-            <strong>traveler@example.com</strong>
+            <small>Reset link</small>
+            <strong>Single use · Expires in 15 minutes</strong>
           </span>
-          <span className="password-example-tag">Example only</span>
         </div>
 
         <form className="new-password-form" onSubmit={handleSubmit}>
@@ -220,42 +246,12 @@ export function NewPasswordForm() {
             visible={confirmationVisible}
           />
 
-          <fieldset className="password-policy">
-            <legend>Account security options</legend>
-            <p>
-              These preferences are shown for illustration and will not be
-              applied to an account.
-            </p>
-            <label>
-              <input
-                checked={signOutSessions}
-                onChange={(event) => setSignOutSessions(event.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                <strong>Sign out other sessions</strong>
-                <small>A connected account service could revoke existing sessions.</small>
-              </span>
-            </label>
-            <label>
-              <input
-                checked={freshSignIn}
-                onChange={(event) => setFreshSignIn(event.target.checked)}
-                type="checkbox"
-              />
-              <span>
-                <strong>Require a fresh sign-in on this device</strong>
-                <small>Useful when changing a password on a shared device.</small>
-              </span>
-            </label>
-          </fieldset>
-
-          <button className="new-password-submit" type="submit">
-            Update password (preview)
+          <button className="new-password-submit" disabled={isSubmitting || isSubmitted} type="submit">
+            {isSubmitting ? "Updating password..." : isSubmitted ? "Password updated" : "Update password"}
             <Icon name="arrow-right" />
           </button>
-          <Link className="new-password-cancel" href="/password-reset">
-            Cancel and return to recovery
+          <Link className="new-password-cancel" href={isSubmitted ? "/#sign-in" : "/password-reset"}>
+            {isSubmitted ? "Return to sign in" : "Cancel and return to recovery"}
           </Link>
 
           {notice && (
@@ -268,7 +264,7 @@ export function NewPasswordForm() {
       </div>
       <div className="new-password-card-footer">
         <Icon name="shield" />
-        Frontend preview only · No password is sent or saved
+        Reset token is single use and expires after 15 minutes
       </div>
     </section>
   );

@@ -24,6 +24,7 @@ func (store *Store) UserDetails(ctx context.Context, userID string) (models.User
 
 	var user models.User
 	err := store.db.QueryRow(ctx, db.UserDetails, userID).Scan(
+		&user.UserId,
 		&user.Name,
 		&user.Email,
 		&user.MobileNumber,

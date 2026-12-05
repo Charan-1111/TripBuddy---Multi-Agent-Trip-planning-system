@@ -1,5 +1,6 @@
--- name: USER_DETAILS
+-- name : USER_DETAILS
 SELECT
+    a.user_id,
     a.name,
     a.email,
     COALESCE(a.mobile_number, '') AS mobile_number,

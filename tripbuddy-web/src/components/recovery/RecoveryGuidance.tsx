@@ -4,18 +4,18 @@ import { Icon } from "@/components/Icon";
 const recoverySteps = [
   {
     icon: "mail" as const,
-    title: "Choose a contact method",
-    description: "Use an email address or mobile number already associated with your account.",
+    title: "Request an email link",
+    description: "If the email belongs to a verified account, we send a private reset link.",
   },
   {
     icon: "lock" as const,
-    title: "Use a private reset link or code",
-    description: "A recovery service should verify the request before changing a password.",
+    title: "Open the single-use link",
+    description: "The link expires after 15 minutes and can only be used once.",
   },
   {
     icon: "check" as const,
     title: "Create a new password",
-    description: "After verification, choose a strong password you have not reused.",
+    description: "Choose a strong password you have not reused.",
   },
 ];
 
@@ -23,7 +23,7 @@ const recoveryQuestions = [
   {
     question: "How long is a reset link valid?",
     answer:
-      "The recovery service should set and communicate an expiry. TripBuddy password recovery is not connected in this preview.",
+      "TripBuddy reset links expire after 15 minutes and can only be used once.",
   },
   {
     question: "What if I no longer have access to my email or phone?",
@@ -39,12 +39,12 @@ export function RecoveryGuidance() {
         <div className="recovery-overview-label">
           <Icon name="shield" />
           Account recovery
-          <span>Preview</span>
+          <span>Email</span>
         </div>
         <h2 id="recovery-overview-title">A careful way back into your account.</h2>
         <p>
-          Password recovery should confirm account ownership before allowing a
-          password change. This demo shows the interface only.
+          Reset links are sent by email only. Phone and WhatsApp recovery are
+          not available yet.
         </p>
         <ul className="recovery-steps">
           {recoverySteps.map((step) => (
@@ -80,7 +80,7 @@ export function RecoveryGuidance() {
             Need help?
           </span>
           <p>
-            Contact the TripBuddy team if you have questions about this preview.
+            Contact the TripBuddy team if you need help recovering your account.
           </p>
           <Link href="mailto:hello@tripbuddy.ai?subject=Password%20recovery%20help">
             Contact TripBuddy
@@ -92,13 +92,10 @@ export function RecoveryGuidance() {
       <div className="recovery-next-step">
         <span>
           <Icon name="lock" />
-          Next screen
+          Next step
         </span>
-        <Link href="/new-password">
-          Preview new password setup
-          <Icon name="arrow-right" />
-        </Link>
-        <small>Preview only · Recovery verification is not connected.</small>
+        <p>Use the secure link sent to your email to choose a new password.</p>
+        <small>Phone recovery is not supported yet.</small>
       </div>
     </aside>
   );

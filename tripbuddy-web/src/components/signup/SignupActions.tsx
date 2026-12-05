@@ -45,10 +45,10 @@ export function SignupActions({
       >
         <span>
           {isSubmitting
-            ? "Creating account..."
+            ? "Saving your profile..."
             : isSubmitted
-              ? "Verification email sent"
-              : "Create my TripBuddy account"}
+              ? "Travel DNA saved"
+              : "Save my TripBuddy profile"}
         </span>
         <Icon name="arrow-right" />
       </button>

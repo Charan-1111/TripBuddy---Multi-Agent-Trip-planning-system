@@ -1,17 +1,19 @@
 -- name : INSERT_ACCOUNT_DETAILS
 
 INSERT INTO accounts(
-    user_id
+    user_id,
     name,
     email,
     password,
-    terms_accepted
+    terms_accepted,
+    mobile_number
 ) VALUES (
     $1,
     $2,
     $3,
     $4,
-    $5
+    $5,
+    NULLIF($6, '')
 )
 
 -- name : UPDATE_EMAIL_VERIFIED

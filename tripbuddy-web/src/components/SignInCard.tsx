@@ -8,7 +8,7 @@ type SignInMethod = "google" | "apple" | "otp";
 
 export function SignInCard() {
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [rememberDevice, setRememberDevice] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [notice, setNotice] = useState("");
 
   function showUnavailableMessage(method: SignInMethod) {
@@ -20,11 +20,34 @@ export function SignInCard() {
     setNotice(`${methodName} is not connected yet. Use the email form for now.`);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice(
-      "The sign-in service is not connected yet. Your details have not been submitted.",
-    );
+    setIsSubmitting(true);
+    setNotice("");
+
+    const formData = new FormData(event.currentTarget);
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: String(formData.get("email") ?? "").trim(),
+          password: String(formData.get("password") ?? ""),
+        }),
+      });
+      const result = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to sign in. Please try again.");
+      }
+
+      setNotice("Credentials verified. Session management is not enabled yet.");
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : "Unable to sign in. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -107,22 +130,14 @@ export function SignInCard() {
           </div>
 
           <div className="form-options">
-            <label className="remember-option">
-              <input
-                checked={rememberDevice}
-                onChange={(event) => setRememberDevice(event.target.checked)}
-                type="checkbox"
-              />
-              <span>Remember this device for 30 days</span>
-            </label>
             <span className="sync-label">
               <Icon name="check" />
-              Your trips, in sync
+              Session management coming soon
             </span>
           </div>
 
-          <button className="submit-button" type="submit">
-            <span>Sign in to TripBuddy</span>
+          <button className="submit-button" disabled={isSubmitting} type="submit">
+            <span>{isSubmitting ? "Signing in..." : "Sign in to TripBuddy"}</span>
             <Icon name="arrow-right" />
           </button>
         </form>

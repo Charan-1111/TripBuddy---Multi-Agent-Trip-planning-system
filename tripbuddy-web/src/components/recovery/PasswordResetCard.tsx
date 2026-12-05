@@ -10,19 +10,45 @@ export function PasswordResetCard() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [notice, setNotice] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   function chooseMethod(nextMethod: RecoveryMethod) {
     setMethod(nextMethod);
     setNotice("");
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice(
-      method === "email"
-        ? "Password recovery is not connected yet. No reset email was sent."
-        : "SMS/WhatsApp recovery is not connected yet. No message was sent.",
-    );
+    if (method === "phone") {
+      setNotice("Phone recovery is not available yet. Choose email recovery instead.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    setNotice("");
+    try {
+      const response = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const result = (await response.json()) as { message?: string };
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to send reset instructions.");
+      }
+      setNotice(
+        result.message ??
+          "If an account exists for that email, password reset instructions have been sent.",
+      );
+    } catch (error) {
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : "Unable to send reset instructions. Please try again.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function handleAlternateMethod() {
@@ -35,11 +61,11 @@ export function PasswordResetCard() {
       <div className="recovery-card-content">
         <div className="recovery-eyebrow">
           <Icon name="lock" />
-          <span>Password recovery preview</span>
+          <span>Password recovery</span>
         </div>
         <h1 id="recovery-title">Reset your password</h1>
         <p className="recovery-intro">
-          Choose an account contact method to preview the recovery flow.
+          Enter your email address and we&apos;ll send a reset link if an account exists.
         </p>
 
         <div className="recovery-tabs" role="group" aria-label="Choose a recovery method">
@@ -114,12 +140,18 @@ export function PasswordResetCard() {
             <p className="recovery-delivery-note">
               <Icon name="question" />
               {method === "email"
-                ? "A connected service would send a reset link to this address."
-                : "A connected service would send a one-time code to this number."}
+                ? "For privacy, the confirmation is the same whether or not an account exists."
+                : "Phone recovery is not available yet."}
             </p>
 
-            <button className="recovery-submit-button" type="submit">
-              <span>{method === "email" ? "Send reset instructions" : "Send recovery code"}</span>
+            <button className="recovery-submit-button" disabled={isSubmitting} type="submit">
+              <span>
+                {isSubmitting
+                  ? "Sending..."
+                  : method === "email"
+                    ? "Send reset instructions"
+                    : "Send recovery code"}
+              </span>
               <Icon name="arrow-right" />
             </button>
 
@@ -144,8 +176,8 @@ export function PasswordResetCard() {
               </strong>
               <small>
                 {method === "email"
-                  ? "Switch to the SMS / WhatsApp preview."
-                  : "Switch to the email reset-link preview."}
+                  ? "Switch to the SMS / WhatsApp option."
+                  : "Switch to the email reset link."}
               </small>
             </span>
             <span className="alternate-recovery-action">
@@ -158,11 +190,11 @@ export function PasswordResetCard() {
       <div className="recovery-card-footer">
         <span>
           <Icon name="lock" />
-          Frontend preview only
+          Email recovery connected
         </span>
         <span>
           <Icon name="shield" />
-          No recovery message sent
+          Reset links expire after 15 minutes
         </span>
       </div>
     </section>

@@ -8,8 +8,7 @@ import { RecoveryGuidance } from "@/components/recovery/RecoveryGuidance";
 
 export const metadata: Metadata = {
   title: "Reset your password | TripBuddy",
-  description:
-    "Choose an email or phone recovery method for your TripBuddy account.",
+  description: "Request a secure password reset link for your TripBuddy account.",
 };
 
 export default function PasswordResetPage() {
