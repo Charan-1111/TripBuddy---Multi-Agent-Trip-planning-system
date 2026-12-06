@@ -71,15 +71,28 @@ func (h *Handler) VerifyEmail(c fiber.Ctx) error {
 		})
 	}
 
-	if err := h.logic.VerifyEmail(c.Context(), requestBody); err != nil {
+	accessToken, refreshToken, err := h.logic.VerifyEmail(c.Context(), requestBody)
+	if err != nil {
 		h.log.Error().Err(err).Msg("email verification failed")
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"message": "Invalid or expired verification code",
 		})
 	}
 
+	cookie := &fiber.Cookie{
+		Name:     "refresh_token",
+		Value:    refreshToken,
+		Path:     "/",
+		HTTPOnly: true,
+		Secure:   true,
+		SameSite: "Lax",
+	}
+
+	c.Cookie(cookie)
+
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{
-		"message": "Email verified successfully",
+		"message":      "Email verified successfully",
+		"access_token": accessToken,
 	})
 }
 

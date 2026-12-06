@@ -12,6 +12,7 @@ import (
 type RedisRepo interface {
 	StoreOTP(ctx context.Context, email string, otp string) error
 	FetchOtp(ctx context.Context, key string) (string, error)
+	StoreToken(ctx context.Context, userId, tokenHash string) error
 }
 
 func (store *Store) StoreOTP(ctx context.Context, email string, otp string) error {
@@ -41,4 +42,17 @@ func (store *Store) FetchOtp(ctx context.Context, key string) (string, error) {
 	}
 
 	return data, nil
+}
+
+func (store *Store) StoreToken(ctx context.Context, userId, tokenHash string) error {
+	if store.redis == nil {
+		return fmt.Errorf("Redis connection is not initialized")
+	}
+
+	err := store.redis.Set(ctx, userId, tokenHash, 168*time.Hour).Err()
+	if err != nil {
+		return fmt.Errorf("store token in Redis: %w", err)
+	}
+
+	return nil
 }

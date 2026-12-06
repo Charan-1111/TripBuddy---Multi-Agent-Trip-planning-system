@@ -2,15 +2,20 @@ package logic
 
 import (
 	"context"
+	"crypto/sha256"
+ 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"tribuddy-accounts-service/internal/jwt"
 	"tribuddy-accounts-service/internal/mail"
 	"tribuddy-accounts-service/internal/models"
 	"tribuddy-accounts-service/internal/utils"
 )
 
 var (
+	ErrInvalidSignUpInput      = errors.New("name, email, and password are required")
 	ErrInvalidVerificationCode = errors.New("invalid or expired verification code")
 	ErrInvalidVerifyEmailInput = errors.New("email and OTP are required")
 	ErrInvalidLoginInput       = errors.New("email and password are required")
@@ -19,6 +24,12 @@ var (
 )
 
 func (l *Logic) SignUp(ctx context.Context, requestBody *models.SignUpRequest) error {
+	requestBody.Name = strings.TrimSpace(requestBody.Name)
+	requestBody.Email = strings.TrimSpace(requestBody.Email)
+	if requestBody.Name == "" || requestBody.Email == "" || requestBody.Password == "" {
+		return ErrInvalidSignUpInput
+	}
+
 	// Generating the otp and sending it to the user's email address
 	otp, err := utils.GenerateOTP(6)
 	if err != nil {
@@ -52,30 +63,35 @@ func (l *Logic) SignUp(ctx context.Context, requestBody *models.SignUpRequest) e
 	return nil
 }
 
-func (l *Logic) VerifyEmail(ctx context.Context, requestBody models.VerifyEmail) error {
-	email := requestBody.Email
-	otp := requestBody.Otp
+func (l *Logic) VerifyEmail(ctx context.Context, requestBody models.VerifyEmail) (string, string, error) {
+	email := strings.TrimSpace(requestBody.Email)
+	otp := strings.TrimSpace(requestBody.Otp)
 	if email == "" || otp == "" {
-		return ErrInvalidVerifyEmailInput
+		return "", "", ErrInvalidVerifyEmailInput
 	}
 
 	storedOTP, err := l.store.FetchOtp(ctx, email)
 	if err != nil {
-		return fmt.Errorf("fetch verification OTP: %w", err)
+		return "", "", fmt.Errorf("fetch verification OTP: %w", err)
 	}
 
 	if otp != storedOTP {
-		return ErrInvalidVerificationCode
+		return "", "", ErrInvalidVerificationCode
 	}
 
 	updateCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
 	if err := l.store.UpdateEmailDetials(updateCtx, email); err != nil {
-		return fmt.Errorf("update email verification: %w", err)
+		return "", "", fmt.Errorf("update email verification: %w", err)
 	}
 
-	return nil
+	userId, err := l.store.GetUserIdByEmail(updateCtx, email)
+	if err != nil {
+		return "", "", fmt.Errorf("fetch user ID: %w", err)
+	}
+
+	return l.generateTokens(ctx, userId)
 }
 
 func (l *Logic) ResendOtp(ctx context.Context, requestBody *models.ResendOtp) error {
@@ -101,4 +117,26 @@ func (l *Logic) ResendOtp(ctx context.Context, requestBody *models.ResendOtp) er
 		return fmt.Errorf("send OTP email: %w", err)
 	}
 	return nil
+}
+
+func (l *Logic) generateTokens(ctx context.Context, userId string) (string, string, error) {
+	accessToken, err := jwt.GenerateToken(userId, 900)
+	if err != nil {
+		return "", "", fmt.Errorf("generate access token: %w", err)
+	}
+
+	refreshToken, err := jwt.GenerateToken(userId, 604800)
+	if err != nil {
+		return "", "", fmt.Errorf("generate refresh token: %w", err)
+	}
+
+	hashedBytes := sha256.Sum256([]byte(refreshToken))
+	hashedString := hex.EncodeToString(hashedBytes[:])
+
+	// Storing the refresh token inside redis
+	if err := l.store.StoreToken(ctx, userId, hashedString); err != nil {
+		return "", "", fmt.Errorf("store refresh token: %w", err)
+	}
+
+	return accessToken, refreshToken, nil
 }

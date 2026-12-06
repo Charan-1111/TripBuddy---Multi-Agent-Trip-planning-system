@@ -24,7 +24,7 @@ func (h *Handler) Login(c fiber.Ctx) error {
 		})
 	}
 
-	err := h.logic.Login(c.Context(), requestBody)
+	accessToken, refreshToken, err := h.logic.Login(c.Context(), requestBody)
 	switch {
 	case errors.Is(err, logic.ErrInvalidLoginInput):
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
@@ -44,8 +44,19 @@ func (h *Handler) Login(c fiber.Ctx) error {
 			"message": "Unable to log in",
 		})
 	default:
+		cookie := &fiber.Cookie{
+			Name:     "refresh_token",
+			Value:    refreshToken,
+			Path:     "/",
+			HTTPOnly: true,
+			Secure:   true,
+			SameSite: "Lax",
+		}
+		c.Cookie(cookie)
+
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{
-			"message": "Login successful",
+			"message":      "Login successful",
+			"access_token": accessToken,
 		})
 	}
 }

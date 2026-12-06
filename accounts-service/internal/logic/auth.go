@@ -10,24 +10,29 @@ import (
 
 var ErrInvalidResetPasswordInput = errors.New("email, old password, and new password are required")
 
-func (l *Logic) Login(ctx context.Context, requestBody models.LoginRequest) error {
+func (l *Logic) Login(ctx context.Context, requestBody models.LoginRequest) (string, string, error) {
 	requestBody.Email = strings.TrimSpace(requestBody.Email)
 	if requestBody.Email == "" || requestBody.Password == "" {
-		return ErrInvalidLoginInput
+		return "", "", ErrInvalidLoginInput
 	}
 
 	emailVerified, found, err := l.store.VerifyCredentials(ctx, requestBody.Email, requestBody.Password)
 	if err != nil {
-		return fmt.Errorf("verify account credentials: %w", err)
+		return "", "", fmt.Errorf("verify account credentials: %w", err)
 	}
 	if !found {
-		return ErrInvalidCredentials
+		return "", "", ErrInvalidCredentials
 	}
 	if !emailVerified {
-		return ErrEmailNotVerified
+		return "", "", ErrEmailNotVerified
 	}
 
-	return nil
+	userId, err := l.store.GetUserIdByEmail(ctx, requestBody.Email)
+	if err != nil {
+		return "", "", fmt.Errorf("fetch user ID: %w", err)
+	}
+
+	return l.generateTokens(ctx, userId)
 }
 
 func (l *Logic) ResetPassword(ctx context.Context, requestBody models.ResetPasswordRequest) error {
