@@ -28,6 +28,11 @@ FROM accounts
 WHERE email = $1
     AND password = $2
 
+-- name : GET_USER_ID_BY_EMAIL
+SELECT user_id
+FROM accounts
+WHERE email = $1
+
 -- name : UPDATE_PASSWORD
 UPDATE accounts
 SET password = $3

@@ -5,3 +5,4 @@
 5. Validate and consume the token, update the password, revoke active sessions, and direct the user to sign in again. ( for reset password )
 6. For the forgot password ( Send a reset link when the account exists. Display the same confirmation for every email address. )
 7. Ask the user to chose the user name ( implement the bloom filters here )
+8. Resend Verification token api need tp be implemented

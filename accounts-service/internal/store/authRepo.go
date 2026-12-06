@@ -14,6 +14,7 @@ type AuthRepo interface {
 	InsertAccountDetails(ctx context.Context, accountDetails *models.SignUpRequest) error
 	UpdateEmailDetials(ctx context.Context, email string) error
 	VerifyCredentials(ctx context.Context, email, password string) (verified bool, found bool, err error)
+	GetUserIdByEmail(ctx context.Context, email string) (string, error)
 	UpdatePassword(ctx context.Context, email, oldPassword, newPassword string) (updated bool, err error)
 }
 
@@ -70,6 +71,23 @@ func (store *Store) VerifyCredentials(ctx context.Context, email, password strin
 	}
 
 	return emailVerified, true, nil
+}
+
+func (store *Store) GetUserIdByEmail(ctx context.Context, email string) (string, error) {
+	if store.db == nil {
+		return "", fmt.Errorf("database connection is not initialized")
+	}
+
+	var userId string
+	err := store.db.QueryRow(ctx, db.GetUserIdByEmail, email).Scan(&userId)
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return "", ErrUserNotFound
+		}
+		return "", fmt.Errorf("fetch user ID: %w", err)
+	}
+
+	return userId, nil
 }
 
 func (store *Store) UpdatePassword(ctx context.Context, email, oldPassword, newPassword string) (bool, error) {
