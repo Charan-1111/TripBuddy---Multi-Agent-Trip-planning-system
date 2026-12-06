@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"errors"
+	"strings"
 
 	"tribuddy-accounts-service/internal/logic"
 	"tribuddy-accounts-service/internal/models"
@@ -9,11 +10,20 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
+func authenticatedUserID(c fiber.Ctx) (string, error) {
+	userID, ok := c.Locals("userId").(string)
+	userID = strings.TrimSpace(userID)
+	if !ok || userID == "" {
+		return "", logic.ErrInvalidUserID
+	}
+	return userID, nil
+}
+
 func (h *Handler) GetUserDetails(c fiber.Ctx) error {
-	userId := c.Query("user_id")
-	if userId == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"message": "User ID is required",
+	userId, err := authenticatedUserID(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"message": "Authentication is required",
 		})
 	}
 
@@ -46,7 +56,15 @@ func (h *Handler) UpdateUserDetails(c fiber.Ctx) error {
 		})
 	}
 
-	err := h.logic.UpdateUserDetails(c.Context(), requestBody)
+	userId, err := authenticatedUserID(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"message": "Authentication is required",
+		})
+	}
+	requestBody.UserId = userId
+
+	err = h.logic.UpdateUserDetails(c.Context(), requestBody)
 	switch {
 	case errors.Is(err, logic.ErrInvalidUserID):
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
