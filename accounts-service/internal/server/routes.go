@@ -38,7 +38,7 @@ func (app *Application) Routes() *fiber.App {
 
 	apiGroup.Post("/signup", handler.SignUp)
 	apiGroup.Post("/verify/email", handler.VerifyEmail)
-	apiGroup.Post("/resendOtp", middleware.AuthMiddleware, handler.ResendOtp)
+	apiGroup.Post("/resendOtp",handler.ResendOtp)
 	apiGroup.Post("/login", handler.Login)
 	apiGroup.Post("/reset/password", handler.ResetPassword)
 	apiGroup.Post("/logout", middleware.AuthMiddleware, handler.Logout)
