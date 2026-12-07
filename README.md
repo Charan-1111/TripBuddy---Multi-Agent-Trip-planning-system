@@ -2,10 +2,12 @@
 
 TripBuddy AI is a full-stack, multi-agent travel planning application. It combines a natural-language chat interface with live flight data, hotel and destination research, structured itinerary generation, and PostgreSQL-backed conversation state.
 
-The project is split into two applications:
+The project contains several applications:
 
 - `frontend/`: Next.js 15 and React 19 interface
 - `backend/`: FastAPI API and LangGraph multi-agent workflow
+- `accounts-service/`: Go and Fiber API for registration, authentication, and account details
+- `tripbuddy-web/`: Standalone Next.js account UI prototype
 
 ## Why this project is useful
 
@@ -34,6 +36,8 @@ TripBuddy is intended as a planning assistant, not a booking engine. AviationSta
 - PostgreSQL checkpoint persistence
 - Swagger-style interactive API documentation at `/docs`
 - Docker Compose deployment for the frontend and backend
+- A standalone Go accounts service with PostgreSQL, Redis, Gmail verification email, JWT access and refresh tokens
+- An account interface prototype for sign-up, OTP verification, password recovery, and account settings
 
 ## Technology stack
 
@@ -48,6 +52,8 @@ TripBuddy is intended as a planning assistant, not a booking engine. AviationSta
 | Web/hotel research | Tavily |
 | State persistence | PostgreSQL with LangGraph Postgres checkpointing |
 | Deployment | Docker and Docker Compose |
+| Accounts API | Go, Fiber, pgx, Redis, bcrypt, JWT |
+| Account email delivery | Gmail API with OAuth 2.0 |
 
 ## Project structure
 
@@ -71,6 +77,12 @@ TripBuddy/
 │   ├── utils/               # Distance calculations
 │   ├── india_airports.json  # Airport location data
 │   └── requirements.txt
+├── accounts-service/
+│   ├── cmd/api/             # Accounts API entry point
+│   ├── internal/            # Handlers, logic, stores, JWT, mail, and database code
+│   ├── postman/             # Example API collection and environment
+│   └── Dockerfile
+├── tripbuddy-web/           # Standalone account UI prototype
 ├── compose.yaml
 └── README.md
 ```
@@ -211,6 +223,28 @@ cd frontend
 npm run build
 npm start
 ```
+
+#### Accounts service
+
+Start PostgreSQL and Redis, configure `accounts-service/.env`, then run:
+
+```bash
+cd accounts-service
+go mod download
+go run ./cmd/api
+```
+
+The accounts API listens on `http://localhost:8000`, the same port used by the Python travel API. Run the two APIs on separate ports or update their listener configuration when using them together. See [accounts-service/README.md](./accounts-service/README.md) for required environment variables and API examples.
+
+The standalone account UI can be started separately:
+
+```bash
+cd tripbuddy-web
+npm install
+npm run dev -- --port 3001
+```
+
+Open `http://localhost:3001`. The account UI is currently a frontend prototype and is not connected to the Go accounts API.
 
 ### Verify the setup
 
