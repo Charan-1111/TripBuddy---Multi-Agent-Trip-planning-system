@@ -11,9 +11,8 @@ type SignUpRequest struct {
 }
 
 type VerifyEmail struct {
-	UserId string `json:"user_id"`
-	Email  string `json:"email"`
-	Otp    string `json:"otp"`
+	Email string `json:"email"`
+	Otp   string `json:"otp"`
 }
 
 type ResendOtp struct {
