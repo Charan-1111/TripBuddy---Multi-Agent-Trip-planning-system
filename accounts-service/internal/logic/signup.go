@@ -3,11 +3,12 @@ package logic
 import (
 	"context"
 	"crypto/sha256"
- 	"encoding/hex"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
+	"tribuddy-accounts-service/internal/crypto"
 	"tribuddy-accounts-service/internal/jwt"
 	"tribuddy-accounts-service/internal/mail"
 	"tribuddy-accounts-service/internal/models"
@@ -37,6 +38,12 @@ func (l *Logic) SignUp(ctx context.Context, requestBody *models.SignUpRequest) e
 	}
 
 	requestBody.UserId = utils.GenerateUserId()
+
+	// Hashing the password
+	requestBody.Password, err = crypto.HashPassword(requestBody.Password)
+	if err != nil {
+		return fmt.Errorf("hash password: %w", err)
+	}
 
 	// storing the data into the persistent store along with otp in the redis only send the mail if this is done
 	err = l.store.InsertAccountDetails(ctx, requestBody)

@@ -23,10 +23,9 @@ SET email_verified = TRUE,
 WHERE email = $2
 
 -- name : IS_EMAIL_VERIFIED
-SELECT email_verified 
+SELECT email_verified, password
 FROM accounts
 WHERE email = $1
-    AND password = $2
 
 -- name : GET_USER_ID_BY_EMAIL
 SELECT user_id
@@ -35,7 +34,6 @@ WHERE email = $1
 
 -- name : UPDATE_PASSWORD
 UPDATE accounts
-SET password = $3
+SET password = $2
 WHERE email = $1
-    AND password = $2
     AND email_verified = TRUE

@@ -13,7 +13,7 @@ import (
 type AuthRepo interface {
 	InsertAccountDetails(ctx context.Context, accountDetails *models.SignUpRequest) error
 	UpdateEmailDetials(ctx context.Context, email string) error
-	VerifyCredentials(ctx context.Context, email, password string) (verified bool, found bool, err error)
+	VerifyCredentials(ctx context.Context, email, password string) (verified bool, passwordHash string, found bool, err error)
 	GetUserIdByEmail(ctx context.Context, email string) (string, error)
 	UpdatePassword(ctx context.Context, email, oldPassword, newPassword string) (updated bool, err error)
 }
@@ -56,21 +56,22 @@ func (store *Store) UpdateEmailDetials(ctx context.Context, email string) error 
 	return txn.Commit(ctx)
 }
 
-func (store *Store) VerifyCredentials(ctx context.Context, email, password string) (bool, bool, error) {
+func (store *Store) VerifyCredentials(ctx context.Context, email, password string) (bool, string, bool, error) {
 	if store.db == nil {
-		return false, false, fmt.Errorf("database connection is not initialized")
+		return false, "", false, fmt.Errorf("database connection is not initialized")
 	}
 
 	var emailVerified bool
-	err := store.db.QueryRow(ctx, db.IsEmailVerified, email, password).Scan(&emailVerified)
+	var passwordHash string
+	err := store.db.QueryRow(ctx, db.IsEmailVerified, email).Scan(&emailVerified, &passwordHash)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return false, false, nil
+			return false, "", false, nil
 		}
-		return false, false, fmt.Errorf("verify account credentials: %w", err)
+		return false, "", false, fmt.Errorf("verify account credentials: %w", err)
 	}
 
-	return emailVerified, true, nil
+	return emailVerified, passwordHash, true, nil
 }
 
 func (store *Store) GetUserIdByEmail(ctx context.Context, email string) (string, error) {
@@ -90,12 +91,12 @@ func (store *Store) GetUserIdByEmail(ctx context.Context, email string) (string,
 	return userId, nil
 }
 
-func (store *Store) UpdatePassword(ctx context.Context, email, oldPassword, newPassword string) (bool, error) {
+func (store *Store) UpdatePassword(ctx context.Context, email, _ string, newPassword string) (bool, error) {
 	if store.db == nil {
 		return false, fmt.Errorf("database connection is not initialized")
 	}
 
-	result, err := store.db.Exec(ctx, db.UpdatePassword, email, oldPassword, newPassword)
+	result, err := store.db.Exec(ctx, db.UpdatePassword, email, newPassword)
 	if err != nil {
 		return false, fmt.Errorf("update account password: %w", err)
 	}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"tribuddy-accounts-service/internal/crypto"
 	"tribuddy-accounts-service/internal/models"
 )
 
@@ -16,11 +17,14 @@ func (l *Logic) Login(ctx context.Context, requestBody models.LoginRequest) (str
 		return "", "", ErrInvalidLoginInput
 	}
 
-	emailVerified, found, err := l.store.VerifyCredentials(ctx, requestBody.Email, requestBody.Password)
+	emailVerified, passwordHash, found, err := l.store.VerifyCredentials(ctx, requestBody.Email, requestBody.Password)
 	if err != nil {
 		return "", "", fmt.Errorf("verify account credentials: %w", err)
 	}
 	if !found {
+		return "", "", ErrInvalidCredentials
+	}
+	if !crypto.VerifyPassword(requestBody.Password, passwordHash) {
 		return "", "", ErrInvalidCredentials
 	}
 	if !emailVerified {
@@ -41,15 +45,23 @@ func (l *Logic) ResetPassword(ctx context.Context, requestBody models.ResetPassw
 		return ErrInvalidResetPasswordInput
 	}
 
-	emailVerified, found, err := l.store.VerifyCredentials(ctx, requestBody.Email, requestBody.OldPassword)
+	emailVerified, passwordHash, found, err := l.store.VerifyCredentials(ctx, requestBody.Email, requestBody.OldPassword)
 	if err != nil {
 		return fmt.Errorf("verify current password: %w", err)
 	}
 	if !found {
 		return ErrInvalidCredentials
 	}
+	if !crypto.VerifyPassword(requestBody.OldPassword, passwordHash) {
+		return ErrInvalidCredentials
+	}
 	if !emailVerified {
 		return ErrEmailNotVerified
+	}
+
+	requestBody.NewPassword, err = crypto.HashPassword(requestBody.NewPassword)
+	if err != nil {
+		return fmt.Errorf("hash new password: %w", err)
 	}
 
 	updated, err := l.store.UpdatePassword(ctx, requestBody.Email, requestBody.OldPassword, requestBody.NewPassword)
