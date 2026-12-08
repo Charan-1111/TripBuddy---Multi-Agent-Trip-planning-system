@@ -1,5 +1,5 @@
-import { proxyAccountsRequest } from "@/lib/accounts-api";
+import { proxyAuthRequest } from "@/lib/accounts-api";
 
 export async function POST(request: Request) {
-  return proxyAccountsRequest(request, "/auth/login", "POST");
+  return proxyAuthRequest(request, "/auth/login");
 }

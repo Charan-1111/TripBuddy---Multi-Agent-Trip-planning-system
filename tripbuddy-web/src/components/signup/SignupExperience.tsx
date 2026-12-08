@@ -194,6 +194,7 @@ export function SignupExperience() {
     try {
       const response = await fetch("/api/auth/verify-email", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: verificationEmail || profile.email.trim(), otp }),
       });
