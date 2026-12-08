@@ -9,6 +9,7 @@ type SignInMethod = "google" | "apple" | "otp";
 export function SignInCard() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSessionEstablished, setIsSessionEstablished] = useState(false);
   const [notice, setNotice] = useState("");
 
   function showUnavailableMessage(method: SignInMethod) {
@@ -29,6 +30,7 @@ export function SignInCard() {
     try {
       const response = await fetch("/api/auth/login", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: String(formData.get("email") ?? "").trim(),
@@ -40,7 +42,8 @@ export function SignInCard() {
         throw new Error(result.message || "Unable to sign in. Please try again.");
       }
 
-      setNotice("Credentials verified. Session management is not enabled yet.");
+      setIsSessionEstablished(true);
+      setNotice("Signed in. Your secure session is established.");
     } catch (error) {
       setNotice(
         error instanceof Error ? error.message : "Unable to sign in. Please try again.",
@@ -132,7 +135,9 @@ export function SignInCard() {
           <div className="form-options">
             <span className="sync-label">
               <Icon name="check" />
-              Session management coming soon
+              {isSessionEstablished
+                ? "Secure session established"
+                : "Secure session enabled at sign-in"}
             </span>
           </div>
 
