@@ -12,26 +12,41 @@ const navigation = [
   { label: "Community Guides", href: "/#community" },
 ];
 
+const travelerNavigation = [
+  { label: "AI Planner", href: "/traveler-home#planner" },
+  { label: "My Trips", href: "/traveler-home#my-trips" },
+  { label: "Explore Stays & Flights", href: "/traveler-home#explore" },
+  { label: "Community Guides", href: "/traveler-home#community" },
+];
+
 type SiteHeaderProps = {
-  page?: "signin" | "signup" | "account-settings";
+  page?: "signin" | "signup" | "account-settings" | "traveler-home";
+  travelerName?: string;
 };
 
-export function SiteHeader({ page = "signin" }: SiteHeaderProps) {
+export function SiteHeader({
+  page = "signin",
+  travelerName = "Traveler",
+}: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const isSignUpPage = page === "signup";
   const isAccountSettingsPage = page === "account-settings";
+  const isTravelerHomePage = page === "traveler-home";
+  const pageNavigation = isTravelerHomePage ? travelerNavigation : navigation;
+  const profileName = isTravelerHomePage ? travelerName : "Guest";
+  const profileInitial = profileName.charAt(0).toUpperCase();
 
   return (
     <header className="site-header">
       <div className="header-inner">
-        <Brand />
+        <Brand homeHref={isTravelerHomePage ? "/traveler-home" : "/"} />
 
         <nav
           id="primary-navigation"
           className={`primary-navigation${menuOpen ? " is-open" : ""}`}
           aria-label="Main navigation"
         >
-          {navigation.map((item) => (
+          {pageNavigation.map((item) => (
             <Link
               key={item.label}
               href={item.href}
@@ -58,13 +73,15 @@ export function SiteHeader({ page = "signin" }: SiteHeaderProps) {
               Account Settings &amp; Security
             </Link>
           )}
-          <Link
-            className="mobile-sign-in"
-            href="/#sign-in"
-            onClick={() => setMenuOpen(false)}
-          >
-            Sign in
-          </Link>
+          {!isTravelerHomePage && (
+            <Link
+              className="mobile-sign-in"
+              href="/#sign-in"
+              onClick={() => setMenuOpen(false)}
+            >
+              Sign in
+            </Link>
+          )}
         </nav>
 
         <div className="header-actions">
@@ -72,16 +89,21 @@ export function SiteHeader({ page = "signin" }: SiteHeaderProps) {
             <Icon name="globe" />
             <span>INR ₹</span>
           </button>
-          <Link className="header-sign-in" href="/#sign-in">
-            Sign in
-          </Link>
+          {!isTravelerHomePage && (
+            <Link className="header-sign-in" href="/#sign-in">
+              Sign in
+            </Link>
+          )}
           {isSignUpPage ? (
             <Link className="signup-button" href="/signup" aria-current="page">
               Sign up
             </Link>
           ) : (
-            <Link className="plan-button" href="/#planner">
-              Plan a trip
+            <Link
+              className="plan-button"
+              href={isTravelerHomePage ? "#planner" : "/#planner"}
+            >
+              {isTravelerHomePage ? "Plan New Trip" : "Plan a trip"}
             </Link>
           )}
           <button
@@ -93,9 +115,12 @@ export function SiteHeader({ page = "signin" }: SiteHeaderProps) {
             <Icon name="bell" />
             <span className="notification-dot" aria-hidden="true" />
           </button>
-          <span className="profile-chip" aria-label="Guest profile">
-            <span className="profile-avatar">G</span>
-            <span className="profile-name">Guest</span>
+          <span
+            className="profile-chip"
+            aria-label={`${profileName} profile`}
+          >
+            <span className="profile-avatar">{profileInitial}</span>
+            <span className="profile-name">{profileName}</span>
           </span>
           <button
             className="icon-button menu-button"

@@ -5,10 +5,10 @@ const defaultAccountsApiUrl =
     ? "http://localhost:8000"
     : "https://tripbuddy-accounts-service.onrender.com";
 
-type AccountsMethod = "PATCH" | "POST";
+type AccountsMethod = "GET" | "PATCH" | "POST";
 
 export async function proxyAccountsRequest(
-  request: Request,
+  request: Request | undefined,
   path: string,
   method: AccountsMethod,
   forwardedHeaders: string[] = [],
@@ -21,11 +21,12 @@ export async function proxyAccountsRequest(
   try {
     const requestHeaders = new Headers({ "Content-Type": "application/json" });
     if (accessToken) requestHeaders.set("Authorization", `Bearer ${accessToken}`);
+    const body = method === "GET" ? undefined : await request?.text();
 
     const response = await fetch(`${apiUrl}${path}`, {
       method,
       headers: requestHeaders,
-      body: await request.text(),
+      body,
       cache: "no-store",
       signal: AbortSignal.timeout(15_000),
     });
