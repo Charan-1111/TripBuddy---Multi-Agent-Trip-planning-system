@@ -12,7 +12,9 @@ type Jwt struct {
 }
 
 type CustomClaims struct {
-	UserId string `json:"user_id"`
+	UserId   string `json:"user_id"`
+	TokenUse string `json:"token_use"`
+	Sid      string `json:"sid"`
 	jwt.RegisteredClaims
 }
 
@@ -25,7 +27,7 @@ func secretKey() ([]byte, error) {
 	return []byte(jwtSecretKey), nil
 }
 
-func GenerateToken(user_id string, timeInSeconds int) (string, error) {
+func GenerateToken(user_id string, timeInSeconds int, tokenUse, sessionId string) (string, error) {
 	key, err := secretKey()
 	if err != nil {
 		return "", err
@@ -33,7 +35,9 @@ func GenerateToken(user_id string, timeInSeconds int) (string, error) {
 
 	now := time.Now()
 	claims := CustomClaims{
-		UserId: user_id,
+		UserId:   user_id,
+		TokenUse: tokenUse,
+		Sid:      sessionId,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(now.Add(time.Duration(timeInSeconds) * time.Second)),
 			IssuedAt:  jwt.NewNumericDate(now),

@@ -19,3 +19,12 @@ CREATE TABLE IF NOT EXISTS travel_preferences (
         FOREIGN KEY (user_id)
         REFERENCES accounts(user_id)
 )
+
+-- name : SESSIONS
+CREATE TABLE IF NOT EXISTS sessions (
+    id VARCHAR(100) PRIMARY KEY,
+    user_id VARCHAR(255) NOT NULL,
+    token_digest VARCHAR(500) NOT NULL,
+    expires_at TIMESTMAP NOT NULL,
+    revoked_at TIMESTAMP
+)

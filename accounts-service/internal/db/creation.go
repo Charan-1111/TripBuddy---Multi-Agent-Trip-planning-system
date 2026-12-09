@@ -3,9 +3,9 @@ package db
 import (
 	"fmt"
 	"strings"
-)
 
-import _ "embed"
+	_ "embed"
+)
 
 //go:embed sql/creation.sql
 var creationSQL string
@@ -23,6 +23,7 @@ func getCreationQueries() ([]CreationQuery, error) {
 	tablenames := []string{
 		"ACCOUNT_CREATION",
 		"TRAVEL_PREFERENCES",
+		"SESSIONS",
 	}
 
 	for _, tableName := range tablenames {
