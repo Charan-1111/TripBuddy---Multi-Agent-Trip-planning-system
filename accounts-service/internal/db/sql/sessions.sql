@@ -1,4 +1,4 @@
--- name : INSERT_SESSION
+-- name : STORE_SESSION
 
 INSERT INTO sessions (
     id,
