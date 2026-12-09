@@ -5,6 +5,7 @@ type StoreRepo interface {
 	SchemaRepo
 	AuthRepo
 	AccountsRepo
+	SessionsRepo
 	Redis
 	RedisRepo
 }

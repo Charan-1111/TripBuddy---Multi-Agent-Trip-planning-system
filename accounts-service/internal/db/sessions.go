@@ -6,5 +6,5 @@ import _ "embed"
 var sessionsSQL string
 
 var (
-	InsertSession = getQuery(sessionsSQL, "INSERT_SESSION ")
+	StoreSession = getQuery(sessionsSQL, "STORE_SESSION ")
 )

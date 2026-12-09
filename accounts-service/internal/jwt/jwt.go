@@ -27,13 +27,12 @@ func secretKey() ([]byte, error) {
 	return []byte(jwtSecretKey), nil
 }
 
-func GenerateToken(user_id string, timeInSeconds int, tokenUse, sessionId string) (string, error) {
+func GenerateToken(user_id string, timeInSeconds int, tokenUse, sessionId string, now time.Time) (string, error) {
 	key, err := secretKey()
 	if err != nil {
 		return "", err
 	}
 
-	now := time.Now()
 	claims := CustomClaims{
 		UserId:   user_id,
 		TokenUse: tokenUse,
