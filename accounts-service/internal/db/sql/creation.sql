@@ -25,6 +25,6 @@ CREATE TABLE IF NOT EXISTS sessions (
     id VARCHAR(100) PRIMARY KEY,
     user_id VARCHAR(255) NOT NULL,
     token_digest VARCHAR(500) NOT NULL,
-    expires_at TIMESTMAP NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
     revoked_at TIMESTAMP
 )
