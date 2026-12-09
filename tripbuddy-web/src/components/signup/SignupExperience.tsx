@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { PersonalizationPreview } from "@/components/signup/PersonalizationPreview";
 import { SignupIntro } from "@/components/signup/SignupIntro";
@@ -28,6 +29,7 @@ const initialProfile: SignupProfile = {
 };
 
 export function SignupExperience() {
+  const router = useRouter();
   const [profile, setProfile] = useState(initialProfile);
   const [step, setStep] = useState<1 | 2>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -103,6 +105,7 @@ export function SignupExperience() {
 
       updateProfile("notice", "Travel DNA saved. Your TripBuddy profile is ready.");
       setIsSubmitted(true);
+      router.replace("/traveler-home");
     } catch (error) {
       updateProfile(
         "notice",

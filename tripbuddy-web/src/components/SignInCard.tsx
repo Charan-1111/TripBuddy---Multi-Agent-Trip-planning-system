@@ -2,14 +2,15 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 
 type SignInMethod = "google" | "apple" | "otp";
 
 export function SignInCard() {
+  const router = useRouter();
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSessionEstablished, setIsSessionEstablished] = useState(false);
   const [notice, setNotice] = useState("");
 
   function showUnavailableMessage(method: SignInMethod) {
@@ -42,8 +43,7 @@ export function SignInCard() {
         throw new Error(result.message || "Unable to sign in. Please try again.");
       }
 
-      setIsSessionEstablished(true);
-      setNotice("Signed in. Your secure session is established.");
+      router.replace("/traveler-home");
     } catch (error) {
       setNotice(
         error instanceof Error ? error.message : "Unable to sign in. Please try again.",
@@ -135,9 +135,7 @@ export function SignInCard() {
           <div className="form-options">
             <span className="sync-label">
               <Icon name="check" />
-              {isSessionEstablished
-                ? "Secure session established"
-                : "Secure session enabled at sign-in"}
+              Secure session enabled at sign-in
             </span>
           </div>
 
