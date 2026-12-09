@@ -127,12 +127,17 @@ func (l *Logic) ResendOtp(ctx context.Context, requestBody *models.ResendOtp) er
 }
 
 func (l *Logic) generateTokens(ctx context.Context, userId string) (string, string, error) {
-	accessToken, err := jwt.GenerateToken(userId, 900)
+	sessionId, err := utils.GenerateSessionId()
+	if err != nil {
+		return "", "", fmt.Errorf("Generate session id error: %w", err)
+	}
+
+	accessToken, err := jwt.GenerateToken(userId, 900, "access", sessionId)
 	if err != nil {
 		return "", "", fmt.Errorf("generate access token: %w", err)
 	}
 
-	refreshToken, err := jwt.GenerateToken(userId, 604800)
+	refreshToken, err := jwt.GenerateToken(userId, 604800, "refresh", sessionId)
 	if err != nil {
 		return "", "", fmt.Errorf("generate refresh token: %w", err)
 	}
@@ -141,7 +146,7 @@ func (l *Logic) generateTokens(ctx context.Context, userId string) (string, stri
 	hashedString := hex.EncodeToString(hashedBytes[:])
 
 	// Storing the refresh token inside redis
-	if err := l.store.StoreToken(ctx, userId, hashedString); err != nil {
+	if err := l.store.StoreToken(ctx, sessionId, hashedString); err != nil {
 		return "", "", fmt.Errorf("store refresh token: %w", err)
 	}
 

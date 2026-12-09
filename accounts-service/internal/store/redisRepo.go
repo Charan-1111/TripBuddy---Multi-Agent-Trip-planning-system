@@ -44,12 +44,12 @@ func (store *Store) FetchOtp(ctx context.Context, key string) (string, error) {
 	return data, nil
 }
 
-func (store *Store) StoreToken(ctx context.Context, userId, tokenHash string) error {
+func (store *Store) StoreToken(ctx context.Context, sessionId, tokenHash string) error {
 	if store.redis == nil {
 		return fmt.Errorf("Redis connection is not initialized")
 	}
 
-	err := store.redis.Set(ctx, userId, tokenHash, 168*time.Hour).Err()
+	err := store.redis.Set(ctx, "session:"+sessionId, tokenHash, 168*time.Hour).Err()
 	if err != nil {
 		return fmt.Errorf("store token in Redis: %w", err)
 	}
