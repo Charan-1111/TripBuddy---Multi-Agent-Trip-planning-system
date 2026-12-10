@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { Brand } from "@/components/Brand";
 import { Icon } from "@/components/Icon";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -51,12 +51,16 @@ const recommendedTrips = [
   },
 ];
 
-export function TravelerHomeExperience() {
+type TravelerHomeExperienceProps = {
+  travelerName: string;
+};
+
+export function TravelerHomeExperience({
+  travelerName,
+}: TravelerHomeExperienceProps) {
   const [tripPrompt, setTripPrompt] = useState("");
   const [plannerStatus, setPlannerStatus] = useState("");
   const [newsletterStatus, setNewsletterStatus] = useState("");
-  const [travelerName, setTravelerName] = useState<string | null>(null);
-  const [profileError, setProfileError] = useState("");
   const fullName = travelerName?.trim() || "Traveler";
   const nameParts = fullName.split(/\s+/).filter(Boolean);
   const firstName = nameParts[0] ?? "Traveler";
@@ -64,58 +68,6 @@ export function TravelerHomeExperience() {
     nameParts.length > 1
       ? `${firstName} ${nameParts[1]?.charAt(0) ?? ""}.`
       : firstName;
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadProfile() {
-      try {
-        const response = await fetch("/api/account/user/details", {
-          credentials: "same-origin",
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        const profile: unknown = await response.json();
-
-        if (!response.ok) {
-          const message =
-            typeof profile === "object" &&
-            profile !== null &&
-            "message" in profile &&
-            typeof profile.message === "string"
-              ? profile.message
-              : "Unable to load your profile.";
-          throw new Error(
-            response.status === 401
-              ? "Sign in to see your personal home page."
-              : message,
-          );
-        }
-
-        if (
-          typeof profile !== "object" ||
-          profile === null ||
-          !("name" in profile) ||
-          typeof profile.name !== "string" ||
-          !profile.name.trim()
-        ) {
-          throw new Error("Your account profile does not include a name.");
-        }
-
-        setTravelerName(profile.name.trim());
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setProfileError(
-          error instanceof Error
-            ? error.message
-            : "Unable to load your profile. Please try again.",
-        );
-      }
-    }
-
-    void loadProfile();
-    return () => controller.abort();
-  }, []);
 
   function handlePlanSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -138,21 +90,13 @@ export function TravelerHomeExperience() {
         <div className={styles.content}>
           <div className={styles.accountNotice}>
             <span className={styles.statusDot} aria-hidden="true" />
-            {travelerName ? (
-              <>
-                <span>
-                  Signed in as <strong>{fullName}</strong>
-                </span>
-                <span className={styles.noticeDivider} aria-hidden="true">
-                  ·
-                </span>
-                <span className={styles.creditStatus}>₹500 Credit Active</span>
-              </>
-            ) : (
-              <span role={profileError ? "alert" : "status"}>
-                {profileError || "Loading your profile..."}
-              </span>
-            )}
+            <span>
+              Signed in as <strong>{fullName}</strong>
+            </span>
+            <span className={styles.noticeDivider} aria-hidden="true">
+              ·
+            </span>
+            <span className={styles.creditStatus}>₹500 Credit Active</span>
           </div>
 
           <section className={styles.welcome} aria-labelledby="welcome-title">
