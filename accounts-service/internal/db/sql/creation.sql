@@ -28,3 +28,16 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at TIMESTAMP NOT NULL,
     revoked_at TIMESTAMP
 )
+
+-- name : AUTH_CHALLENGE
+CREATE TABLE IF NOT EXISTS auth_challenge (
+    id VARCHAR(255) NOT NULL,
+    user_id VARCHAR(255) NOT NULL,
+    purpose VARCHAR(255) NOT NULL,
+    code_digest VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    attempt_count INTEGER DEFAULT 0,
+    consumed_at TIMESTAMP,
+    invalidated_at TIMESTAMP
+);
