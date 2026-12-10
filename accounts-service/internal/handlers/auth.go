@@ -5,6 +5,7 @@ import (
 	"strings"
 	"tribuddy-accounts-service/internal/logic"
 	"tribuddy-accounts-service/internal/models"
+	"tribuddy-accounts-service/internal/store"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -105,4 +106,41 @@ func (h *Handler) ResetPassword(c fiber.Ctx) error {
 
 func (h *Handler) Logout(c fiber.Ctx) error {
 	return nil
+}
+
+func (h *Handler) NewToken(c fiber.Ctx) error {
+	sessionId, sessionIDOK := c.Locals("sessionId").(string)
+	userId, userIDOK := c.Locals("userId").(string)
+	if !sessionIDOK || !userIDOK || strings.TrimSpace(sessionId) == "" || strings.TrimSpace(userId) == "" {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"message": "Invalid or expired refresh token",
+		})
+	}
+
+	accessToken, refreshToken, err := h.logic.NewToken(c.Context(), userId, sessionId)
+	if errors.Is(err, store.ErrSessionNotFound) {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"message": "Invalid or expired refresh token",
+		})
+	}
+	if err != nil {
+		h.log.Error().Err(err).Msg("token refresh failed")
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"message": "Unable to refresh tokens",
+		})
+	}
+
+	c.Cookie(&fiber.Cookie{
+		Name:     "refresh_token",
+		Value:    refreshToken,
+		Path:     "/",
+		HTTPOnly: true,
+		Secure:   true,
+		SameSite: "Lax",
+	})
+
+	return c.Status(fiber.StatusOK).JSON(fiber.Map{
+		"message":      "Tokens refreshed successfully",
+		"access_token": accessToken,
+	})
 }

@@ -6,5 +6,7 @@ import _ "embed"
 var sessionsSQL string
 
 var (
-	StoreSession = getQuery(sessionsSQL, "STORE_SESSION ")
+	StoreSession               = getQuery(sessionsSQL, "STORE_SESSION ")
+	CheckSessionActivity       = getQuery(sessionsSQL, "CHECK_SESSION_ACTIVITY")
+	RevokeCurrentActiveSession = getQuery(sessionsSQL, "REVOKE_CURRENT_ACTIVE_SESSION")
 )
