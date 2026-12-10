@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS travel_preferences (
 
 -- name : SESSIONS
 CREATE TABLE IF NOT EXISTS sessions (
-    id VARCHAR(100) PRIMARY KEY,
+    id VARCHAR(100),
     user_id VARCHAR(255) NOT NULL,
     token_digest VARCHAR(500) NOT NULL,
     expires_at TIMESTAMP NOT NULL,

@@ -35,17 +35,18 @@ func (app *Application) Routes() *fiber.App {
 	apiGroup := appServer.Group("/auth")
 
 	handler := handlers.NewHandler(app.log, app.store)
+	accessAuth := middleware.AccessAuthMiddleware(app.store)
 
 	apiGroup.Post("/signup", handler.SignUp)
 	apiGroup.Post("/verify/email", handler.VerifyEmail)
 	apiGroup.Post("/resendOtp", handler.ResendOtp)
 	apiGroup.Post("/login", handler.Login)
-	apiGroup.Post("/reset/password", middleware.AuthMiddleware, handler.ResetPassword)
-	apiGroup.Post("/logout", middleware.AuthMiddleware, handler.Logout)
-	// apiGroup.Get("/newToken", middleware.AuthMiddleware, )
+	apiGroup.Post("/reset/password", accessAuth, handler.ResetPassword)
+	apiGroup.Post("/logout", accessAuth, handler.Logout)
+	apiGroup.Post("/newToken", middleware.RefreshAuthMiddleware(app.store), handler.NewToken)
 
 	account := appServer.Group("/account")
-	account.Use(middleware.AuthMiddleware)
+	account.Use(accessAuth)
 	account.Get("/user/details", handler.GetUserDetails)
 	account.Patch("/user/details", handler.UpdateUserDetails)
 
