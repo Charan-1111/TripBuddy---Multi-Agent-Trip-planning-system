@@ -382,10 +382,7 @@
   height: 13px;
 }
 
-.tripSections {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
-  gap: 20px;
+.starterSection {
   scroll-margin-top: 85px;
 }
 
@@ -562,16 +559,19 @@
 
 .recommendations {
   display: grid;
-  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .recommendationCard {
-  display: flex;
-  min-height: 58px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 9px 12px;
+  display: grid;
+  min-height: 188px;
+  grid-template-rows: 96px minmax(92px, auto);
+  overflow: hidden;
+  border: 1px solid #dfeae2;
+  border-radius: 9px;
+  background: #fff;
+  box-shadow: 0 3px 10px rgb(19 61 43 / 5%);
   transition: border-color 140ms ease, transform 140ms ease;
 }
 
@@ -583,37 +583,66 @@
 .recommendationText {
   display: grid;
   min-width: 0;
-  gap: 3px;
-}
-
-.recommendationText .tripMeta {
-  color: #a64b30;
-  font-size: 7px;
+  align-content: start;
+  gap: 5px;
+  padding: 11px 12px 10px;
 }
 
 .recommendationText strong {
   overflow: hidden;
   color: #1c3e2e;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: -0.02em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .recommendationText > span:last-child {
-  overflow: hidden;
   color: #77847a;
   font-size: 8px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.recommendationCard > svg {
-  width: 15px;
-  height: 15px;
-  flex: 0 0 auto;
+.recommendationImage {
+  position: relative;
+  min-height: 96px;
+  background-color: #75968a;
+  background-position: center;
+  background-size: cover;
+}
+
+.recommendationImage::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(7 36 25 / 2%), rgb(7 36 25 / 48%));
+  content: "";
+}
+
+.recommendationBadge {
+  position: absolute;
+  z-index: 1;
+  bottom: 7px;
+  left: 8px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: #fff;
+  color: #a7472c;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.useTemplate {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
   color: #315d40;
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.useTemplate svg {
+  width: 11px;
+  height: 11px;
 }
 
 .trustGrid {
@@ -777,17 +806,12 @@
     gap: 12px;
   }
 
-  .tripSections {
+  .recommendations {
     grid-template-columns: 1fr;
-    gap: 22px;
   }
 
-  .draftCard {
-    min-height: 210px;
-  }
-
-  .draftPhoto {
-    min-height: 210px;
+  .recommendationCard {
+    min-height: 176px;
   }
 
   .footerMain {
@@ -871,28 +895,12 @@
     min-height: 70px;
   }
 
-  .tripSections {
-    gap: 20px;
-  }
-
   .sectionTitleRow h2 {
     font-size: 14px;
   }
 
-  .draftCard {
+  .recommendations {
     grid-template-columns: 1fr;
-  }
-
-  .draftPhoto {
-    min-height: 160px;
-  }
-
-  .draftDetails {
-    min-height: 210px;
-  }
-
-  .draftDetails h3 {
-    font-size: 14px;
   }
 
   .trustGrid {

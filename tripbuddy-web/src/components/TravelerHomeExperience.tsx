@@ -32,16 +32,19 @@ const promptIdeas = [
 
 const recommendedTrips = [
   {
+    image: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=900&q=85",
     details: "4 DAYS · UNDER ₹30,000",
     title: "Coorg Coffee & Mist Sanctuary",
     description: "Private plantation cottages + guided waterfall hikes",
   },
   {
+    image: "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=900&q=85",
     details: "3 DAYS · UNDER ₹20,000",
     title: "Nilgiri Steam Rail Weekend",
     description: "A heritage escape for two, at an easy pace",
   },
   {
+    image: "https://images.unsplash.com/photo-1477587458883-47145ed94245?auto=format&fit=crop&w=900&q=85",
     details: "5 DAYS · UNDER ₹35,000",
     title: "Jaipur & Udaipur Courtyards",
     description: "Restored havelis & sunset lake views",
@@ -155,7 +158,7 @@ export function TravelerHomeExperience() {
           <section className={styles.welcome} aria-labelledby="welcome-title">
             <div>
               <h1 id="welcome-title">
-                Welcome home, {firstName}. Where next?
+                Welcome to TripBuddy, {firstName}. Plan your first trip.
               </h1>
               <p>
                 Describe your trip in plain language and TripBuddy will search
@@ -274,8 +277,8 @@ export function TravelerHomeExperience() {
               </div>
               <div className={styles.summaryContent}>
                 <span className={styles.cardEyebrow}>SAVED &amp; ACTIVE</span>
-                <strong id="saved-title">1 Draft &bull; 2 Saved</strong>
-                <span className={styles.preferenceList}>Your next journeys, all in one place</span>
+                <strong id="saved-title">No trips planned yet</strong>
+                <span className={styles.preferenceList}>Generate your first itinerary</span>
               </div>
               <Link className={styles.roundIcon} href="#my-trips" aria-label="View your trips">
                 <Icon name="arrow-right" />
@@ -283,68 +286,39 @@ export function TravelerHomeExperience() {
             </article>
           </section>
 
-          <section className={styles.tripSections} id="my-trips">
-            <div className={styles.continueSection}>
-              <div className={styles.sectionTitleRow}>
-                <div>
-                  <h2>Continue Planning</h2>
-                  <p>Draft ready for booking</p>
-                </div>
-                <span className={styles.tripCount}>1 draft</span>
+          <section className={styles.starterSection} id="my-trips">
+            <div className={styles.sectionTitleRow}>
+              <div>
+                <h2>Popular Starter Trips</h2>
+                <p>Quickly generate and customize these popular starts</p>
               </div>
-
-              <article className={styles.draftCard}>
-                <div className={styles.draftPhoto} role="img" aria-label="Mountain lake in Ooty">
-                  <span className={styles.photoCredit}>₹500 CREDIT MATCH</span>
-                </div>
-                <div className={styles.draftDetails}>
-                  <div className={styles.tripMeta}>
-                    <span>AI-GUIDED TRIP</span>
-                    <span>7 Days · 2 Adults</span>
-                  </div>
-                  <h3>7-Day Ooty &amp; Coonoor Heritage Escape</h3>
-                  <p>
-                    Round-trip flights from Bengaluru, 6 nights at Glenburn
-                    Colonial Bungalow, and reserved First Class Nilgiri Mountain
-                    Railway seats.
-                  </p>
-                  <div className={styles.tripPrice}>
-                    <span>Estimated Total</span>
-                    <strong>₹44,800</strong>
-                    <span className={styles.priceCredit}>−₹500 credit</span>
-                  </div>
-                  <div className={styles.draftActions}>
-                    <Link href="#planner">View Itinerary</Link>
-                    <Link href="#picked-for-you">Book Stays</Link>
-                  </div>
-                </div>
-              </article>
+              <Link className={styles.viewAllLink} href="#explore">
+                Explore all
+                <Icon name="arrow-right" />
+              </Link>
             </div>
 
-            <div className={styles.pickedSection} id="picked-for-you">
-              <div className={styles.sectionTitleRow}>
-                <div>
-                  <h2>Picked For You</h2>
-                  <p>Based on your Travel DNA</p>
-                </div>
-                <Link className={styles.viewAllLink} href="#explore">
-                  Explore all
-                  <Icon name="arrow-right" />
-                </Link>
-              </div>
-
-              <div className={styles.recommendations}>
-                {recommendedTrips.map((trip) => (
-                  <Link className={styles.recommendationCard} href="#planner" key={trip.title}>
-                    <span className={styles.recommendationText}>
-                      <span className={styles.tripMeta}>{trip.details}</span>
-                      <strong>{trip.title}</strong>
-                      <span>{trip.description}</span>
+            <div className={styles.recommendations}>
+              {recommendedTrips.map((trip) => (
+                <Link className={styles.recommendationCard} href="#planner" key={trip.title}>
+                  <span
+                    className={styles.recommendationImage}
+                    role="img"
+                    aria-label={trip.title}
+                    style={{ backgroundImage: `url("${trip.image}")` }}
+                  >
+                    <span className={styles.recommendationBadge}>{trip.details}</span>
+                  </span>
+                  <span className={styles.recommendationText}>
+                    <strong>{trip.title}</strong>
+                    <span>{trip.description}</span>
+                    <span className={styles.useTemplate}>
+                      Use this prompt
+                      <Icon name="arrow-right" />
                     </span>
-                    <Icon name="arrow-right" />
-                  </Link>
-                ))}
-              </div>
+                  </span>
+                </Link>
+              ))}
             </div>
           </section>
 
@@ -415,7 +389,7 @@ export function TravelerHomeExperience() {
               <h2>Exploration</h2>
               <Link href="#planner">Flight Route Finder</Link>
               <Link href="#planner">Scenic Rail Passes</Link>
-              <Link href="#picked-for-you">Local Cultural Guides</Link>
+              <Link href="#my-trips">Local Cultural Guides</Link>
               <Link href="#planner">Seasonal Packing Kits</Link>
             </section>
 
