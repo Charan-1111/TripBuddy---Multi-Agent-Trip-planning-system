@@ -3,6 +3,9 @@ import { BenefitsStrip } from "@/components/BenefitsStrip";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
 import { AccountSettingsDashboard } from "@/components/account-settings/AccountSettingsDashboard";
+import { requireAuthenticatedUser } from "@/lib/auth";
+
+export const instant = false;
 
 export const metadata: Metadata = {
   title: "Account settings & security | TripBuddy",
@@ -10,7 +13,9 @@ export const metadata: Metadata = {
     "Preview TripBuddy account security, active sessions, travel profile, and privacy settings.",
 };
 
-export default function AccountSettingsPage() {
+export default async function AccountSettingsPage() {
+  await requireAuthenticatedUser();
+
   return (
     <>
       <SiteHeader page="account-settings" />
