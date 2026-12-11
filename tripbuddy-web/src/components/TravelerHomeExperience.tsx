@@ -55,11 +55,53 @@ type TravelerHomeExperienceProps = {
   travelerName: string;
 };
 
+type TravelPlanResponse = {
+  answer: string;
+  flight_results?: string;
+  hotel_results?: string;
+  thread_id?: string;
+};
+
+function isTravelPlanResponse(value: unknown): value is TravelPlanResponse {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "answer" in value &&
+    typeof value.answer === "string" &&
+    (!("flight_results" in value) || typeof value.flight_results === "string") &&
+    (!("hotel_results" in value) || typeof value.hotel_results === "string") &&
+    (!("thread_id" in value) || typeof value.thread_id === "string")
+  );
+}
+
+function getTravelErrorMessage(value: unknown) {
+  if (typeof value !== "object" || value === null) {
+    return "Unable to generate your trip plan. Please try again.";
+  }
+
+  if ("message" in value && typeof value.message === "string") {
+    return value.message;
+  }
+
+  if ("detail" in value && typeof value.detail === "string") {
+    return value.detail;
+  }
+
+  if ("error" in value && typeof value.error === "string") {
+    return value.error;
+  }
+
+  return "Unable to generate your trip plan. Please try again.";
+}
+
 export function TravelerHomeExperience({
   travelerName,
 }: TravelerHomeExperienceProps) {
   const [tripPrompt, setTripPrompt] = useState("");
   const [plannerStatus, setPlannerStatus] = useState("");
+  const [travelPlan, setTravelPlan] = useState<TravelPlanResponse | null>(null);
+  const [threadId, setThreadId] = useState<string | null>(null);
+  const [isPlanning, setIsPlanning] = useState(false);
   const [newsletterStatus, setNewsletterStatus] = useState("");
   const fullName = travelerName?.trim() || "Traveler";
   const nameParts = fullName.split(/\s+/).filter(Boolean);
@@ -69,13 +111,53 @@ export function TravelerHomeExperience({
       ? `${firstName} ${nameParts[1]?.charAt(0) ?? ""}.`
       : firstName;
 
-  function handlePlanSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handlePlanSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPlannerStatus(
-      tripPrompt.trim()
-        ? "Trip planning is not connected in this preview yet."
-        : "Add a destination or choose a trip idea to get started.",
-    );
+    const message = tripPrompt.trim();
+    if (!message) {
+      setPlannerStatus("Add a destination or choose a trip idea to get started.");
+      return;
+    }
+
+    const requestThreadId =
+      threadId ?? `user_${crypto.randomUUID().replaceAll("-", "")}`;
+    setThreadId(requestThreadId);
+    setIsPlanning(true);
+    setPlannerStatus("");
+    setTravelPlan(null);
+
+    try {
+      const response = await fetch("/api/travel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message,
+          latitude: 18.99535164168404,
+          longitude: 73.12681291731744,
+          thread_id: requestThreadId,
+        }),
+      });
+      const result: unknown = await response.json();
+
+      if (!response.ok) {
+        throw new Error(getTravelErrorMessage(result));
+      }
+
+      if (!isTravelPlanResponse(result)) {
+        throw new Error("The travel service returned an invalid trip plan.");
+      }
+
+      if (result.thread_id) setThreadId(result.thread_id);
+      setTravelPlan(result);
+    } catch (error) {
+      setPlannerStatus(
+        error instanceof Error
+          ? error.message
+          : "Unable to generate your trip plan. Please try again.",
+      );
+    } finally {
+      setIsPlanning(false);
+    }
   }
 
   function handleNewsletterSubmit(event: FormEvent<HTMLFormElement>) {
@@ -139,7 +221,11 @@ export function TravelerHomeExperience({
               </span>
             </div>
 
-            <form className={styles.promptForm} onSubmit={handlePlanSubmit}>
+            <form
+              className={styles.promptForm}
+              onSubmit={handlePlanSubmit}
+              aria-busy={isPlanning}
+            >
               <label className={styles.visuallyHidden} htmlFor="trip-prompt">
                 Describe your trip
               </label>
@@ -149,20 +235,55 @@ export function TravelerHomeExperience({
                 onChange={(event) => {
                   setTripPrompt(event.target.value);
                   setPlannerStatus("");
+                  setTravelPlan(null);
                 }}
                 placeholder="Plan me a trip to Ooty for 7 days for 2 people under ₹50,000 with heritage stays and the Nilgiri toy train."
                 rows={2}
+                maxLength={5000}
               />
-              <button className={styles.generateButton} type="submit">
+              <button
+                className={styles.generateButton}
+                type="submit"
+                disabled={isPlanning}
+              >
                 <Icon name="sparkles" />
-                Generate Trip Plan
+                {isPlanning ? "Generating..." : "Generate Trip Plan"}
               </button>
             </form>
+
+            {isPlanning && (
+              <p className={styles.formStatus} role="status">
+                Generating your trip plan. This may take a little while.
+              </p>
+            )}
 
             {plannerStatus && (
               <p className={styles.formStatus} role="status">
                 {plannerStatus}
               </p>
+            )}
+
+            {travelPlan && (
+              <section className={styles.tripPlan} aria-labelledby="trip-plan-title">
+                <h3 id="trip-plan-title">Your Trip Plan</h3>
+                <div className={styles.tripPlanAnswer}>{travelPlan.answer}</div>
+                {travelPlan.flight_results && (
+                  <details>
+                    <summary>Flight details</summary>
+                    <div className={styles.tripPlanAnswer}>
+                      {travelPlan.flight_results}
+                    </div>
+                  </details>
+                )}
+                {travelPlan.hotel_results && (
+                  <details>
+                    <summary>Stay details</summary>
+                    <div className={styles.tripPlanAnswer}>
+                      {travelPlan.hotel_results}
+                    </div>
+                  </details>
+                )}
+              </section>
             )}
 
             <div className={styles.promptIdeas} aria-label="Try a trip idea">
