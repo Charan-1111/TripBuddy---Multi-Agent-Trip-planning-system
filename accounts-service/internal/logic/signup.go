@@ -25,6 +25,10 @@ var (
 )
 
 func (l *Logic) SignUp(ctx context.Context, requestBody *models.SignUpRequest) error {
+	if requestBody == nil {
+		return ErrInvalidSignUpInput
+	}
+
 	requestBody.Name = strings.TrimSpace(requestBody.Name)
 	requestBody.Email = strings.TrimSpace(requestBody.Email)
 	if requestBody.Name == "" || requestBody.Email == "" || requestBody.Password == "" {
@@ -51,10 +55,25 @@ func (l *Logic) SignUp(ctx context.Context, requestBody *models.SignUpRequest) e
 		return fmt.Errorf("insert account details: %w", err)
 	}
 
+	// Signing the code
+	signedOtp, err := utils.SignOtp(otp)
+	if err != nil {
+		return fmt.Errorf("sign OTP: %w", err)
+	}
+
+	created := time.Now()
+	expiry := created.Add(10 * time.Minute)
+
 	// Storing the otp in the redis with a 10-minute expiration time
-	err = l.store.StoreOTP(ctx, requestBody.Email, otp)
+	err = l.store.StoreOTP(ctx, requestBody.Email, signedOtp)
 	if err != nil {
 		return fmt.Errorf("store OTP: %w", err)
+	}
+
+	// Storing the otp in the database as well
+	err = l.store.StoreAuthChallenge(ctx, requestBody.Email, requestBody.Email, "signup", signedOtp, created, expiry)
+	if err != nil {
+		return fmt.Errorf("store auth challenge: %w", err)
 	}
 
 	// Sending the otp to the user's email address
@@ -108,10 +127,25 @@ func (l *Logic) ResendOtp(ctx context.Context, requestBody *models.ResendOtp) er
 		return fmt.Errorf("generate OTP: %w", err)
 	}
 
+	// Signing the code
+	signedOtp, err := utils.SignOtp(otp)
+	if err != nil {
+		return fmt.Errorf("sign OTP: %w", err)
+	}
+
+	created := time.Now()
+	expiry := created.Add(10 * time.Minute)
+
 	// Storing the otp in the redis with a 10-minute expiration time
-	err = l.store.StoreOTP(ctx, requestBody.Email, otp)
+	err = l.store.StoreOTP(ctx, requestBody.Email, signedOtp)
 	if err != nil {
 		return fmt.Errorf("store OTP: %w", err)
+	}
+
+	// Storing the otp in the database as well, this should invalidate the old active otp
+	err = l.store.StoreAuthChallenge(ctx, requestBody.Email, requestBody.Email, "resend", signedOtp, created, expiry)
+	if err != nil {
+		return fmt.Errorf("store auth challenge: %w", err)
 	}
 
 	// Sending the otp to the user's email address

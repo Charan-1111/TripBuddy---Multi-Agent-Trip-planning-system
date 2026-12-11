@@ -37,3 +37,20 @@ UPDATE accounts
 SET password = $2
 WHERE email = $1
     AND email_verified = TRUE
+
+-- name : STORE_AUTH_CHALLENGE
+INSERT INTO auth_challenge(
+    id, 
+    user_id, 
+    purpose, 
+    code_digest, 
+    created_at, 
+    expires_at
+) VALUES (
+    $1, 
+    $2, 
+    $3, 
+    $4, 
+    $5, 
+    $6
+)

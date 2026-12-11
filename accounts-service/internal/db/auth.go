@@ -11,4 +11,5 @@ var (
 	IsEmailVerified      = getQuery(authSQL, "IS_EMAIL_VERIFIED")
 	GetUserIdByEmail     = getQuery(authSQL, "GET_USER_ID_BY_EMAIL")
 	UpdatePassword       = getQuery(authSQL, "UPDATE_PASSWORD")
+	StoreAuthChallenge   = getQuery(authSQL, "STORE_AUTH_CHALLENGE")
 )
