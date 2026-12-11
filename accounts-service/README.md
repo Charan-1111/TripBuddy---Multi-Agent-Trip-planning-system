@@ -52,6 +52,7 @@ Create `accounts-service/.env` for local development:
 DB_URL=postgresql://username:password@localhost:5432/tripbuddy
 REDIS_URL=redis://localhost:6379
 JWT_SECRET=replace_with_a_long_random_secret
+OTP_SECRET=replace_with_a_long_random_secret
 
 SENDER_EMAIL=your-address@gmail.com
 GMAIL_CLIENT_ID=your-google-client-id
@@ -64,6 +65,7 @@ GMAIL_REFRESH_TOKEN=your-google-refresh-token
 | `DB_URL` | Yes | PostgreSQL connection string. |
 | `REDIS_URL` | Yes | Redis connection URL used for OTPs and refresh token hashes. |
 | `JWT_SECRET` | Yes | Secret used to sign and verify HS256 JWT tokens. |
+| `OTP_SECRET` | Yes for email verification | Secret used to HMAC-sign OTPs before they are stored in Redis. |
 | `SENDER_EMAIL` | Yes for email verification | Gmail sender address. |
 | `GMAIL_CLIENT_ID` | Yes for email verification | Google OAuth 2.0 client ID. |
 | `GMAIL_CLIENT_SECRET` | Yes for email verification | Google OAuth 2.0 client secret. |

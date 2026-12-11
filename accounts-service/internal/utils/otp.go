@@ -1,9 +1,13 @@
 package utils
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"math/big"
+	"os"
 )
 
 func GenerateOTP(otpLength int) (string, error) {
@@ -27,4 +31,17 @@ func GenerateOTP(otpLength int) (string, error) {
 	}
 
 	return string(result), nil
+}
+
+func SignOtp(otp string) (string, error) {
+	secret := os.Getenv("OTP_SECRET")
+	if secret == "" {
+		return "", fmt.Errorf("OTP_SECRET environment variable is not set")
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	if _, err := mac.Write([]byte(otp)); err != nil {
+		return "", fmt.Errorf("sign OTP: %w", err)
+	}
+
+	return hex.EncodeToString(mac.Sum(nil)), nil
 }
