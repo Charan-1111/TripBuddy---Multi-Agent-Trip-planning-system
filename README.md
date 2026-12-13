@@ -374,3 +374,6 @@ The tool can return route-wide live data, a no-results message, or API error det
 Each planning request is assigned or reuses a thread ID. LangGraph writes checkpoint state for that thread to PostgreSQL. The frontend persists the most recent thread ID locally, allowing the application to continue existing planning context between requests.
 
 Conversation state should not be used to store secrets or payment information. The application data and external API responses may become stale and should be revalidated before travel bookings.
+
+
+
