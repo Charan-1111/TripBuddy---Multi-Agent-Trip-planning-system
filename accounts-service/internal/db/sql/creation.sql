@@ -31,13 +31,17 @@ CREATE TABLE IF NOT EXISTS sessions (
 
 -- name : AUTH_CHALLENGE
 CREATE TABLE IF NOT EXISTS auth_challenge (
-    id VARCHAR(255) NOT NULL,
-    user_id VARCHAR(255) NOT NULL,
-    purpose VARCHAR(255) NOT NULL,
+    id UUID PRIMARY KEY,
+    user_id VARCHAR(255) NOT NULL REFERENCES accounts(user_id),
+    purpose VARCHAR(50) NOT NULL,
     code_digest VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    expires_at TIMESTAMP NOT NULL,
-    attempt_count INTEGER DEFAULT 0,
-    consumed_at TIMESTAMP,
-    invalidated_at TIMESTAMP
+    created_at TIMESTAMPZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMPZ NOT NULL,
+    attempts_count INTEGER NOT NULL DEFAULT 0,
+    max_attemps INTEGER NOT NULL DEFAULT 5,
+    consumed_at TIMESTAMPZ,
+    invalidated_at TIMESTAMPZ,
+    CHECK(expires_at > created_at),
+    CHECK(attempts_count >= 0),
+    CHECK(max_attempts > 0)
 );
