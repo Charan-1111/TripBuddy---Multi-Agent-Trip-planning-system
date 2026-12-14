@@ -3,6 +3,7 @@ package logic
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"tribuddy-accounts-service/internal/mail"
 	"tribuddy-accounts-service/internal/models"
 	"tribuddy-accounts-service/internal/utils"
+	"uuid"
 )
 
 var (
@@ -42,6 +44,7 @@ func (l *Logic) SignUp(ctx context.Context, requestBody *models.SignUpRequest) e
 	}
 
 	requestBody.UserId = utils.GenerateUserId()
+	challengeId := uuid.NewV7().String()
 
 	// Hashing the password
 	requestBody.Password, err = crypto.HashPassword(requestBody.Password)
@@ -71,7 +74,7 @@ func (l *Logic) SignUp(ctx context.Context, requestBody *models.SignUpRequest) e
 	}
 
 	// Storing the otp in the database as well
-	err = l.store.StoreAuthChallenge(ctx, requestBody.Email, requestBody.Email, "signup", signedOtp, created, expiry)
+	err = l.store.StoreAuthChallenge(ctx, challengeId, requestBody.UserId, "signup", signedOtp, created, expiry)
 	if err != nil {
 		return fmt.Errorf("store auth challenge: %w", err)
 	}
@@ -101,7 +104,12 @@ func (l *Logic) VerifyEmail(ctx context.Context, requestBody models.VerifyEmail)
 		return "", "", fmt.Errorf("fetch verification OTP: %w", err)
 	}
 
-	if otp != storedOTP {
+	signedOtp, err := utils.SignOtp(otp)
+	if err != nil {
+		return "", "", err
+	}
+
+	if subtle.ConstantTimeCompare([]byte(storedOTP), []byte(signedOtp)) != 1 {
 		return "", "", ErrInvalidVerificationCode
 	}
 
