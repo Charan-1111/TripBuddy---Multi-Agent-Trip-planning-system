@@ -7,3 +7,13 @@ class Airport:
     latitude: float
     longitude: float
     scheduled_service: bool
+
+@dataclass(frozen= True)
+class AirportData:
+    iata_code: str
+    name: str
+    city: str
+    country_code: str
+    latitude: float
+    longitude: float
+    airport_type: str
