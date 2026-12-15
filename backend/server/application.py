@@ -1,8 +1,8 @@
-import json, httpx
+import csv
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
-
+import httpx
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -12,7 +12,7 @@ from psycopg.rows import dict_row
 
 from .router import Router
 from graph import build_travel_agent
-from models import Airport
+from models import AirportData
 
 load_dotenv()
 
@@ -59,13 +59,40 @@ class Application:
 
     @classmethod
     def initiating(cls):
-        airport_file = Path(__file__).resolve().parents[1] / "india_airports.json"
-        with airport_file.open("r", encoding="utf-8") as file:
-            data = json.load(file)
+        airports = []
+        airports_file = Path(__file__).resolve().parents[1] / "airports.csv"
+        with open(airports_file, encoding= "utf-8-sig", newline="") as file:
+            reader = csv.DictReader(file)
 
-        airports_data = [Airport(**row) for row in data]
+            for row in reader:
+                if row["scheduled_service"] != "yes":
+                    continue
 
-        return cls(airports_data)
+                if row["type"] not in (
+                    "small_airport",
+                    "medium_airport",
+                    "large_airport"
+                ):
+                    continue
+
+                iata = row["iata_code"].strip().upper()
+
+                if len(iata) != 3 or not iata.isalpha():
+                    continue
+
+                airport = AirportData(
+                    iata_code= iata,
+                    name= row["name"],
+                    city= row["municipality"],
+                    country_code= row["iso_country"],
+                    latitude= float(row["latitude_deg"]),
+                    longitude= float(row["longitude_deg"]),
+                    airport_type= row["type"]
+                )
+
+                airports.append(airport)
+
+        return cls(airports)
 
     def initialize_application(self):
         router = Router(self.app)
