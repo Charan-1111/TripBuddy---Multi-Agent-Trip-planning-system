@@ -14,6 +14,7 @@ interface FlightsStaysTabProps {
   currency: CurrencyCode;
   onOpenFlightDrawer: () => void;
   onOpenStayDrawer: () => void;
+  onSelectStay: (stayId: string) => void;
   onPhase2Notice: (label: string) => void;
 }
 
@@ -22,14 +23,56 @@ export function FlightsStaysTab({
   currency,
   onOpenFlightDrawer,
   onOpenStayDrawer,
+  onSelectStay,
   onPhase2Notice,
 }: FlightsStaysTabProps) {
   const flight = getSelectedFlight(trip);
   const stay = getSelectedStay(trip);
   const totals = computeTripTotals(trip);
+  const destEncoded = encodeURIComponent(trip.locationLabel || trip.destination);
 
   return (
     <div className="space-y-6">
+      {trip.flightResultsText && (
+        <div className="card-tactile rounded-2xl p-4 sm:p-5 tb-flight-intel space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-accent">
+              <PlaneIcon className="w-4 h-4" />
+              <span>Live Flight Intelligence</span>
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              <a
+                href={`https://www.google.com/travel/flights?q=Flights+to+${destEncoded}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="tb-ext-link"
+              >
+                Google Flights ↗
+              </a>
+              <a
+                href="https://www.skyscanner.co.in/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="tb-ext-link"
+              >
+                Skyscanner ↗
+              </a>
+              <a
+                href="https://www.makemytrip.com/flights/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="tb-ext-link"
+              >
+                MakeMyTrip ↗
+              </a>
+            </div>
+          </div>
+          <p className="text-xs text-secondary m-0 tb-pre-line leading-relaxed">
+            {trip.flightResultsText}
+          </p>
+        </div>
+      )}
+
       <div className="tb-flights-stays-grid">
         {/* Flight Boarding-Pass Card */}
         <article className="card-tactile rounded-3xl p-5 flex flex-col justify-between gap-5">
@@ -40,7 +83,9 @@ export function FlightsStaysTab({
                   {flight.code}
                 </div>
                 <div>
-                  <div className="font-bold text-sm text-primary">{flight.airline}</div>
+                  <div className="font-bold text-sm text-primary">
+                    {flight.airline}
+                  </div>
                   <div className="text-xs text-muted">
                     {flight.flightNumber} · {flight.baggage}
                   </div>
@@ -56,7 +101,9 @@ export function FlightsStaysTab({
                 <div className="font-mono-num font-bold text-xl text-primary">
                   {flight.depCode}
                 </div>
-                <div className="font-mono-num text-xs text-muted">{flight.depTime}</div>
+                <div className="font-mono-num text-xs text-muted">
+                  {flight.depTime}
+                </div>
               </div>
 
               <div className="flex-1 flex flex-col items-center text-center px-2">
@@ -77,12 +124,16 @@ export function FlightsStaysTab({
                 <div className="font-mono-num font-bold text-xl text-primary">
                   {flight.arrCode}
                 </div>
-                <div className="font-mono-num text-xs text-muted">{flight.arrTime}</div>
+                <div className="font-mono-num text-xs text-muted">
+                  {flight.arrTime}
+                </div>
               </div>
             </div>
 
             <div className="px-3.5 py-2.5 rounded-xl bg-subtle/55 border border-warm flex items-center justify-between text-xs">
-              <span className="font-mono-num font-bold uppercase text-muted">Return</span>
+              <span className="font-mono-num font-bold uppercase text-muted">
+                Return
+              </span>
               <span className="font-mono-num font-semibold text-primary">
                 {flight.returnSummary}
               </span>
@@ -94,7 +145,9 @@ export function FlightsStaysTab({
             <span className="ticket-notch tb-notch-right" aria-hidden="true" />
 
             <div>
-              <div className="text-11 text-muted">Round-trip · {totals.travelers}p</div>
+              <div className="text-11 text-muted">
+                Round-trip · {totals.travelers}p
+              </div>
               <div className="font-mono-num font-bold text-base text-primary">
                 {formatMoney(totals.flightTotalInr, currency)}{" "}
                 <span className="text-xs font-normal text-muted">
@@ -120,7 +173,7 @@ export function FlightsStaysTab({
               <DestinationBannerSvg variant={trip.artwork} />
               <div className="tb-trip-card-scrim" />
               <span className="tb-stay-rating font-mono-num">
-                ★ {stay.rating}
+                ★ {stay.rating.toFixed(1)}
               </span>
               <div className="tb-trip-card-title-wrap">
                 <div className="text-xs opacity-85">{stay.neighborhood}</div>
@@ -142,6 +195,16 @@ export function FlightsStaysTab({
                   </span>
                 ))}
               </div>
+              {stay.url && (
+                <a
+                  href={stay.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-block text-xs font-bold text-accent hover:underline"
+                >
+                  Open Hotel Source Guide ↗
+                </a>
+              )}
             </div>
           </div>
 
@@ -167,27 +230,100 @@ export function FlightsStaysTab({
         </article>
       </div>
 
+      {/* All Curated Hotel Suggestions */}
+      {trip.stayOptions.length > 1 && (
+        <div className="space-y-3">
+          <h3 className="font-serif-display font-bold text-xl m-0">
+            All Curated Hotel Suggestions ({trip.stayOptions.length})
+          </h3>
+          <div className="tb-hotels-grid">
+            {trip.stayOptions.map((h) => {
+              const selected = h.id === trip.selectedStayId;
+              return (
+                <div
+                  key={h.id}
+                  className={`card-tactile rounded-2xl p-4 flex flex-col justify-between gap-3 tb-hotel-card ${
+                    selected ? "is-selected" : ""
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-sm text-primary">
+                          {h.name}
+                        </div>
+                        <div className="text-11 text-muted">
+                          {h.neighborhood}
+                        </div>
+                      </div>
+                      <span className="font-mono-num font-bold text-sm text-accent shrink-0">
+                        {formatMoney(h.pricePerNightInr, currency)}/nt
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1 mt-2">
+                      {h.amenities.slice(0, 3).map((a) => (
+                        <span key={a} className="tb-tag-pill text-10">
+                          {a}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-warm">
+                    {h.url ? (
+                      <a
+                        href={h.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-11 font-bold text-teal hover:underline"
+                      >
+                        Source ↗
+                      </a>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onSelectStay(h.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                        selected
+                          ? "btn-primary"
+                          : "bg-subtle border border-warm text-primary hover:border-strong"
+                      }`}
+                    >
+                      {selected ? "✓ Selected" : "Select Stay"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Multi-Modal Transport Roadmap */}
-      <div className="card-tactile rounded-2xl p-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-bold text-muted mr-1">
-          Multi-Modal Transport Roadmap:
+      <div className="card-tactile rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs font-bold text-primary">
+          Multimodal Transit Support
         </span>
-        <span className="px-3.5 py-1.5 rounded-full btn-primary text-xs">
-          Flights · Live
-        </span>
-        {["Trains", "Intercity Buses", "Local Cabs & Rentals"].map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            onClick={() => onPhase2Notice(mode)}
-            className="px-3.5 py-1.5 rounded-full bg-subtle border border-warm text-xs font-semibold text-secondary hover:text-primary transition flex items-center gap-1.5"
-          >
-            <span>{mode}</span>
-            <span className="text-10 font-mono-num px-1.5 py-0.5 rounded-full bg-surface text-muted">
-              Phase 2
-            </span>
-          </button>
-        ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-3 py-1.5 rounded-xl bg-teal-soft text-xs font-bold">
+            ✈️ Flights · Active
+          </span>
+          {[
+            { icon: "🚆", label: "Trains" },
+            { icon: "🚌", label: "Buses" },
+            { icon: "🚕", label: "Intercity Cabs" },
+          ].map((mode) => (
+            <button
+              key={mode.label}
+              type="button"
+              onClick={() => onPhase2Notice(mode.label)}
+              className="px-3 py-1.5 rounded-xl bg-subtle border border-warm text-xs font-semibold text-secondary hover:text-primary transition"
+            >
+              {mode.icon} {mode.label} · Phase 2
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

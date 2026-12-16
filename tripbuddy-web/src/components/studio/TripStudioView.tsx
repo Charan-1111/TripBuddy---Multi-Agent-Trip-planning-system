@@ -5,6 +5,7 @@ import { computeTripTotals, formatMoney } from "./data";
 import { DestinationBannerSvg } from "./Artwork";
 import { ItineraryTab } from "./ItineraryTab";
 import { FlightsStaysTab } from "./FlightsStaysTab";
+import { BriefTab } from "./BriefTab";
 import { GroupPlanTab } from "./GroupPlanTab";
 import { SplitExpensesTab } from "./SplitExpensesTab";
 
@@ -18,15 +19,20 @@ interface TripStudioViewProps {
   onSelectStop: (id: string) => void;
   currency: CurrencyCode;
   onSaveTrip: () => void;
+  onOpenApiInspector: () => void;
   onAddDay: () => void;
   onOpenAddStopModal: () => void;
   onQuickRefine: (instruction: string) => void;
+  onQuickRefineAi: (instruction: string) => void;
   onToggleStopBooked: (dayIdx: number, stopId: string) => void;
   onMoveStop: (dayIdx: number, stopId: string, dir: -1 | 1) => void;
   onDeleteStop: (dayIdx: number, stopId: string) => void;
+  onToggleRecommendation: (recId: string) => void;
   onOpenFlightDrawer: () => void;
   onOpenStayDrawer: () => void;
+  onSelectStay: (stayId: string) => void;
   onPhase2Notice: (label: string) => void;
+  onCopyMarkdown: (md: string) => void;
   onInviteFriend: (name: string) => void;
   onCopyInviteLink: () => void;
   onVoteConsensus: (itemId: string, vote: "up" | "down") => void;
@@ -48,15 +54,20 @@ export function TripStudioView({
   onSelectStop,
   currency,
   onSaveTrip,
+  onOpenApiInspector,
   onAddDay,
   onOpenAddStopModal,
   onQuickRefine,
+  onQuickRefineAi,
   onToggleStopBooked,
   onMoveStop,
   onDeleteStop,
+  onToggleRecommendation,
   onOpenFlightDrawer,
   onOpenStayDrawer,
+  onSelectStay,
   onPhase2Notice,
+  onCopyMarkdown,
   onInviteFriend,
   onCopyInviteLink,
   onVoteConsensus,
@@ -68,10 +79,16 @@ export function TripStudioView({
   onToggleSettled,
 }: TripStudioViewProps) {
   const totals = computeTripTotals(trip);
+  const displayTotal = trip.apiEstimatedTotal ?? totals.grandTotalInr;
 
   const tabs: { id: StudioTab; label: string; badge?: string }[] = [
     { id: "itinerary", label: "Itinerary & Map" },
     { id: "flights", label: "Flights & Stays" },
+    {
+      id: "brief",
+      label: "AI Full Brief",
+      badge: trip.rawAnswer ? "Markdown" : undefined,
+    },
     { id: "group", label: "Group Plan" },
     { id: "split", label: "Split Expenses", badge: "Phase 2 Beta" },
   ];
@@ -89,6 +106,12 @@ export function TripStudioView({
                 <span className="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs">
                   {trip.locationLabel} · {trip.days.length} Days
                 </span>
+                {trip.apiSource && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-accent-pill font-bold">
+                    {trip.apiSource}
+                    {trip.llmCalls ? ` · ${trip.llmCalls} LLM calls` : ""}
+                  </span>
+                )}
                 <span className="opacity-80">{trip.dateRange}</span>
               </div>
               <h1 className="font-serif-display text-2xl sm:text-3xl font-bold mt-1 mb-0">
@@ -96,7 +119,7 @@ export function TripStudioView({
               </h1>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               <div className="tb-avatar-stack">
                 {trip.squad.map((m) => (
                   <span
@@ -109,46 +132,69 @@ export function TripStudioView({
                   </span>
                 ))}
               </div>
+              <div className="text-right">
+                <div className="text-10 font-mono-num uppercase opacity-80">
+                  Estimated Total
+                </div>
+                <div
+                  className="font-mono-num text-xl sm:text-2xl font-bold"
+                  style={{ color: "#F48361" }}
+                >
+                  {formatMoney(displayTotal, currency)}
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
         <div className="tb-studio-bar">
-          <div className="flex items-center gap-4">
-            <div>
-              <div className="text-10 font-mono-num uppercase text-muted">
-                Live Total Estimate
-              </div>
-              <div className="text-lg font-mono-num font-bold text-accent">
-                {formatMoney(totals.grandTotalInr, currency)}
-              </div>
-            </div>
-            <span className="hidden sm:inline text-xs text-muted font-mono-num">
-              ({trip.depCityCode} → {trip.arrCityCode} · {totals.travelers}p)
+          <div className="flex flex-wrap items-center gap-2.5 text-xs text-secondary">
+            <span className="px-2.5 py-1 rounded-full bg-subtle font-semibold text-primary">
+              {trip.travelerMode} ({totals.travelers}p)
+            </span>
+            <span className="font-mono-num">
+              Flights {formatMoney(totals.flightTotalInr, currency)} · Stay{" "}
+              {formatMoney(totals.stayTotalInr, currency)} · Activities{" "}
+              {formatMoney(totals.stopsTotalInr, currency)}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={onSaveTrip}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold border transition bg-subtle border-warm text-primary hover:border-strong"
+              onClick={onOpenApiInspector}
+              className="px-3 py-2 rounded-xl bg-subtle border border-warm hover:border-strong text-xs font-mono-num font-bold text-primary transition"
             >
-              Save to My Trips
+              Inspect API
+            </button>
+            <button
+              type="button"
+              onClick={onSaveTrip}
+              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                trip.saved
+                  ? "bg-teal-soft border-[var(--accent-teal)]"
+                  : "bg-subtle border-warm text-primary hover:border-strong"
+              }`}
+            >
+              {trip.saved ? "✓ Saved in My Trips" : "Save to My Trips"}
             </button>
             <button
               type="button"
               onClick={() => onSwitchStudioTab("group")}
               className="btn-primary px-4 py-2 rounded-xl text-xs"
             >
-              Invite Group
+              Collaborate &amp; Split
             </button>
           </div>
         </div>
       </section>
 
       {/* Studio Sub-tabs */}
-      <div className="tb-studio-tabs" role="tablist" aria-label="Trip Studio Sections">
+      <div
+        className="tb-studio-tabs"
+        role="tablist"
+        aria-label="Trip Studio Sections"
+      >
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -178,11 +224,13 @@ export function TripStudioView({
             onAddDay={onAddDay}
             onOpenAddStopModal={onOpenAddStopModal}
             onQuickRefine={onQuickRefine}
+            onQuickRefineAi={onQuickRefineAi}
             selectedStopId={selectedStopId}
             onSelectStop={onSelectStop}
             onToggleStopBooked={onToggleStopBooked}
             onMoveStop={onMoveStop}
             onDeleteStop={onDeleteStop}
+            onToggleRecommendation={onToggleRecommendation}
             currency={currency}
           />
         )}
@@ -193,8 +241,13 @@ export function TripStudioView({
             currency={currency}
             onOpenFlightDrawer={onOpenFlightDrawer}
             onOpenStayDrawer={onOpenStayDrawer}
+            onSelectStay={onSelectStay}
             onPhase2Notice={onPhase2Notice}
           />
+        )}
+
+        {studioTab === "brief" && (
+          <BriefTab trip={trip} onCopyMarkdown={onCopyMarkdown} />
         )}
 
         {studioTab === "group" && (

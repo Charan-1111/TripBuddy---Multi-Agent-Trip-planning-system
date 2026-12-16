@@ -1,6 +1,6 @@
 "use client";
 
-import type { CurrencyCode, ThemeMode, Trip, ViewMode } from "./types";
+import type { ApiStatus, CurrencyCode, ThemeMode, Trip, ViewMode } from "./types";
 import { MoonIcon, SunIcon, TripBuddyLogoSvg } from "./Artwork";
 
 interface HeaderProps {
@@ -8,23 +8,36 @@ interface HeaderProps {
   activeTrip: Trip;
   currency: CurrencyCode;
   theme: ThemeMode;
+  apiStatus: ApiStatus;
   onSwitchView: (view: ViewMode) => void;
   onToggleCurrency: () => void;
   onToggleTheme: () => void;
   onNewTrip: () => void;
+  onOpenApiInspector: () => void;
 }
+
+const API_STATUS_META: Record<ApiStatus, { label: string; dotClass: string }> = {
+  ready: { label: "API Ready", dotClass: "tb-dot-ready" },
+  live: { label: "Live API", dotClass: "tb-dot-ready" },
+  sample: { label: "Sample API", dotClass: "tb-dot-sample" },
+  loading: { label: "Calling API…", dotClass: "tb-dot-loading" },
+  error: { label: "API Notice", dotClass: "tb-dot-error" },
+};
 
 export function Header({
   activeView,
   activeTrip,
   currency,
   theme,
+  apiStatus,
   onSwitchView,
   onToggleCurrency,
   onToggleTheme,
   onNewTrip,
+  onOpenApiInspector,
 }: HeaderProps) {
   const studioBadge = `${activeTrip.destination} · ${activeTrip.days.length}D`;
+  const statusMeta = API_STATUS_META[apiStatus];
 
   const navItems: { id: ViewMode; label: string; badge?: string }[] = [
     { id: "discover", label: "Discover & Plan" },
@@ -50,7 +63,7 @@ export function Header({
               <span className="wordmark-trip">Trip</span>
               <span className="wordmark-buddy">Buddy</span>
             </div>
-            <div className="tb-brand-sub font-mono-num">Travel Studio</div>
+            <div className="tb-brand-sub font-mono-num">AI TRAVEL STUDIO</div>
           </div>
         </button>
 
@@ -75,6 +88,17 @@ export function Header({
         <div className="tb-header-actions">
           <button
             type="button"
+            id="api-status-btn"
+            onClick={onOpenApiInspector}
+            className="tb-chip-btn font-mono-num"
+            title="Open API Inspector & Thread ID"
+          >
+            <span className={`tb-status-dot ${statusMeta.dotClass}`} />
+            <span className="hidden sm:inline">{statusMeta.label}</span>
+          </button>
+
+          <button
+            type="button"
             id="currency-btn"
             onClick={onToggleCurrency}
             className="tb-chip-btn font-mono-num"
@@ -88,8 +112,12 @@ export function Header({
             id="theme-btn"
             onClick={onToggleTheme}
             className="tb-chip-btn"
-            title="Toggle Theme"
-            aria-label={theme === "light" ? "Switch to Midnight Pine dark mode" : "Switch to Warm Linen light mode"}
+            title="Switch Theme"
+            aria-label={
+              theme === "light"
+                ? "Switch to Midnight Pine dark mode"
+                : "Switch to Warm Linen light mode"
+            }
           >
             <span className="text-accent flex items-center">
               {theme === "light" ? (
@@ -97,6 +125,9 @@ export function Header({
               ) : (
                 <MoonIcon className="w-4 h-4" />
               )}
+            </span>
+            <span className="hidden lg:inline">
+              {theme === "dark" ? "Midnight Pine" : "Warm Linen"}
             </span>
           </button>
 

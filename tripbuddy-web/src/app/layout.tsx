@@ -4,9 +4,9 @@ import "./tripbuddy-refactor.css";
 import "./travel-studio.css";
 
 export const metadata: Metadata = {
-  title: "TripBuddy — Craft Trips Worth Remembering",
+  title: "TripBuddy — Interactive AI Travel Planner",
   description:
-    "Discover destinations and build memorable trips with TripBuddy's AI travel studio.",
+    "Discover destinations and build memorable trips with TripBuddy's interactive AI travel planner.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
