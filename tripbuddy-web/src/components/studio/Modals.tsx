@@ -2,69 +2,111 @@
 
 import { useState } from "react";
 import type {
+  ApiInspectorState,
   CurrencyCode,
   ExpenseItem,
   FlightOption,
   SquadMember,
   StayOption,
   ToastItem,
+  TravelApiRequest,
 } from "./types";
-import { INR_PER_USD, formatMoney } from "./data";
+import { BACKEND_TRAVEL_URL, INR_PER_USD, TRAVEL_API_ENDPOINT, formatMoney } from "./data";
 import { CheckIcon, CloseIcon, TripBuddyLogoSvg } from "./Artwork";
 
 export function BuildingTripModal({
-  destination,
-  days,
-  stepIndex,
+  prompt,
+  elapsedSeconds,
+  onCancel,
 }: {
-  destination: string;
-  days: number;
-  stepIndex: number;
+  prompt: string;
+  elapsedSeconds: number;
+  onCancel: () => void;
 }) {
+  const stepIndex = elapsedSeconds > 5.5 ? 2 : elapsedSeconds > 2.2 ? 1 : 0;
   const statusTexts = [
-    "Scanning Real-Time Flights...",
-    "Curating Boutique Stays...",
-    "Mapping Day-by-Day Route...",
+    "1. Sending request to TripBuddy multi-agent API...",
+    "2. Checking flight & hotel sources...",
+    "3. Structuring day-by-day itinerary...",
   ];
-  const progress = stepIndex === 0 ? 34 : stepIndex === 1 ? 68 : 96;
+  const progress = stepIndex === 0 ? 24 : stepIndex === 1 ? 56 : 84;
+  const showColdStart = elapsedSeconds > 7.0;
 
   return (
-    <div className="tb-backdrop" role="dialog" aria-modal="true" aria-label="Building trip">
-      <div className="card-tactile rounded-3xl p-8 text-center space-y-5" style={{ maxWidth: 440, width: "100%" }}>
-        <div className="mx-auto w-14 h-14 rounded-2xl bg-subtle flex items-center justify-center">
+    <div
+      className="tb-backdrop tb-backdrop-dark"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Contacting TripBuddy Multi-Agent API"
+    >
+      <div
+        className="card-tactile rounded-3xl p-6 sm:p-8 text-center space-y-4"
+        style={{ maxWidth: 500, width: "100%" }}
+      >
+        <div className="mx-auto w-14 h-14 rounded-2xl bg-subtle border border-warm flex items-center justify-center">
           <TripBuddyLogoSvg className="w-10 h-10 emblem-glide" />
         </div>
+
         <div>
-          <h3 className="font-serif-display font-bold text-2xl text-primary m-0">
-            Building {destination} · {days} Days
-          </h3>
-          <p className="text-sm text-secondary mt-1 mb-0">
-            {statusTexts[stepIndex] ?? statusTexts[2]}
+          <h2 className="font-serif-display font-bold text-2xl text-primary m-0">
+            Contacting TripBuddy Multi-Agent API
+          </h2>
+          <p className="text-xs sm:text-sm text-secondary mt-1 mb-0">
+            {statusTexts[stepIndex]}
           </p>
         </div>
 
-        <div className="flex items-center justify-center gap-2">
-          {["1. Flights", "2. Stays", "3. Route"].map((label, idx) => (
-            <span
-              key={label}
-              className={`px-3 py-1 rounded-full text-xs font-mono-num font-bold ${
-                idx <= stepIndex ? "bg-accent-soft" : "bg-subtle text-muted"
-              }`}
-            >
-              {label}
-            </span>
-          ))}
+        <div className="tb-prompt-preview font-mono-num text-muted">
+          {prompt}
         </div>
 
-        <div className="tb-progress-track" style={{ height: 6 }}>
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          {["1. Multi-Agent API", "2. Flights & Hotels", "3. Itinerary"].map(
+            (label, idx) => (
+              <span
+                key={label}
+                className={`px-2.5 py-1 rounded-full text-11 font-mono-num font-bold ${
+                  idx <= stepIndex ? "bg-accent-soft" : "bg-subtle text-muted"
+                }`}
+              >
+                {label}
+              </span>
+            ),
+          )}
+        </div>
+
+        <div className="tb-progress-track" style={{ height: 8 }}>
           <div
             className="tb-progress-fill"
             style={{
               width: `${progress}%`,
               backgroundColor: "var(--accent-primary)",
-              transition: "width 0.35s ease",
+              transition: "width 0.45s ease",
             }}
           />
+        </div>
+
+        {showColdStart && (
+          <div className="tb-coldstart-banner">
+            Render backend may be waking from cold start — usually takes
+            15–45s on first request.
+          </div>
+        )}
+
+        <div className="flex items-center justify-between text-xs text-muted pt-1">
+          <span className="font-mono-num">
+            Elapsed:{" "}
+            <strong className="text-primary">
+              {elapsedSeconds.toFixed(1)}s
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={onCancel}
+            className="px-3.5 py-1.5 rounded-xl bg-subtle border border-warm hover:border-strong text-xs font-bold text-primary transition"
+          >
+            Cancel
+          </button>
         </div>
       </div>
     </div>
@@ -789,6 +831,237 @@ export function StayCompareDrawer({
               </button>
             );
           })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ApiErrorModal({
+  errorMessage,
+  payload,
+  onClose,
+  onRetry,
+  onLoadSample,
+  onCopyJson,
+}: {
+  errorMessage: string;
+  payload: TravelApiRequest;
+  onClose: () => void;
+  onRetry: () => void;
+  onLoadSample: () => void;
+  onCopyJson: (text: string) => void;
+}) {
+  const payloadStr = JSON.stringify(payload, null, 2);
+
+  return (
+    <div className="tb-backdrop" onClick={onClose}>
+      <div
+        className="card-tactile tb-modal-card"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="p-5 border-b border-warm flex items-center justify-between">
+          <div>
+            <span className="text-10 font-mono-num font-bold uppercase px-2 py-0.5 rounded-full bg-amber-soft text-amber">
+              Connection Notice
+            </span>
+            <h3 className="font-serif-display font-bold text-xl m-0 mt-1">
+              Could Not Reach Live Backend
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-xl bg-transparent border-0 text-muted hover:text-primary"
+            aria-label="Close"
+          >
+            <CloseIcon className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4 text-xs sm:text-sm">
+          <div className="p-3.5 rounded-2xl bg-subtle border border-warm text-secondary leading-relaxed">
+            <strong className="text-primary">Error:</strong> {errorMessage}
+            <span className="text-xs text-muted block mt-1">
+              If the Render backend is sleeping or unavailable, you can retry
+              the live API call or preview the studio immediately with the
+              sample 7-Day Delhi multi-agent response.
+            </span>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-11 font-mono-num font-bold uppercase text-muted">
+                Request Payload Sent
+              </span>
+              <button
+                type="button"
+                onClick={() => onCopyJson(payloadStr)}
+                className="text-xs font-bold text-accent bg-transparent border-0 p-0 hover:underline"
+              >
+                Copy JSON
+              </button>
+            </div>
+            <pre className="tb-json-pre font-mono-num">{payloadStr}</pre>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-warm">
+            <button
+              type="button"
+              onClick={onRetry}
+              className="px-4 py-2.5 rounded-xl bg-subtle border border-warm hover:border-strong text-xs font-bold text-primary transition"
+            >
+              Retry Live API
+            </button>
+            <button
+              type="button"
+              onClick={onLoadSample}
+              className="btn-primary px-4 py-2.5 rounded-xl text-xs"
+            >
+              Preview with Sample API Response (7-Day Delhi) →
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function ApiInspectorDrawer({
+  api,
+  onClose,
+  onResetThread,
+  onCopyJson,
+  onLoadSample,
+}: {
+  api: ApiInspectorState;
+  onClose: () => void;
+  onResetThread: () => void;
+  onCopyJson: (text: string, label: string) => void;
+  onLoadSample: () => void;
+}) {
+  const reqStr = api.lastRequest ? JSON.stringify(api.lastRequest, null, 2) : "";
+  const resStr = api.lastResponse
+    ? JSON.stringify(api.lastResponse, null, 2)
+    : "";
+
+  return (
+    <div className="tb-drawer-backdrop" onClick={onClose}>
+      <div
+        className="tb-drawer-panel drawer-slide"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between pb-3 border-b border-warm">
+          <div>
+            <h3 className="font-serif-display font-bold text-xl m-0">
+              API Inspector
+            </h3>
+            <p className="text-xs font-mono-num text-muted m-0 mt-0.5">
+              POST {TRAVEL_API_ENDPOINT}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg bg-transparent border-0 text-muted hover:text-primary"
+            aria-label="Close"
+          >
+            <CloseIcon className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="space-y-4 text-xs flex-1">
+          <div className="p-3.5 rounded-2xl bg-canvas border border-warm space-y-2.5 font-mono-num">
+            <div>
+              <span className="text-muted block">Upstream Backend:</span>
+              <div className="text-11 text-primary tb-break-all mt-0.5">
+                {BACKEND_TRAVEL_URL}
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-warm">
+              <div className="min-w-0">
+                <span className="text-muted block">Thread ID:</span>
+                <div className="text-11 text-accent tb-break-all">
+                  {api.threadId}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onResetThread}
+                className="px-2.5 py-1 rounded-lg bg-subtle border border-warm text-10 font-bold text-primary hover:border-strong shrink-0"
+              >
+                New Thread
+              </button>
+            </div>
+            <div className="tb-kpi-grid pt-2 border-t border-warm text-11">
+              <div>
+                <span className="text-muted block">Source</span>
+                <strong className="text-primary">
+                  {api.lastSource ?? "Idle"}
+                </strong>
+              </div>
+              <div>
+                <span className="text-muted block">Latency</span>
+                <strong className="text-primary">
+                  {api.lastLatencyMs ? `${api.lastLatencyMs}ms` : "—"}
+                </strong>
+              </div>
+              <div>
+                <span className="text-muted block">LLM Calls</span>
+                <strong className="text-primary">
+                  {api.lastLlmCalls ?? "—"}
+                </strong>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-bold uppercase text-10 text-muted">
+                Last Request JSON
+              </span>
+              {reqStr && (
+                <button
+                  type="button"
+                  onClick={() => onCopyJson(reqStr, "Request JSON")}
+                  className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
+                >
+                  Copy
+                </button>
+              )}
+            </div>
+            <pre className="tb-json-pre font-mono-num" style={{ maxHeight: 160 }}>
+              {reqStr || "No request sent yet."}
+            </pre>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="font-bold uppercase text-10 text-muted">
+                Last Response JSON
+              </span>
+              {resStr && (
+                <button
+                  type="button"
+                  onClick={() => onCopyJson(resStr, "Response JSON")}
+                  className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
+                >
+                  Copy
+                </button>
+              )}
+            </div>
+            <pre className="tb-json-pre font-mono-num" style={{ maxHeight: 220 }}>
+              {resStr || "No response received yet."}
+            </pre>
+          </div>
+
+          <button
+            type="button"
+            onClick={onLoadSample}
+            className="tb-open-studio-btn"
+          >
+            Load Sample 7-Day Delhi Response
+          </button>
         </div>
       </div>
     </div>
