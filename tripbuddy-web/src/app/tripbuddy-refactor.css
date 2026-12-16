@@ -1,0 +1,137 @@
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+
+:root {
+  --bg-canvas: #f6f2eb;
+  --bg-surface: #fffdf9;
+  --bg-subtle: #ebe4d8;
+  --border-warm: #e2d9c9;
+  --text-primary: #14241e;
+  --text-secondary: #43574f;
+  --text-muted: #5d6b64;
+  --shadow-card: 0 2px 12px rgba(17,56,43,.06), 0 1px 2px rgba(17,56,43,.04);
+  --shadow-elevated: 0 20px 44px -12px rgba(17,56,43,.18);
+}
+
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.site-header {
+  border-bottom: 1px solid var(--border-warm);
+  background: rgb(255 253 249 / 92%);
+}
+
+.header-inner {
+  width: min(1120px, calc(100% - 48px));
+  min-height: 68px;
+  padding: 0;
+}
+
+.brand-mark {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border-warm);
+  border-radius: 11px;
+  background: #ebe4d8;
+  box-shadow: none;
+}
+
+.brand-mark svg {
+  width: 31px;
+  height: 31px;
+}
+
+.brand-wordmark {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+
+.brand-wordmark span {
+  color: #11382b;
+}
+
+.brand-wordmark b {
+  color: #ea6542;
+  font-weight: 800;
+}
+
+.brand-ai {
+  margin: 0 0 0 2px;
+  color: #5d6b64;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 8px;
+  letter-spacing: .11em;
+}
+
+.primary-navigation {
+  margin-right: 8px;
+  margin-left: auto;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--border-warm);
+  border-radius: 14px;
+  background: #ebe4d8;
+}
+
+.primary-navigation a {
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: #43574f;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.primary-navigation a:hover {
+  background: #fffdf9;
+  color: #14241e;
+}
+
+.currency-button {
+  border: 1px solid var(--border-warm);
+  border-radius: 10px;
+  background: #ebe4d8;
+  color: #14241e;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 9px;
+}
+
+.plan-button {
+  min-height: 38px;
+  border-radius: 11px;
+  background: #ea6542;
+  font-size: 11px;
+  box-shadow: 0 7px 16px rgb(234 101 66 / 18%);
+}
+
+.plan-button:hover {
+  background: #d45230;
+}
+
+.profile-avatar {
+  background: #ea6542;
+}
+
+.icon-button {
+  color: #11382b;
+}
+
+@media (max-width: 790px) {
+  .header-inner {
+    width: calc(100% - 32px);
+  }
+
+  .brand-ai {
+    display: none;
+  }
+
+  .primary-navigation {
+    background: #fffdf9;
+  }
+
+  .primary-navigation a {
+    padding: 10px 12px;
+  }
+}

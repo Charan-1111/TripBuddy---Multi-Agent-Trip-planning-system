@@ -24,6 +24,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 
+ARG TRAVEL_API_URL=https://tripbuddy-backend-09i5.onrender.com
+ARG ACCOUNTS_API_URL=https://tripbuddy-accounts-service.onrender.com
+ENV TRAVEL_API_URL=${TRAVEL_API_URL}
+ENV ACCOUNTS_API_URL=${ACCOUNTS_API_URL}
+
 RUN addgroup --system --gid 1001 nodejs \
     && adduser --system --uid 1001 nextjs
 
@@ -34,5 +39,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 USER nextjs
 
 EXPOSE 3000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["node", "server.js"]

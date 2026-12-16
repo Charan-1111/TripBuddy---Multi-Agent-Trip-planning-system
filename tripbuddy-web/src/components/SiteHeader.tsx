@@ -13,10 +13,10 @@ const navigation = [
 ];
 
 const travelerNavigation = [
-  { label: "AI Planner", href: "/traveler-home#planner" },
-  { label: "My Trips", href: "/traveler-home#my-trips" },
-  { label: "Explore Stays & Flights", href: "/traveler-home#explore" },
-  { label: "Community Guides", href: "/traveler-home#community" },
+  { label: "Discover & Plan", href: "/traveler-home#trip-planner" },
+  { label: "Trip Studio", href: "/traveler-home#trip-planner" },
+  { label: "My Trips", href: "/traveler-home#community" },
+  { label: "Community", href: "/traveler-home#community" },
 ];
 
 type SiteHeaderProps = {
