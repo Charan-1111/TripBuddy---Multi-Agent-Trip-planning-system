@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Icon } from "@/components/Icon";
+import { TripBuddyMark } from "@/components/TripBuddyMark";
 
 type BrandProps = {
   compact?: boolean;
@@ -10,10 +10,12 @@ export function Brand({ compact = false, homeHref = "/" }: BrandProps) {
   return (
     <Link className="brand" href={homeHref} aria-label="TripBuddy home">
       <span className="brand-mark">
-        <Icon name="plane" />
+        <TripBuddyMark />
       </span>
-      <span>TripBuddy</span>
-      {!compact && <span className="brand-ai">AI</span>}
+      <span className="brand-wordmark">
+        <span>Trip</span><b>Buddy</b>
+      </span>
+      {!compact && <span className="brand-ai">TRAVEL STUDIO</span>}
     </Link>
   );
 }

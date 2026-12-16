@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./tripbuddy-refactor.css";
+import "./travel-studio.css";
 
 export const metadata: Metadata = {
-  title: "Sign in | TripBuddy",
+  title: "TripBuddy — Craft Trips Worth Remembering",
   description:
-    "Sign in to TripBuddy to revisit your travel ideas and build your next itinerary.",
+    "Discover destinations and build memorable trips with TripBuddy's AI travel studio.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
+    <html lang="en" data-theme="light" data-scroll-behavior="smooth">
       <body>{children}</body>
     </html>
   );
