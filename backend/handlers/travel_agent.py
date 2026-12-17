@@ -57,6 +57,7 @@ async def travel_planner(request_data: TravelRequest, request : Request) -> Trav
                     destination_coordinates,
                     request.app.state.airports,
                     limit=1,
+                    max_radius= 150,
                 )
                 if nearest_destination_airports:
                     destination_iata = nearest_destination_airports[0][0].iata_code

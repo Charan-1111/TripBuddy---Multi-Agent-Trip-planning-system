@@ -69,7 +69,6 @@ class Application:
                     continue
 
                 if row["type"] not in (
-                    "small_airport",
                     "medium_airport",
                     "large_airport"
                 ):

@@ -30,6 +30,24 @@ class FindNearbyAirportsTest(unittest.TestCase):
         )
         self.assertLess(nearby[0][1], nearby[1][1])
 
+    def test_excludes_airports_beyond_max_radius(self):
+        airports = [
+            Airport("Nearby Airport", "NEAR", 0, 1, True),
+            Airport("Distant Airport", "FAR", 0, 2, True),
+        ]
+
+        nearby = find_nearby_airports(
+            (0, 0),
+            airports,
+            limit=2,
+            max_radius=150,
+        )
+
+        self.assertEqual(
+            [airport.iata_code for airport, _ in nearby],
+            ["NEAR"],
+        )
+
 
 class ParseFlightRouteTest(unittest.TestCase):
     def test_extracts_destination_before_trip_constraints(self):
