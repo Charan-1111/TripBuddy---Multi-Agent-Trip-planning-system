@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from llm.groq import llm
 from langchain_core.messages import (
     SystemMessage,
     HumanMessage
 )
-
+from graph import TravelState
 from models.travel_intent import TravelIntent
 
 structured_llm = llm.with_structured_output(
@@ -40,3 +41,43 @@ Rules:
         SystemMessage(content=system_prompt),
         HumanMessage(content= user_message)
     ])
+
+
+
+async def travel_intent_agent(
+        state : TravelState
+) -> dict:
+    user_message = state["user_query"]
+
+    current_date = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+
+    extracted_intent = await extract_travel_intent(
+        user_message= user_message,
+        current_date= current_date
+    )
+
+    previous_intent = state.get(
+        "travel_intent",
+        {}
+    )
+
+    new_values = extracted_intent.model_dump(
+        mode="json",
+        exclude_none= True
+    )
+
+    merged_values = {
+        **previous_intent,
+        **new_values
+    }
+
+    validated_intent = TravelIntent.model_validate(
+        merged_values
+    )
+
+    return {
+        "travel_intent" : validated_intent.model_dump(
+            mode= "json"
+        ),
+        "llm_calls" : state.get("llm_calls", 0) + 1
+    }

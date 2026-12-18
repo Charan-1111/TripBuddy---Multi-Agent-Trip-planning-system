@@ -1,0 +1,48 @@
+from langchain_core.messages import AIMessage
+
+from graph import TravelState
+
+QUESTIONS = {
+    "origin" : "Which city will you be travelling from?",
+    "destination" : "Where would you like to travel?",
+    "departure_date" : "When are you planning to depart?",
+    "return_date" : "When would you like to return?",
+    "trip_type" : "Is this one-way or round trip?",
+    "adults" : "How many adults will be travelling?",
+    "currency" : "Which currency is your budget in?",
+    "invalid_departure_date" : "Please provide a future departure date.",
+    "invalid_return_date" : "Please provide a return date on or after the departure.",
+    "conflicting_trip_type" : "You mentioned one-way and a return date. Which should I use?",
+    "origin_airport" : "Which departure airport would you prefer?",
+    "destination_airport" : "Which destination airport would you prefer?"
+}
+
+def clarification_agent(
+        state : TravelState
+) -> dict:
+    missing_fieds = state.get("missing_fields", [])
+
+    questions = [
+        QUESTIONS[field]
+        for field in missing_fieds
+        if field in QUESTIONS
+    ]
+
+    message = (
+        "I need a few more details to plan you trip.\n\n"
+        + "\n".join(
+            f"{index}.{question}"
+            for index, question in enumerate(
+                questions,
+                start=1
+            )
+        )
+    )
+
+    return {
+        "messages" : [
+            AIMessage(content= message)
+        ],
+        "clarification_message" : message,
+        "clarification_required" : True
+    }
