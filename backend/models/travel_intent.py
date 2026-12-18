@@ -13,7 +13,13 @@ class TravelIntent(BaseModel):
     destination: str | None = None
     departure_date: date | None = None
     return_date: date | None = None
-    adults : int | None = Field(default= 1, ge= 1)
+
+    trip_type : Literal[
+        "ONE_WAY",
+        "ROUND_TRIP"
+    ] | None = None
+
+    adults : int | None = Field(default= None, ge= 1)
     children: int | None = Field(default= 0, ge= 0)
     infants: int | None = Field(default= 0, ge= 0)
     total_budget: Decimal | None = Field(
