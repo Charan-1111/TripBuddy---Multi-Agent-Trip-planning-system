@@ -1694,7 +1694,10 @@
 .tb-app .gap-3 { gap: 12px; }
 .tb-app .gap-4 { gap: 16px; }
 .tb-app .gap-5 { gap: 20px; }
+.tb-app .gap-x-3 { column-gap: 12px; }
+.tb-app .gap-y-1 { row-gap: 4px; }
 
+.tb-app .space-y-0\.5 > * + * { margin-top: 2px; }
 .tb-app .space-y-1 > * + * { margin-top: 4px; }
 .tb-app .space-y-1\.5 > * + * { margin-top: 6px; }
 .tb-app .space-y-2 > * + * { margin-top: 8px; }
@@ -1708,6 +1711,7 @@
 
 .tb-app .p-0 { padding: 0; }
 .tb-app .p-1\.5 { padding: 6px; }
+.tb-app .p-2\.5 { padding: 10px; }
 .tb-app .p-3 { padding: 12px; }
 .tb-app .p-3\.5 { padding: 14px; }
 .tb-app .p-4 { padding: 16px; }
@@ -1730,6 +1734,7 @@
 .tb-app .py-8 { padding-top: 32px; padding-bottom: 32px; }
 .tb-app .pt-1 { padding-top: 4px; }
 .tb-app .pt-2 { padding-top: 8px; }
+.tb-app .pt-2\.5 { padding-top: 10px; }
 .tb-app .pt-3 { padding-top: 12px; }
 .tb-app .pb-3 { padding-bottom: 12px; }
 .tb-app .pb-4 { padding-bottom: 16px; }
@@ -1755,6 +1760,8 @@
 .tb-app .h-3\.5 { height: 14px; }
 .tb-app .w-4 { width: 16px; }
 .tb-app .h-4 { height: 16px; }
+.tb-app .w-5 { width: 20px; }
+.tb-app .h-5 { height: 20px; }
 .tb-app .w-6 { width: 24px; }
 .tb-app .h-6 { height: 24px; }
 .tb-app .w-8 { width: 32px; }
@@ -1799,6 +1806,7 @@
 .tb-app .uppercase { text-transform: uppercase; }
 .tb-app .tracking-wider { letter-spacing: 0.05em; }
 .tb-app .tracking-tight { letter-spacing: -0.025em; }
+.tb-app .leading-snug { line-height: 1.375; }
 .tb-app .leading-relaxed { line-height: 1.625; }
 .tb-app .text-left { text-align: left; }
 .tb-app .text-center { text-align: center; }
@@ -2320,6 +2328,13 @@
   display: inline-flex;
 }
 
+.tb-summary-compact-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
 .tb-summary-collapsed {
   display: none;
 }
@@ -2387,9 +2402,18 @@
   gap: 10px;
 }
 
+.tb-flight-leg-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
 @media (min-width: 640px) {
   .tb-inspector-meta-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tb-flight-leg-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

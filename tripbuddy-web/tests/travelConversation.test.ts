@@ -18,7 +18,10 @@ import {
 } from "../src/utils/travelIntent";
 import {
   classifyTravelResponse,
+  formatFlightTimestamp,
   hydrateTripFromBackend,
+  parseFlightStatusResults,
+  parseHotelSearchResults,
 } from "../src/utils/travelResponse";
 import {
   createEmptyConversation,
@@ -586,4 +589,54 @@ test("Date-only formatting, currency formatting, remaining budget, redaction, an
     }),
   );
   assert.equal(emptyThreadRes.status, 400);
+});
+
+test("Parses AviationStack flight_results and Tavily hotel_results into structured cards", () => {
+  const flightText = `Live flights from BOM to FCO
+
+Airline: Air India
+Flight: AI193
+Status: scheduled
+
+Departure:
+- Airport: Chhatrapati Shivaji International (Sahar International)
+- IATA: BOM
+- Terminal: 2
+- Gate: N/A
+- Scheduled: 2026-12-20T00:25:00+00:00
+- Delay: 0 minutes
+
+Arrival:
+- Airport: Leonardo Da Vinci (Fiumicino)
+- IATA: FCO
+- Terminal: 3
+- Gate: N/A
+- Scheduled: 2026-12-20T05:05:00+00:00
+- Delay: N/A`;
+
+  const parsedFlights = parseFlightStatusResults(flightText);
+  assert.equal(parsedFlights.heading, "Live flights from BOM to FCO");
+  assert.equal(parsedFlights.flights.length, 1);
+  assert.equal(parsedFlights.flights[0].airline, "Air India");
+  assert.equal(parsedFlights.flights[0].flightNumber, "AI193");
+  assert.equal(parsedFlights.flights[0].departure.iata, "BOM");
+  assert.equal(parsedFlights.flights[0].arrival.iata, "FCO");
+  assert.deepEqual(formatFlightTimestamp("2026-12-20T00:25:00+00:00"), {
+    dateLabel: "20 Dec",
+    timeLabel: "00:25",
+  });
+
+  const hotelText = `1. **Best Budget Hotels in Rome**
+ https://example.com/rome-hotels
+ Great central stays near Termini Station.
+
+2. **Boutique Hotels near Colosseum**
+ https://example.com/colosseum
+ Quiet streets and walkable access.`;
+
+  const parsedHotels = parseHotelSearchResults(hotelText);
+  assert.equal(parsedHotels.length, 2);
+  assert.equal(parsedHotels[0].title, "Best Budget Hotels in Rome");
+  assert.equal(parsedHotels[0].url, "https://example.com/rome-hotels");
+  assert.match(parsedHotels[0].snippet, /Termini Station/);
 });

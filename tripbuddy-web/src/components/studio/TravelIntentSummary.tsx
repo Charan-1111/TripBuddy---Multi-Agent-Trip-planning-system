@@ -31,6 +31,7 @@ interface TravelIntentSummaryProps {
     currency?: string | null,
   ) => void;
   defaultExpanded?: boolean;
+  compactWhenCollapsed?: boolean;
 }
 
 type EditableField =
@@ -55,8 +56,9 @@ export function TravelIntentSummary({
   isBusy,
   onModifyField,
   defaultExpanded = true,
+  compactWhenCollapsed = false,
 }: TravelIntentSummaryProps) {
-  const [collapsedMobile, setCollapsedMobile] = useState(!defaultExpanded);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [editingField, setEditingField] = useState<EditableField>(null);
   const [draftValue, setDraftValue] = useState("");
   const [draftCurrency, setDraftCurrency] = useState("INR");
@@ -125,32 +127,68 @@ export function TravelIntentSummary({
           ? `From ${intent.origin}`
           : "Destination pending";
 
+  const compactChips: string[] = [];
+  if (depFormatted && retFormatted) {
+    compactChips.push(`${depFormatted} – ${retFormatted}`);
+  } else if (depFormatted) {
+    compactChips.push(`Depart ${depFormatted}`);
+  }
+  if (duration) compactChips.push(`${duration.nights} nights`);
+  if (travelersText) compactChips.push(travelersText);
+  if (intent?.trip_type) {
+    compactChips.push(
+      intent.trip_type === "ROUND_TRIP" ? "Round trip" : "One way",
+    );
+  }
+  if (totalBudgetText) compactChips.push(totalBudgetText);
+
   return (
     <aside
       className="card-tactile rounded-2xl p-4 space-y-3 tb-intent-summary"
       aria-label="Extracted travel requirements"
     >
-      <div className="flex items-center justify-between gap-2">
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <div className="text-10 font-mono-num uppercase font-bold text-teal">
             Extracted Trip Requirements
           </div>
-          <h3 className="font-serif-display font-bold text-lg text-primary m-0 mt-0.5">
-            {routeLabel}
-          </h3>
+          <div className="tb-summary-compact-row mt-1">
+            <h3 className="font-serif-display font-bold text-lg text-primary m-0">
+              {routeLabel}
+            </h3>
+            {!expanded && compactChips.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {compactChips.map((chip) => (
+                  <span key={chip} className="tb-tag-pill font-mono-num">
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <button
           type="button"
-          onClick={() => setCollapsedMobile((v) => !v)}
-          className="tb-summary-toggle px-2.5 py-1 rounded-lg bg-subtle border border-warm text-11 font-bold text-secondary"
-          aria-expanded={!collapsedMobile}
+          onClick={() => setExpanded((v) => !v)}
+          className={`px-3 py-1.5 rounded-xl bg-subtle border border-warm hover:border-strong text-11 font-bold text-primary transition shrink-0 ${
+            compactWhenCollapsed ? "" : "tb-summary-toggle"
+          }`}
+          aria-expanded={expanded}
         >
-          {collapsedMobile ? "Show" : "Hide"}
+          {expanded ? "Collapse ▴" : "View & Edit Details ▾"}
         </button>
       </div>
 
-      <div className={`space-y-3 ${collapsedMobile ? "tb-summary-collapsed" : ""}`}>
+      <div
+        className={`space-y-3 ${
+          expanded
+            ? ""
+            : compactWhenCollapsed
+              ? "hidden"
+              : "tb-summary-collapsed"
+        }`}
+      >
         {/* Missing Fields Warning Chips */}
         {missingFields.length > 0 && (
           <div className="p-2.5 rounded-xl bg-amber-soft border border-warm space-y-1.5">

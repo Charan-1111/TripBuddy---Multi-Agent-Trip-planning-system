@@ -219,7 +219,7 @@ export function TripStudioView({
         </div>
       </section>
 
-      {/* Validated Backend Travel Intent Summary (Editable) */}
+      {/* Validated Backend Travel Intent Summary (Editable, collapsed by default) */}
       {trip.travelIntent && (
         <TravelIntentSummary
           intent={trip.travelIntent}
@@ -229,6 +229,7 @@ export function TripStudioView({
           isBusy={isBusy}
           onModifyField={onModifyIntentField}
           defaultExpanded={false}
+          compactWhenCollapsed={true}
         />
       )}
 
