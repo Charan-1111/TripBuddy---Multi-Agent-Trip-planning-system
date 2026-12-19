@@ -14,8 +14,17 @@ def final_agent(state : TravelState):
         ensure_ascii=False,
     )
 
+    intent_json= json.dumps(
+        state["travel_intent"],
+        indent= 2,
+        ensure_ascii= False
+    )
+
     final_prompt = f"""
 Generate the final travel response for the user
+
+Validated travel requirements:
+{itinerary_json}
 
 User Request:
 {state["user_query"]}
@@ -53,3 +62,5 @@ Important:
         "messages" : [response],
         "llm_calls" : state.get("llm_calls", 0) + 1
     }
+
+# NEED TO CHECK THIS

@@ -1,3 +1,4 @@
+import json
 from graph import TravelState
 from llm.groq import llm
 from langchain_core.messages import (
@@ -13,22 +14,37 @@ structured_llm = llm.with_structured_output(
 )
 
 def itinerary_agent(state : TravelState):
+    intent_json= json.dumps(
+        state["travel_intent"],
+        indent= 2,
+        ensure_ascii= False
+    )
+
     prompt = f"""
 Create a complete travel itinerary.
 
-User Query:
+Validated travel requirements:
+{intent_json}
+
+Latest user message:
 {state["user_query"]}
 
-Flight Results:
+Flight search:
 {state["flight_results"]}
 
-Hotel Results:
+Hotel search:
 {state["hotel_results"]}
 
-Make the itinerary practical, budget-aware, and easy to follow.
+Rules:
 
-Return valid JSON only. Do not use markdown, comments, asterisks, or trailing commas.
-Every string must use valid JSON escaping. Fill every required field.
+- Follow the validated travel requirements.
+- Respect the travel dates.
+- Respect the number of travellers.
+- Respect explicit budget limits.
+- Never invent flight availability.
+- Never invent hotel availability.
+- Clearly distinguish estimates from verified prices.
+- Do not trat current flight status as future availability. 
 """
     last_error = None
     for attempt in range(3):
