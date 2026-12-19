@@ -6,42 +6,46 @@ import type {
   CurrencyCode,
   ExpenseItem,
   FlightOption,
+  PlanningStatus,
+  ResponseSourceKind,
   SquadMember,
   StayOption,
   ToastItem,
   TravelApiRequest,
 } from "./types";
-import { BACKEND_TRAVEL_URL, INR_PER_USD, TRAVEL_API_ENDPOINT, formatMoney } from "./data";
+import { INR_PER_USD, TRAVEL_API_ENDPOINT, formatMoney } from "./data";
+import { redactSensitiveData } from "../../utils/conversationStorage";
 import { CheckIcon, CloseIcon, TripBuddyLogoSvg } from "./Artwork";
 
 export function BuildingTripModal({
   prompt,
+  planningStatus,
   elapsedSeconds,
   onCancel,
 }: {
   prompt: string;
+  planningStatus: PlanningStatus;
   elapsedSeconds: number;
   onCancel: () => void;
 }) {
-  const stepIndex = elapsedSeconds > 5.5 ? 2 : elapsedSeconds > 2.2 ? 1 : 0;
-  const statusTexts = [
-    "1. Sending request to TripBuddy multi-agent API...",
-    "2. Checking flight & hotel sources...",
-    "3. Structuring day-by-day itinerary...",
-  ];
-  const progress = stepIndex === 0 ? 24 : stepIndex === 1 ? 56 : 84;
-  const showColdStart = elapsedSeconds > 7.0;
+  const statusLabel =
+    planningStatus === "updating"
+      ? "Updating your travel plan..."
+      : elapsedSeconds > 2.5
+        ? "Planning your journey..."
+        : "Understanding your trip...";
+  const showColdStart = elapsedSeconds > 8.0;
 
   return (
     <div
       className="tb-backdrop tb-backdrop-dark"
       role="dialog"
       aria-modal="true"
-      aria-label="Contacting TripBuddy Multi-Agent API"
+      aria-label="Planning your trip"
     >
       <div
         className="card-tactile rounded-3xl p-6 sm:p-8 text-center space-y-4"
-        style={{ maxWidth: 500, width: "100%" }}
+        style={{ maxWidth: 480, width: "100%" }}
       >
         <div className="mx-auto w-14 h-14 rounded-2xl bg-subtle border border-warm flex items-center justify-center">
           <TripBuddyLogoSvg className="w-10 h-10 emblem-glide" />
@@ -49,10 +53,10 @@ export function BuildingTripModal({
 
         <div>
           <h2 className="font-serif-display font-bold text-2xl text-primary m-0">
-            Contacting TripBuddy Multi-Agent API
+            {statusLabel}
           </h2>
           <p className="text-xs sm:text-sm text-secondary mt-1 mb-0">
-            {statusTexts[stepIndex]}
+            Waiting for TripBuddy backend response.
           </p>
         </div>
 
@@ -60,36 +64,14 @@ export function BuildingTripModal({
           {prompt}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
-          {["1. Multi-Agent API", "2. Flights & Hotels", "3. Itinerary"].map(
-            (label, idx) => (
-              <span
-                key={label}
-                className={`px-2.5 py-1 rounded-full text-11 font-mono-num font-bold ${
-                  idx <= stepIndex ? "bg-accent-soft" : "bg-subtle text-muted"
-                }`}
-              >
-                {label}
-              </span>
-            ),
-          )}
-        </div>
-
-        <div className="tb-progress-track" style={{ height: 8 }}>
-          <div
-            className="tb-progress-fill"
-            style={{
-              width: `${progress}%`,
-              backgroundColor: "var(--accent-primary)",
-              transition: "width 0.45s ease",
-            }}
-          />
+        <div className="tb-progress-track" style={{ height: 6 }}>
+          <div className="tb-progress-indeterminate" />
         </div>
 
         {showColdStart && (
           <div className="tb-coldstart-banner">
-            Render backend may be waking from cold start — usually takes
-            15–45s on first request.
+            Still working — the backend may be waking from a cold start or
+            researching options.
           </div>
         )}
 
@@ -815,11 +797,14 @@ export function StayCompareDrawer({
                   <div>
                     <div className="font-bold text-sm text-primary">{s.name}</div>
                     <div className="text-xs text-muted">
-                      {s.neighborhood} · ★ {s.rating}
+                      {s.neighborhood}
+                      {s.rating !== null ? ` · ★ ${s.rating.toFixed(1)}` : ""}
                     </div>
                   </div>
                   <span className="font-mono-num font-bold text-sm text-primary shrink-0">
-                    {formatMoney(s.pricePerNightInr, currency)}/nt
+                    {s.pricePerNightInr !== null
+                      ? `${formatMoney(s.pricePerNightInr, currency)}/nt`
+                      : "Price N/A"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-xs pt-1">
@@ -842,17 +827,16 @@ export function ApiErrorModal({
   payload,
   onClose,
   onRetry,
-  onLoadSample,
   onCopyJson,
 }: {
   errorMessage: string;
   payload: TravelApiRequest;
   onClose: () => void;
   onRetry: () => void;
-  onLoadSample: () => void;
   onCopyJson: (text: string) => void;
 }) {
-  const payloadStr = JSON.stringify(payload, null, 2);
+  const redactedPayload = redactSensitiveData(payload);
+  const payloadStr = JSON.stringify(redactedPayload, null, 2);
 
   return (
     <div className="tb-backdrop" onClick={onClose}>
@@ -863,10 +847,10 @@ export function ApiErrorModal({
         <div className="p-5 border-b border-warm flex items-center justify-between">
           <div>
             <span className="text-10 font-mono-num font-bold uppercase px-2 py-0.5 rounded-full bg-amber-soft text-amber">
-              Connection Notice
+              Request Notice
             </span>
             <h3 className="font-serif-display font-bold text-xl m-0 mt-1">
-              Could Not Reach Live Backend
+              Unable to Complete Request
             </h3>
           </div>
           <button
@@ -881,11 +865,10 @@ export function ApiErrorModal({
 
         <div className="p-5 space-y-4 text-xs sm:text-sm">
           <div className="p-3.5 rounded-2xl bg-subtle border border-warm text-secondary leading-relaxed">
-            <strong className="text-primary">Error:</strong> {errorMessage}
+            <strong className="text-primary">Details:</strong> {errorMessage}
             <span className="text-xs text-muted block mt-1">
-              If the Render backend is sleeping or unavailable, you can retry
-              the live API call or preview the studio immediately with the
-              sample 7-Day Delhi multi-agent response.
+              Your conversation history and entered details have been preserved.
+              You can retry the request or continue editing your prompt.
             </span>
           </div>
 
@@ -908,17 +891,17 @@ export function ApiErrorModal({
           <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-warm">
             <button
               type="button"
-              onClick={onRetry}
+              onClick={onClose}
               className="px-4 py-2.5 rounded-xl bg-subtle border border-warm hover:border-strong text-xs font-bold text-primary transition"
             >
-              Retry Live API
+              Return to Conversation
             </button>
             <button
               type="button"
-              onClick={onLoadSample}
+              onClick={onRetry}
               className="btn-primary px-4 py-2.5 rounded-xl text-xs"
             >
-              Preview with Sample API Response (7-Day Delhi) →
+              Retry Live API
             </button>
           </div>
         </div>
@@ -926,6 +909,14 @@ export function ApiErrorModal({
     </div>
   );
 }
+
+const SOURCE_LABELS: Record<Exclude<ResponseSourceKind, null>, string> = {
+  live_backend: "Live Backend",
+  clarification_response: "Clarification Response",
+  incomplete_response: "Incomplete Response",
+  failed_request: "Failed Request",
+  explicit_sample: "Explicit Sample",
+};
 
 export function ApiInspectorDrawer({
   api,
@@ -940,10 +931,19 @@ export function ApiInspectorDrawer({
   onCopyJson: (text: string, label: string) => void;
   onLoadSample: () => void;
 }) {
-  const reqStr = api.lastRequest ? JSON.stringify(api.lastRequest, null, 2) : "";
-  const resStr = api.lastResponse
-    ? JSON.stringify(api.lastResponse, null, 2)
+  const redactedReq = api.lastRequest
+    ? redactSensitiveData(api.lastRequest)
+    : null;
+  const redactedRes = api.lastResponse
+    ? redactSensitiveData(api.lastResponse)
+    : null;
+  const reqStr = redactedReq ? JSON.stringify(redactedReq, null, 2) : "";
+  const resStr = redactedRes ? JSON.stringify(redactedRes, null, 2) : "";
+  const intentStr = api.travelIntent
+    ? JSON.stringify(api.travelIntent, null, 2)
     : "";
+
+  const sourceLabel = api.lastSource ? SOURCE_LABELS[api.lastSource] : "Idle";
 
   return (
     <div className="tb-drawer-backdrop" onClick={onClose}>
@@ -972,17 +972,11 @@ export function ApiInspectorDrawer({
 
         <div className="space-y-4 text-xs flex-1">
           <div className="p-3.5 rounded-2xl bg-canvas border border-warm space-y-2.5 font-mono-num">
-            <div>
-              <span className="text-muted block">Upstream Backend:</span>
-              <div className="text-11 text-primary tb-break-all mt-0.5">
-                {BACKEND_TRAVEL_URL}
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-warm">
+            <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <span className="text-muted block">Thread ID:</span>
                 <div className="text-11 text-accent tb-break-all">
-                  {api.threadId}
+                  {api.threadId ?? "Generated on first request"}
                 </div>
               </div>
               <button
@@ -990,20 +984,29 @@ export function ApiInspectorDrawer({
                 onClick={onResetThread}
                 className="px-2.5 py-1 rounded-lg bg-subtle border border-warm text-10 font-bold text-primary hover:border-strong shrink-0"
               >
-                New Thread
+                New Trip
               </button>
             </div>
-            <div className="tb-kpi-grid pt-2 border-t border-warm text-11">
+
+            <div className="tb-inspector-meta-grid pt-2 border-t border-warm text-11">
               <div>
                 <span className="text-muted block">Source</span>
+                <strong className="text-primary">{sourceLabel}</strong>
+              </div>
+              <div>
+                <span className="text-muted block">Planning Status</span>
+                <strong className="text-primary">{api.planningStatus}</strong>
+              </div>
+              <div>
+                <span className="text-muted block">HTTP Status</span>
                 <strong className="text-primary">
-                  {api.lastSource ?? "Idle"}
+                  {api.httpStatus ?? "—"}
                 </strong>
               </div>
               <div>
                 <span className="text-muted block">Latency</span>
                 <strong className="text-primary">
-                  {api.lastLatencyMs ? `${api.lastLatencyMs}ms` : "—"}
+                  {api.lastLatencyMs !== null ? `${api.lastLatencyMs}ms` : "—"}
                 </strong>
               </div>
               <div>
@@ -1012,13 +1015,46 @@ export function ApiInspectorDrawer({
                   {api.lastLlmCalls ?? "—"}
                 </strong>
               </div>
+              <div>
+                <span className="text-muted block">Clarification</span>
+                <strong className="text-primary">
+                  {api.clarificationRequired ? "Yes" : "No"}
+                </strong>
+              </div>
             </div>
+
+            {api.missingFields.length > 0 && (
+              <div className="pt-2 border-t border-warm">
+                <span className="text-muted block mb-1">Missing Fields:</span>
+                <div className="flex flex-wrap gap-1">
+                  {api.missingFields.map((f) => (
+                    <span
+                      key={f}
+                      className="px-2 py-0.5 rounded-full bg-amber-soft text-amber text-10 font-bold"
+                    >
+                      {f}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
+
+          {intentStr && (
+            <div>
+              <span className="font-bold uppercase text-10 text-muted block mb-1">
+                Extracted Travel Intent
+              </span>
+              <pre className="tb-json-pre font-mono-num" style={{ maxHeight: 150 }}>
+                {intentStr}
+              </pre>
+            </div>
+          )}
 
           <div>
             <div className="flex items-center justify-between mb-1">
               <span className="font-bold uppercase text-10 text-muted">
-                Last Request JSON
+                Last Request JSON (Redacted)
               </span>
               {reqStr && (
                 <button
@@ -1030,7 +1066,7 @@ export function ApiInspectorDrawer({
                 </button>
               )}
             </div>
-            <pre className="tb-json-pre font-mono-num" style={{ maxHeight: 160 }}>
+            <pre className="tb-json-pre font-mono-num" style={{ maxHeight: 150 }}>
               {reqStr || "No request sent yet."}
             </pre>
           </div>
@@ -1050,7 +1086,7 @@ export function ApiInspectorDrawer({
                 </button>
               )}
             </div>
-            <pre className="tb-json-pre font-mono-num" style={{ maxHeight: 220 }}>
+            <pre className="tb-json-pre font-mono-num" style={{ maxHeight: 200 }}>
               {resStr || "No response received yet."}
             </pre>
           </div>
@@ -1060,7 +1096,7 @@ export function ApiInspectorDrawer({
             onClick={onLoadSample}
             className="tb-open-studio-btn"
           >
-            Load Sample 7-Day Delhi Response
+            Preview Explicit 7-Day Delhi Sample Demo
           </button>
         </div>
       </div>

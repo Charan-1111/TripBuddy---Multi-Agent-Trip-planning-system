@@ -29,208 +29,234 @@ export function FlightsStaysTab({
   const flight = getSelectedFlight(trip);
   const stay = getSelectedStay(trip);
   const totals = computeTripTotals(trip);
-  const destEncoded = encodeURIComponent(trip.locationLabel || trip.destination);
 
   return (
     <div className="space-y-6">
-      {trip.flightResultsText && (
-        <div className="card-tactile rounded-2xl p-4 sm:p-5 tb-flight-intel space-y-3">
+      {/* Unverified Flight / Hotel Research from Backend */}
+      {!flight && (
+        <div className="card-tactile rounded-2xl p-5 tb-flight-intel space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-accent">
               <PlaneIcon className="w-4 h-4" />
-              <span>Live Flight Intelligence</span>
+              <span>Flight Research Summary</span>
             </span>
-            <div className="flex flex-wrap gap-1.5">
-              <a
-                href={`https://www.google.com/travel/flights?q=Flights+to+${destEncoded}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="tb-ext-link"
-              >
-                Google Flights ↗
-              </a>
-              <a
-                href="https://www.skyscanner.co.in/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="tb-ext-link"
-              >
-                Skyscanner ↗
-              </a>
-              <a
-                href="https://www.makemytrip.com/flights/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="tb-ext-link"
-              >
-                MakeMyTrip ↗
-              </a>
-            </div>
+            <span className="px-2.5 py-0.5 rounded-full bg-amber-soft text-amber text-10 font-mono-num font-bold">
+              Unverified · Status / Info Only
+            </span>
           </div>
-          <p className="text-xs text-secondary m-0 tb-pre-line leading-relaxed">
-            {trip.flightResultsText}
+          {trip.flightResultsText ? (
+            <p className="text-xs sm:text-sm text-secondary m-0 tb-pre-line leading-relaxed">
+              {trip.flightResultsText}
+            </p>
+          ) : (
+            <p className="text-xs sm:text-sm text-muted m-0">
+              No flight status or fare offers were returned by the backend for
+              this trip.
+            </p>
+          )}
+          <p className="text-11 text-muted m-0 pt-2 border-t border-warm">
+            Note: Flight status lookup does not confirm seat availability or
+            live ticket prices for your travel dates.
           </p>
         </div>
       )}
 
-      <div className="tb-flights-stays-grid">
-        {/* Flight Boarding-Pass Card */}
-        <article className="card-tactile rounded-3xl p-5 flex flex-col justify-between gap-5">
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-hero text-white font-mono-num font-bold text-xs flex items-center justify-center shrink-0">
-                  {flight.code}
+      {!stay && (
+        <div className="card-tactile rounded-2xl p-5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-teal">
+              Hotel Research Summary
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-amber-soft text-amber text-10 font-mono-num font-bold">
+              Informational Only · Inventory Unverified
+            </span>
+          </div>
+          {trip.hotelResultsText ? (
+            <p className="text-xs sm:text-sm text-secondary m-0 tb-pre-line leading-relaxed">
+              {trip.hotelResultsText}
+            </p>
+          ) : (
+            <p className="text-xs sm:text-sm text-muted m-0">
+              No hotel suggestions were returned by the backend for this trip.
+            </p>
+          )}
+          <p className="text-11 text-muted m-0 pt-2 border-t border-warm">
+            Note: Hotel availability and live nightly rates require checking a
+            booking provider directly.
+          </p>
+        </div>
+      )}
+
+      {/* Demo / Sample Interactive Cards (shown only for explicit sample/demo trips) */}
+      {(flight || stay) && (
+        <div className="tb-flights-stays-grid">
+          {flight && (
+            <article className="card-tactile rounded-3xl p-5 flex flex-col justify-between gap-5">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-hero text-white font-mono-num font-bold text-xs flex items-center justify-center shrink-0">
+                      {flight.code}
+                    </div>
+                    <div>
+                      <div className="font-bold text-sm text-primary">
+                        {flight.airline}
+                      </div>
+                      <div className="text-xs text-muted">
+                        {flight.flightNumber} · {flight.baggage}
+                      </div>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-teal-soft text-xs font-bold">
+                    {trip.isSample ? "Sample Estimate" : flight.badge}
+                  </span>
                 </div>
+
+                <div className="p-4 rounded-2xl bg-canvas border border-warm flex items-center justify-between gap-3">
+                  <div>
+                    <div className="font-mono-num font-bold text-xl text-primary">
+                      {flight.depCode}
+                    </div>
+                    <div className="font-mono-num text-xs text-muted">
+                      {flight.depTime}
+                    </div>
+                  </div>
+
+                  <div className="flex-1 flex flex-col items-center text-center px-2">
+                    <div className="text-11 font-mono-num font-bold text-accent">
+                      {flight.duration}
+                    </div>
+                    <div className="w-full flex items-center gap-1 my-1">
+                      <div className="flex-1 border-t border-dashed border-strong" />
+                      <span className="text-accent flex items-center">
+                        <PlaneIcon className="w-3.5 h-3.5" />
+                      </span>
+                      <div className="flex-1 border-t border-dashed border-strong" />
+                    </div>
+                    <div className="text-11 text-muted">{flight.stopsLabel}</div>
+                  </div>
+
+                  <div className="text-right">
+                    <div className="font-mono-num font-bold text-xl text-primary">
+                      {flight.arrCode}
+                    </div>
+                    <div className="font-mono-num text-xs text-muted">
+                      {flight.arrTime}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="px-3.5 py-2.5 rounded-xl bg-subtle/55 border border-warm flex items-center justify-between text-xs">
+                  <span className="font-mono-num font-bold uppercase text-muted">
+                    Return
+                  </span>
+                  <span className="font-mono-num font-semibold text-primary">
+                    {flight.returnSummary}
+                  </span>
+                </div>
+              </div>
+
+              <div className="tb-boarding-divider">
+                <span className="ticket-notch tb-notch-left" aria-hidden="true" />
+                <span className="ticket-notch tb-notch-right" aria-hidden="true" />
+
                 <div>
-                  <div className="font-bold text-sm text-primary">
-                    {flight.airline}
+                  <div className="text-11 text-muted">
+                    Estimated · {totals.travelers}p
                   </div>
-                  <div className="text-xs text-muted">
-                    {flight.flightNumber} · {flight.baggage}
+                  <div className="font-mono-num font-bold text-base text-primary">
+                    {formatMoney(totals.flightTotalInr, currency)}{" "}
+                    <span className="text-xs font-normal text-muted">
+                      ({formatMoney(flight.pricePerPersonInr, currency)}/p)
+                    </span>
                   </div>
                 </div>
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-teal-soft text-xs font-bold">
-                {flight.badge}
-              </span>
-            </div>
 
-            <div className="p-4 rounded-2xl bg-canvas border border-warm flex items-center justify-between gap-3">
-              <div>
-                <div className="font-mono-num font-bold text-xl text-primary">
-                  {flight.depCode}
-                </div>
-                <div className="font-mono-num text-xs text-muted">
-                  {flight.depTime}
-                </div>
-              </div>
-
-              <div className="flex-1 flex flex-col items-center text-center px-2">
-                <div className="text-11 font-mono-num font-bold text-accent">
-                  {flight.duration}
-                </div>
-                <div className="w-full flex items-center gap-1 my-1">
-                  <div className="flex-1 border-t border-dashed border-strong" />
-                  <span className="text-accent flex items-center">
-                    <PlaneIcon className="w-3.5 h-3.5" />
-                  </span>
-                  <div className="flex-1 border-t border-dashed border-strong" />
-                </div>
-                <div className="text-11 text-muted">{flight.stopsLabel}</div>
-              </div>
-
-              <div className="text-right">
-                <div className="font-mono-num font-bold text-xl text-primary">
-                  {flight.arrCode}
-                </div>
-                <div className="font-mono-num text-xs text-muted">
-                  {flight.arrTime}
-                </div>
-              </div>
-            </div>
-
-            <div className="px-3.5 py-2.5 rounded-xl bg-subtle/55 border border-warm flex items-center justify-between text-xs">
-              <span className="font-mono-num font-bold uppercase text-muted">
-                Return
-              </span>
-              <span className="font-mono-num font-semibold text-primary">
-                {flight.returnSummary}
-              </span>
-            </div>
-          </div>
-
-          <div className="tb-boarding-divider">
-            <span className="ticket-notch tb-notch-left" aria-hidden="true" />
-            <span className="ticket-notch tb-notch-right" aria-hidden="true" />
-
-            <div>
-              <div className="text-11 text-muted">
-                Round-trip · {totals.travelers}p
-              </div>
-              <div className="font-mono-num font-bold text-base text-primary">
-                {formatMoney(totals.flightTotalInr, currency)}{" "}
-                <span className="text-xs font-normal text-muted">
-                  ({formatMoney(flight.pricePerPersonInr, currency)}/p)
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={onOpenFlightDrawer}
-              className="btn-primary px-4 py-2 rounded-xl text-xs"
-            >
-              Compare &amp; Swap Flight
-            </button>
-          </div>
-        </article>
-
-        {/* Boutique Stay Card */}
-        <article className="card-tactile rounded-3xl overflow-hidden flex flex-col justify-between">
-          <div>
-            <div className="relative overflow-hidden" style={{ height: 150 }}>
-              <DestinationBannerSvg variant={trip.artwork} />
-              <div className="tb-trip-card-scrim" />
-              <span className="tb-stay-rating font-mono-num">
-                ★ {stay.rating.toFixed(1)}
-              </span>
-              <div className="tb-trip-card-title-wrap">
-                <div className="text-xs opacity-85">{stay.neighborhood}</div>
-                <h3 className="font-serif-display font-bold text-xl m-0">
-                  {stay.name}
-                </h3>
-              </div>
-            </div>
-
-            <div className="p-5 space-y-3">
-              <div className="text-xs sm:text-sm font-medium text-secondary">
-                {stay.roomType} · {totals.nights} nights · {totals.rooms}{" "}
-                {totals.rooms === 1 ? "room" : "rooms"}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {stay.amenities.map((am) => (
-                  <span key={am} className="tb-tag-pill">
-                    {am}
-                  </span>
-                ))}
-              </div>
-              {stay.url && (
-                <a
-                  href={stay.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block text-xs font-bold text-accent hover:underline"
+                <button
+                  type="button"
+                  onClick={onOpenFlightDrawer}
+                  className="btn-primary px-4 py-2 rounded-xl text-xs"
                 >
-                  Open Hotel Source Guide ↗
-                </a>
-              )}
-            </div>
-          </div>
-
-          <div className="px-5 pb-5 pt-3 border-t border-warm flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-11 text-muted">Stay Total</div>
-              <div className="font-mono-num font-bold text-base text-primary">
-                {formatMoney(totals.stayTotalInr, currency)}{" "}
-                <span className="text-xs font-normal text-muted">
-                  ({formatMoney(stay.pricePerNightInr, currency)}/nt)
-                </span>
+                  Compare &amp; Swap Flight
+                </button>
               </div>
-            </div>
+            </article>
+          )}
 
-            <button
-              type="button"
-              onClick={onOpenStayDrawer}
-              className="btn-primary px-4 py-2 rounded-xl text-xs"
-            >
-              Compare &amp; Swap Stay
-            </button>
-          </div>
-        </article>
-      </div>
+          {stay && (
+            <article className="card-tactile rounded-3xl overflow-hidden flex flex-col justify-between">
+              <div>
+                <div className="relative overflow-hidden" style={{ height: 150 }}>
+                  <DestinationBannerSvg variant={trip.artwork} />
+                  <div className="tb-trip-card-scrim" />
+                  {stay.rating !== null && (
+                    <span className="tb-stay-rating font-mono-num">
+                      ★ {stay.rating.toFixed(1)}
+                    </span>
+                  )}
+                  <div className="tb-trip-card-title-wrap">
+                    <div className="text-xs opacity-85">
+                      {stay.neighborhood}
+                    </div>
+                    <h3 className="font-serif-display font-bold text-xl m-0">
+                      {stay.name}
+                    </h3>
+                  </div>
+                </div>
 
-      {/* All Curated Hotel Suggestions */}
+                <div className="p-5 space-y-3">
+                  <div className="text-xs sm:text-sm font-medium text-secondary">
+                    {stay.roomType} · {totals.nights} nights · {totals.rooms}{" "}
+                    {totals.rooms === 1 ? "room" : "rooms"}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {stay.amenities.map((am) => (
+                      <span key={am} className="tb-tag-pill">
+                        {am}
+                      </span>
+                    ))}
+                  </div>
+                  {stay.url && (
+                    <a
+                      href={stay.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-block text-xs font-bold text-accent hover:underline"
+                    >
+                      Open Hotel Source Guide ↗
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="px-5 pb-5 pt-3 border-t border-warm flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="text-11 text-muted">Estimated Stay</div>
+                  <div className="font-mono-num font-bold text-base text-primary">
+                    {stay.pricePerNightInr !== null
+                      ? formatMoney(totals.stayTotalInr, currency)
+                      : "Price unavailable"}{" "}
+                    {stay.pricePerNightInr !== null && (
+                      <span className="text-xs font-normal text-muted">
+                        ({formatMoney(stay.pricePerNightInr, currency)}/nt)
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onOpenStayDrawer}
+                  className="btn-primary px-4 py-2 rounded-xl text-xs"
+                >
+                  Compare &amp; Swap Stay
+                </button>
+              </div>
+            </article>
+          )}
+        </div>
+      )}
+
       {trip.stayOptions.length > 1 && (
         <div className="space-y-3">
           <h3 className="font-serif-display font-bold text-xl m-0">
@@ -256,9 +282,11 @@ export function FlightsStaysTab({
                           {h.neighborhood}
                         </div>
                       </div>
-                      <span className="font-mono-num font-bold text-sm text-accent shrink-0">
-                        {formatMoney(h.pricePerNightInr, currency)}/nt
-                      </span>
+                      {h.pricePerNightInr !== null && (
+                        <span className="font-mono-num font-bold text-sm text-accent shrink-0">
+                          {formatMoney(h.pricePerNightInr, currency)}/nt
+                        </span>
+                      )}
                     </div>
                     <div className="flex flex-wrap gap-1 mt-2">
                       {h.amenities.slice(0, 3).map((a) => (
@@ -307,7 +335,7 @@ export function FlightsStaysTab({
         </span>
         <div className="flex flex-wrap items-center gap-2">
           <span className="px-3 py-1.5 rounded-xl bg-teal-soft text-xs font-bold">
-            ✈️ Flights · Active
+            ✈️ Flights · Research Active
           </span>
           {[
             { icon: "🚆", label: "Trains" },

@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
-  ApiInspectorState,
-  ChatMessage,
   CommunityFilter,
   CommunityGem,
   CommunityReview,
@@ -14,31 +12,32 @@ import type {
   StudioTab,
   ThemeMode,
   ToastItem,
-  TravelApiRequest,
-  TravelApiResponse,
   Trip,
   TripsFilter,
   ViewMode,
 } from "./types";
 import {
-  CITY_MAP,
   INITIAL_COMMUNITY_REVIEWS,
   SAMPLE_DELHI_API_RESPONSE,
-  TRAVEL_API_ENDPOINT,
   buildTripForDestination,
-  computeTripTotals,
   createInitialTrips,
   createRefinedStop,
+  createSampleDelhiTrip,
   createSquadMember,
-  generateThreadId,
-  getCoordinatesForCity,
-  getOrCreateThreadId,
-  hydrateTripFromApiResponse,
-  parseTripPrompt,
 } from "./data";
+import {
+  loadTripsForScope,
+  normalizeAccountScope,
+  saveTripsForScope,
+} from "../../utils/conversationStorage";
+import {
+  buildBuilderPrompt,
+  type ClarificationFormValues,
+} from "../../utils/travelIntent";
+import { useTravelConversation } from "../../hooks/useTravelConversation";
 import { TripBuddyLogoSvg } from "./Artwork";
 import { Header } from "./Header";
-import { DiscoverView } from "./DiscoverView";
+import { DiscoverView, type VisualBuilderState } from "./DiscoverView";
 import { TripStudioView } from "./TripStudioView";
 import { MyTripsView } from "./MyTripsView";
 import { CommunityView } from "./CommunityView";
@@ -55,18 +54,79 @@ import {
   ToastStack,
 } from "./Modals";
 
-interface CallApiOptions {
-  showOverlay: boolean;
-  openStudioOnSuccess: boolean;
-  destinationOverride?: string;
-  depCityOverride?: string;
-  modeOverride?: Trip["travelerMode"];
-  vibesOverride?: string[];
+const INITIAL_BUILDER_STATE: VisualBuilderState = {
+  origin: "",
+  destination: "",
+  tripType: "ROUND_TRIP",
+  departureDate: "",
+  returnDate: "",
+  adults: 2,
+  children: 0,
+  infants: 0,
+  budget: "",
+  currency: "INR",
+  cabinClass: "",
+  travelStyle: "",
+  nonStop: false,
+  showNote: false,
+  note: "",
+};
+
+export function TripBuddyStudio({
+  accountUser,
+}: {
+  accountUser?: string;
+}) {
+  const [fetchedScope, setFetchedScope] = useState<string | null>(null);
+  const accountScope =
+    accountUser && accountUser !== "Traveler"
+      ? normalizeAccountScope(accountUser)
+      : (fetchedScope ?? "guest");
+
+  // Detect authenticated user scope if not explicitly passed
+  useEffect(() => {
+    if (accountUser && accountUser !== "Traveler") {
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/account/user/details", {
+      method: "GET",
+      credentials: "same-origin",
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const data = (await res.json()) as { name?: string; email?: string };
+        return data.email ?? data.name ?? null;
+      })
+      .then((identity) => {
+        if (!cancelled && identity) {
+          setFetchedScope(normalizeAccountScope(identity));
+        }
+      })
+      .catch(() => {
+        // Stay in guest scope silently
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [accountUser]);
+
+  return (
+    <TripBuddyStudioWorkspace key={accountScope} accountScope={accountScope} />
+  );
 }
 
-export function TripBuddyStudio() {
-  const [trips, setTrips] = useState<Trip[]>(() => createInitialTrips());
-  const [activeTripId, setActiveTripId] = useState<string>("trip-goa-up");
+function TripBuddyStudioWorkspace({
+  accountScope,
+}: {
+  accountScope: string;
+}) {
+  const [trips, setTrips] = useState<Trip[]>(
+    () => loadTripsForScope(accountScope) ?? createInitialTrips(),
+  );
+  const [activeTripId, setActiveTripId] = useState<string>(
+    () => trips[0]?.id ?? "trip-goa-up",
+  );
   const [activeView, setActiveView] = useState<ViewMode>("discover");
   const [studioTab, setStudioTab] = useState<StudioTab>("itinerary");
   const [plannerTab, setPlannerTab] = useState<PlannerTab>("chat");
@@ -75,42 +135,20 @@ export function TripBuddyStudio() {
   const [theme, setTheme] = useState<ThemeMode>("light");
   const [currency, setCurrency] = useState<CurrencyCode>("INR");
 
-  // Discover Builder state
-  const [builderDest, setBuilderDest] = useState("Delhi");
-  const [builderDepCity, setBuilderDepCity] = useState("JFK");
-  const [customLat, setCustomLat] = useState<number | null>(null);
-  const [customLon, setCustomLon] = useState<number | null>(null);
-  const [builderDuration, setBuilderDuration] = useState(7);
-  const [builderMode, setBuilderMode] = useState<Trip["travelerMode"]>("Couple");
-  const [builderBudget, setBuilderBudget] = useState("20000");
-  const [builderVibes, setBuilderVibes] = useState<string[]>([
-    "Culture & Heritage",
-    "Local Food",
-  ]);
-  const [showNote, setShowNote] = useState(false);
-  const [builderNote, setBuilderNote] = useState("");
+  // Visual Trip Builder state (no fake defaults)
+  const [builder, setBuilder] = useState<VisualBuilderState>(
+    INITIAL_BUILDER_STATE,
+  );
 
-  // Chat state
-  const [chatInput, setChatInput] = useState("");
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  const [chatLoading, setChatLoading] = useState(false);
-
-  // Live API & Inspector state
-  const [apiState, setApiState] = useState<ApiInspectorState>(() => ({
-    threadId: getOrCreateThreadId(),
-    status: "ready",
-    lastLatencyMs: null,
-    lastLlmCalls: null,
-    lastSource: null,
-    lastRequest: null,
-    lastResponse: null,
-  }));
-  const [showApiInspector, setShowApiInspector] = useState(false);
-  const [apiErrorState, setApiErrorState] = useState<{
-    errorMessage: string;
-    payload: TravelApiRequest;
-    retryOptions: CallApiOptions;
+  // Explicit Geolocation state
+  const [sharedCoords, setSharedCoords] = useState<{
+    latitude: number;
+    longitude: number;
   } | null>(null);
+  const [locationNotice, setLocationNotice] = useState("");
+
+  // Chat input state
+  const [chatInput, setChatInput] = useState("");
 
   // Filters
   const [tripsFilter, setTripsFilter] = useState<TripsFilter>("all");
@@ -121,10 +159,10 @@ export function TripBuddyStudio() {
   );
 
   // Overlays & Modals
-  const [buildingOverlay, setBuildingOverlay] = useState<{
-    prompt: string;
-    elapsedSeconds: number;
-  } | null>(null);
+  const [showBuilderOverlay, setShowBuilderOverlay] = useState(false);
+  const [builderOverlayPrompt, setBuilderOverlayPrompt] = useState("");
+  const [showApiInspector, setShowApiInspector] = useState(false);
+  const [showErrorModal, setShowErrorModal] = useState(false);
   const [showAddStopModal, setShowAddStopModal] = useState(false);
   const [showCreatePollModal, setShowCreatePollModal] = useState(false);
   const [showLogExpenseModal, setShowLogExpenseModal] = useState(false);
@@ -135,29 +173,72 @@ export function TripBuddyStudio() {
 
   const chatInputRef = useRef<HTMLInputElement | null>(null);
   const builderDestRef = useRef<HTMLInputElement | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const timerIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const activeTrip = trips.find((t) => t.id === activeTripId) ?? trips[0];
 
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-  }, [theme]);
-
-  useEffect(() => {
-    return () => {
-      if (timerIntervalRef.current) clearInterval(timerIntervalRef.current);
-      if (abortControllerRef.current) abortControllerRef.current.abort();
-    };
-  }, []);
-
-  function addToast(message: string) {
+  const addToast = useCallback((message: string) => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setToasts((prev) => [...prev.slice(-3), { id, message }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3200);
-  }
+  }, []);
+
+  const handleTripCompleted = useCallback((trip: Trip, openStudio: boolean) => {
+    setTrips((prev) => {
+      const idx = prev.findIndex(
+        (t) =>
+          t.id === trip.id ||
+          (Boolean(trip.threadId) && t.threadId === trip.threadId),
+      );
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = trip;
+        return next;
+      }
+      return [trip, ...prev];
+    });
+    setActiveTripId(trip.id);
+    setActiveDayIndex(0);
+    setSelectedStopId(trip.days[0]?.stops[0]?.id ?? "");
+    setShowBuilderOverlay(false);
+
+    if (openStudio) {
+      setStudioTab("itinerary");
+      setActiveView("studio");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, []);
+
+  const {
+    conversation,
+    inspector,
+    elapsedSeconds,
+    isBusy,
+    canRetry,
+    sendMessage,
+    submitClarification,
+    modifyIntentField,
+    retryLastRequest,
+    cancelActiveRequest,
+    startNewConversation,
+    switchConversationForTrip,
+    markInspectorSample,
+  } = useTravelConversation({
+    accountScope,
+    trips,
+    onTripCompleted: handleTripCompleted,
+    onNotify: addToast,
+  });
+
+  // Persist trips for active account scope
+  useEffect(() => {
+    saveTripsForScope(accountScope, trips);
+  }, [accountScope, trips]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+  }, [theme]);
 
   function copyToClipboard(text: string, toastLabel?: string) {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -201,350 +282,142 @@ export function TripBuddyStudio() {
     addToast(`Currency switched to ${next}`);
   }
 
-  function handleNewTrip() {
+  function handleStartNewTrip() {
+    startNewConversation();
+    setBuilder(INITIAL_BUILDER_STATE);
+    setChatInput("");
+    setLocationNotice("");
+    setShowBuilderOverlay(false);
+    setShowErrorModal(false);
     setActiveView("discover");
+    setPlannerTab("chat");
     window.scrollTo({ top: 0, behavior: "smooth" });
     setTimeout(() => {
-      if (plannerTab === "chat") {
-        chatInputRef.current?.focus();
-      } else {
-        builderDestRef.current?.focus();
-      }
+      chatInputRef.current?.focus();
     }, 120);
+    addToast("Started a fresh trip conversation");
   }
 
-  function handleUseBrowserLocation() {
+  function handleUseCurrentLocation() {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      addToast("Geolocation is not supported by your browser");
+      setSharedCoords(null);
+      setLocationNotice("Enter your departure city to continue planning.");
       return;
     }
-    addToast("Requesting GPS coordinates...");
+
+    setLocationNotice("Requesting current location...");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(4));
-        const lon = Number(pos.coords.longitude.toFixed(4));
-        setCustomLat(lat);
-        setCustomLon(lon);
-        addToast(`GPS locked: ${lat}, ${lon}`);
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lon = Number(pos.coords.longitude.toFixed(6));
+        setSharedCoords({ latitude: lat, longitude: lon });
+        setLocationNotice("");
+        addToast("Current location attached for departure lookup");
       },
-      () =>
-        addToast(
-          "Location permission denied — using departure city coordinates",
-        ),
+      () => {
+        setSharedCoords(null);
+        setLocationNotice("Enter your departure city to continue planning.");
+      },
+      { timeout: 10_000 },
     );
   }
 
-  function handleResetThread() {
-    const nextId = generateThreadId();
-    try {
-      window.localStorage.setItem("tripbuddy_thread_id", nextId);
-    } catch {
-      // ignore storage failure
-    }
-    setApiState((prev) => ({ ...prev, threadId: nextId }));
-    setChatMessages([]);
-    addToast("Started a fresh conversation thread");
+  function handleClearLocation() {
+    setSharedCoords(null);
+    setLocationNotice("");
   }
 
-  function handleCancelLiveApi() {
-    if (abortControllerRef.current) {
-      try {
-        abortControllerRef.current.abort();
-      } catch {
-        // ignore abort error
-      }
-    }
-    if (timerIntervalRef.current) {
-      clearInterval(timerIntervalRef.current);
-      timerIntervalRef.current = null;
-    }
-    setBuildingOverlay(null);
-    setChatLoading(false);
-    setApiState((prev) => ({ ...prev, status: "ready" }));
-    addToast("API request cancelled");
+  async function handleSendChatMessage(overridePrompt?: string) {
+    const text = (overridePrompt ?? chatInput).trim();
+    if (!text || isBusy) return;
+    if (!overridePrompt) setChatInput("");
+
+    await sendMessage(text, {
+      latitude: sharedCoords?.latitude ?? null,
+      longitude: sharedCoords?.longitude ?? null,
+      openStudioOnComplete: false,
+    });
   }
 
-  async function callTravelApi(
-    message: string,
-    options: CallApiOptions,
-  ): Promise<{ ok: boolean; trip?: Trip; data?: TravelApiResponse }> {
-    const { latitude, longitude } = getCoordinatesForCity(
-      options.depCityOverride ?? builderDepCity,
-      customLat,
-      customLon,
-    );
-    const payload: TravelApiRequest = {
-      message,
-      latitude,
-      longitude,
-      thread_id: apiState.threadId,
-    };
+  async function handleSubmitClarificationForm(values: ClarificationFormValues) {
+    await submitClarification(values, {
+      latitude: sharedCoords?.latitude ?? null,
+      longitude: sharedCoords?.longitude ?? null,
+    });
+  }
 
-    setApiState((prev) => ({
-      ...prev,
-      status: "loading",
-      lastRequest: payload,
-    }));
-
-    if (abortControllerRef.current) {
-      try {
-        abortControllerRef.current.abort();
-      } catch {
-        // ignore
-      }
-    }
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-    const timeoutId = setTimeout(() => controller.abort(), 65_000);
-
-    const startTs = performance.now();
-    if (timerIntervalRef.current) {
-      clearInterval(timerIntervalRef.current);
-      timerIntervalRef.current = null;
-    }
-
-    if (options.showOverlay) {
-      setBuildingOverlay({ prompt: message, elapsedSeconds: 0 });
-      timerIntervalRef.current = setInterval(() => {
-        const sec = (performance.now() - startTs) / 1000;
-        setBuildingOverlay((curr) =>
-          curr ? { ...curr, elapsedSeconds: sec } : null,
-        );
-      }, 150);
-    }
-
-    try {
-      const res = await fetch(TRAVEL_API_ENDPOINT, {
-        method: "POST",
-        headers: { Accept: "*/*", "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-      if (timerIntervalRef.current) {
-        clearInterval(timerIntervalRef.current);
-        timerIntervalRef.current = null;
-      }
-
-      const data = (await res.json().catch(() => null)) as TravelApiResponse | null;
-      if (!res.ok || !data || data.success === false) {
-        throw new Error(
-          data?.error ||
-            data?.message ||
-            `HTTP ${res.status} ${res.statusText}`,
-        );
-      }
-
-      const latency = Math.round(performance.now() - startTs);
-      const nextThread = data.thread_id || apiState.threadId;
-      try {
-        window.localStorage.setItem("tripbuddy_thread_id", nextThread);
-      } catch {
-        // ignore
-      }
-
-      setApiState((prev) => ({
-        ...prev,
-        status: "live",
-        threadId: nextThread,
-        lastLatencyMs: latency,
-        lastLlmCalls: data.llm_calls ?? null,
-        lastSource: "Live Backend",
-        lastResponse: data,
-      }));
-
-      setBuildingOverlay(null);
-
-      const hydrated = hydrateTripFromApiResponse(
-        data,
-        {
-          message,
-          destination: options.destinationOverride ?? builderDest,
-          depCity: options.depCityOverride ?? builderDepCity,
-          mode: options.modeOverride ?? builderMode,
-          vibes: options.vibesOverride ?? builderVibes,
-        },
-        "Live Backend",
-      );
-
-      setTrips((prev) => [hydrated, ...prev]);
-      setActiveTripId(hydrated.id);
-      setActiveDayIndex(0);
-      setSelectedStopId(hydrated.days[0]?.stops[0]?.id ?? "");
-
-      if (options.openStudioOnSuccess) {
-        setStudioTab("itinerary");
-        setActiveView("studio");
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-
-      addToast(`Live TripBuddy AI plan ready (${latency}ms)!`);
-      return { ok: true, trip: hydrated, data };
-    } catch (err) {
-      clearTimeout(timeoutId);
-      if (timerIntervalRef.current) {
-        clearInterval(timerIntervalRef.current);
-        timerIntervalRef.current = null;
-      }
-      setBuildingOverlay(null);
-      setApiState((prev) => ({ ...prev, status: "error" }));
-
-      if (err instanceof Error && err.name === "AbortError") {
-        addToast("API request cancelled or timed out");
-        return { ok: false };
-      }
-
-      const errorMessage =
-        err instanceof Error ? err.message : "Network or backend error";
-      setApiErrorState({
-        errorMessage,
-        payload,
-        retryOptions: options,
-      });
-      return { ok: false };
+  async function handleModifyIntentField(
+    field: string,
+    value: string,
+    editCurrency?: string | null,
+  ) {
+    const res = await modifyIntentField(field, value, editCurrency);
+    if (res && res.kind === "clarification") {
+      setActiveView("discover");
+      setPlannerTab("chat");
     }
   }
 
-  function handleLoadSampleDelhiResponse() {
-    setApiErrorState(null);
+  async function handleRunBuildTrip() {
+    const prompt = buildBuilderPrompt({
+      origin: builder.origin,
+      destination: builder.destination,
+      tripType: builder.tripType,
+      departureDate: builder.departureDate,
+      returnDate: builder.returnDate,
+      adults: builder.adults,
+      children: builder.children,
+      infants: builder.infants,
+      budget: builder.budget,
+      currency: builder.currency,
+      cabinClass: builder.cabinClass,
+      travelStyle: builder.travelStyle,
+      nonStop: builder.nonStop,
+      note: builder.note,
+    });
+
+    setBuilderOverlayPrompt(prompt);
+    setShowBuilderOverlay(true);
+
+    const res = await sendMessage(prompt, {
+      latitude: sharedCoords?.latitude ?? null,
+      longitude: sharedCoords?.longitude ?? null,
+      openStudioOnComplete: true,
+      skipContextualization: true,
+    });
+
+    setShowBuilderOverlay(false);
+
+    if (!res) return;
+    if (res.kind === "clarification" || res.kind === "incomplete") {
+      setPlannerTab("chat");
+      setActiveView("discover");
+    } else if (res.kind === "error" && !res.aborted) {
+      setShowErrorModal(true);
+    }
+  }
+
+  function handlePreviewSampleDelhi() {
     setShowApiInspector(false);
-    const data = SAMPLE_DELHI_API_RESPONSE;
-    const reqPayload: TravelApiRequest = apiState.lastRequest ?? {
-      message:
-        "Plan a trip to Delhi for 7 days for 2 people under the budget of 20000",
-      latitude: 40.7128,
-      longitude: -74.006,
-      thread_id: data.thread_id,
-    };
-
-    setApiState((prev) => ({
-      ...prev,
-      status: "sample",
-      lastLatencyMs: 1420,
-      lastLlmCalls: data.llm_calls ?? 2,
-      lastSource: "Sample Payload",
-      lastRequest: reqPayload,
-      lastResponse: data,
-    }));
-
-    const hydrated = hydrateTripFromApiResponse(
-      data,
-      {
-        message: reqPayload.message,
-        destination: "Delhi, India",
-        depCity: "JFK",
-        mode: "Couple",
-        vibes: ["Culture & Heritage", "Local Food"],
-      },
-      "Sample Payload",
-    );
-
-    setTrips((prev) => [hydrated, ...prev]);
-    setActiveTripId(hydrated.id);
+    setShowErrorModal(false);
+    const sample = createSampleDelhiTrip();
+    setTrips((prev) => {
+      const idx = prev.findIndex((t) => t.id === sample.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = sample;
+        return next;
+      }
+      return [sample, ...prev];
+    });
+    markInspectorSample(SAMPLE_DELHI_API_RESPONSE);
+    setActiveTripId(sample.id);
     setActiveDayIndex(0);
-    setSelectedStopId(hydrated.days[0]?.stops[0]?.id ?? "");
+    setSelectedStopId(sample.days[0]?.stops[0]?.id ?? "");
     setStudioTab("itinerary");
     setActiveView("studio");
     window.scrollTo({ top: 0, behavior: "smooth" });
-    addToast("Loaded 7-Day Delhi Sample API Response into Trip Studio!");
-  }
-
-  function handleRunBuildTrip() {
-    const dest = builderDest.trim() || "Delhi";
-    const depLabel =
-      CITY_MAP.find((c) => c.code === builderDepCity)?.label ?? builderDepCity;
-    const travelerCount =
-      builderMode === "Solo" ? 1 : builderMode === "Couple" ? 2 : 4;
-    const budgetPart = builderBudget
-      ? ` under the budget of ${builderBudget}`
-      : "";
-    const vibesPart = builderVibes.length
-      ? ` focusing on ${builderVibes.join(", ")}`
-      : "";
-    const notePart = builderNote.trim()
-      ? `. Additional preferences: ${builderNote.trim()}`
-      : "";
-    const message = `Plan a trip to ${dest} from ${depLabel} for ${builderDuration} days for ${travelerCount} people (${builderMode})${budgetPart}${vibesPart}${notePart}`;
-
-    void callTravelApi(message, {
-      showOverlay: true,
-      openStudioOnSuccess: true,
-      destinationOverride: dest,
-      depCityOverride: builderDepCity,
-      modeOverride: builderMode,
-      vibesOverride: builderVibes,
-    });
-  }
-
-  async function handleSendChat(overridePrompt?: string) {
-    const raw = (overridePrompt ?? chatInput).trim();
-    if (!raw || chatLoading) return;
-
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      role: "user",
-      text: raw,
-    };
-
-    const parsed = parseTripPrompt(raw, {
-      destination: builderDest,
-      depCity: builderDepCity,
-      duration: builderDuration,
-      mode: builderMode,
-      budget: builderBudget,
-      vibes: builderVibes,
-    });
-
-    setBuilderDest(parsed.destination);
-    setBuilderDepCity(parsed.depCity);
-    setBuilderDuration(parsed.duration);
-    setBuilderMode(parsed.mode);
-    setBuilderBudget(parsed.budget);
-    setBuilderVibes(parsed.vibes);
-
-    setChatMessages((prev) => [...prev, userMsg]);
-    if (!overridePrompt) setChatInput("");
-    setChatLoading(true);
-
-    const res = await callTravelApi(raw, {
-      showOverlay: false,
-      openStudioOnSuccess: false,
-      destinationOverride: parsed.destination,
-      depCityOverride: parsed.depCity,
-      modeOverride: parsed.mode,
-      vibesOverride: parsed.vibes,
-    });
-
-    setChatLoading(false);
-
-    if (res.ok && res.trip) {
-      const t = res.trip;
-      const bd = computeTripTotals(t);
-      const depLabel =
-        CITY_MAP.find((c) => c.code === t.depCityCode)?.label ?? t.depCityCode;
-      const aiMsg: ChatMessage = {
-        id: `a-${Date.now() + 1}`,
-        role: "assistant" as never,
-        text: `Planned a ${t.days.length}-day trip to ${t.locationLabel} via TripBuddy Multi-Agent API (${res.data?.llm_calls ?? 1} LLM calls).`,
-        draft: {
-          tripId: t.id,
-          destination: t.locationLabel,
-          depLabel,
-          duration: t.days.length,
-          mode: t.travelerMode,
-          vibes: parsed.vibes,
-          estInr: t.apiEstimatedTotal ?? bd.grandTotalInr,
-          recs: (t.recommendations ?? []).slice(0, 2).map((r) => r.text),
-        },
-      };
-      setChatMessages((prev) => [...prev, { ...aiMsg, role: "ai" }]);
-    }
-
-    setTimeout(() => {
-      const thread = document.getElementById("tb-chat-thread");
-      if (thread) thread.scrollTop = thread.scrollHeight;
-    }, 40);
+    addToast("Loaded explicit 7-Day Delhi Sample Demo");
   }
 
   function handleOpenStarterTrip(destination: string, days: number) {
@@ -554,6 +427,7 @@ export function TripBuddyStudio() {
         t.days.length === days,
     );
     if (existing) {
+      switchConversationForTrip(existing);
       setActiveTripId(existing.id);
       setActiveDayIndex(0);
       setSelectedStopId(existing.days[0]?.stops[0]?.id ?? "");
@@ -564,21 +438,34 @@ export function TripBuddyStudio() {
     }
 
     const built = buildTripForDestination({
-      id: `trip-${Date.now()}`,
+      id: `trip-demo-${Date.now()}`,
       destination,
       daysCount: days,
-      depCityCode: builderDepCity,
-      travelerMode: builderMode,
-      vibes: builderVibes,
+      depCityCode: "BOM",
+      travelerMode: "Group",
     });
+    built.isSample = true;
     setTrips((prev) => [built, ...prev]);
+    switchConversationForTrip(built);
     setActiveTripId(built.id);
     setActiveDayIndex(0);
     setSelectedStopId(built.days[0]?.stops[0]?.id ?? "");
     setStudioTab("itinerary");
     setActiveView("studio");
     window.scrollTo({ top: 0, behavior: "smooth" });
-    addToast(`Opened ${destination} (${days}D) in Trip Studio`);
+    addToast(`Opened ${destination} (${days}D) demo blueprint`);
+  }
+
+  function handleOpenTripById(tripId: string) {
+    const target = trips.find((t) => t.id === tripId);
+    if (!target) return;
+    switchConversationForTrip(target);
+    setActiveTripId(target.id);
+    setActiveDayIndex(0);
+    setSelectedStopId(target.days[0]?.stops[0]?.id ?? "");
+    setStudioTab("itinerary");
+    setActiveView("studio");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function handleAddGemToActiveTrip(gem: CommunityGem) {
@@ -634,7 +521,7 @@ export function TripBuddyStudio() {
             neighborhood: `${trip.destination} Center`,
             title: `Morning Exploration in ${trip.destination}`,
             tip: "Flexible slow morning to discover local cafés.",
-            costInr: 900,
+            costInr: null,
             booked: false,
             x: 42,
             y: 48,
@@ -686,17 +573,27 @@ export function TripBuddyStudio() {
     }
   }
 
-  function handleQuickRefineAi(instruction: string) {
+  async function handleQuickRefineAi(instruction: string) {
     const dayNum = activeTrip.days[activeDayIndex]?.day ?? 1;
     const prompt = `For Day ${dayNum} of my ${activeTrip.locationLabel} trip: ${instruction}`;
-    void callTravelApi(prompt, {
-      showOverlay: true,
-      openStudioOnSuccess: true,
-      destinationOverride: activeTrip.destination,
-      depCityOverride: activeTrip.depCityCode,
-      modeOverride: activeTrip.travelerMode,
-      vibesOverride: activeTrip.vibes,
+
+    setBuilderOverlayPrompt(prompt);
+    setShowBuilderOverlay(true);
+
+    const res = await sendMessage(prompt, {
+      openStudioOnComplete: true,
+      skipContextualization: true,
     });
+
+    setShowBuilderOverlay(false);
+
+    if (!res) return;
+    if (res.kind === "clarification" || res.kind === "incomplete") {
+      setPlannerTab("chat");
+      setActiveView("discover");
+    } else if (res.kind === "error" && !res.aborted) {
+      setShowErrorModal(true);
+    }
   }
 
   function handleToggleRecommendation(recId: string) {
@@ -823,7 +720,10 @@ export function TripBuddyStudio() {
           ? {
               ...c,
               title: stay.name,
-              subtitle: `${stay.neighborhood} · ★ ${stay.rating}`,
+              subtitle:
+                stay.rating !== null
+                  ? `${stay.neighborhood} · ★ ${stay.rating}`
+                  : stay.neighborhood,
             }
           : c,
       ),
@@ -956,17 +856,6 @@ export function TripBuddyStudio() {
     );
   }
 
-  function handleOpenTripById(tripId: string) {
-    const target = trips.find((t) => t.id === tripId);
-    if (!target) return;
-    setActiveTripId(tripId);
-    setActiveDayIndex(0);
-    setSelectedStopId(target.days[0]?.stops[0]?.id ?? "");
-    setStudioTab("itinerary");
-    setActiveView("studio");
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
   function handleCloneTrip(tripId: string) {
     const source = trips.find((t) => t.id === tripId);
     if (!source) return;
@@ -976,9 +865,11 @@ export function TripBuddyStudio() {
       title: `${source.title} (Copy)`,
       status: "upcoming",
       completedBadge: undefined,
+      threadId: null,
       saved: true,
     };
     setTrips((prev) => [copy, ...prev]);
+    switchConversationForTrip(copy);
     setActiveTripId(copy.id);
     setActiveDayIndex(0);
     setStudioTab("itinerary");
@@ -1080,6 +971,9 @@ export function TripBuddyStudio() {
   }
 
   const activeDayNumber = activeTrip.days[activeDayIndex]?.day ?? 1;
+  const activeConversationTrip = conversation.activeTripId
+    ? trips.find((t) => t.id === conversation.activeTripId)
+    : undefined;
 
   return (
     <div className="tb-app">
@@ -1088,14 +982,14 @@ export function TripBuddyStudio() {
         activeTrip={activeTrip}
         currency={currency}
         theme={theme}
-        apiStatus={apiState.status}
+        apiStatus={inspector.status}
         onSwitchView={(view) => {
           setActiveView(view);
           window.scrollTo({ top: 0, behavior: "smooth" });
         }}
         onToggleCurrency={handleToggleCurrency}
         onToggleTheme={handleToggleTheme}
-        onNewTrip={handleNewTrip}
+        onNewTrip={handleStartNewTrip}
         onOpenApiInspector={() => setShowApiInspector(true)}
       />
 
@@ -1104,45 +998,30 @@ export function TripBuddyStudio() {
           <DiscoverView
             plannerTab={plannerTab}
             onSwitchPlannerTab={setPlannerTab}
-            chatMessages={chatMessages}
+            conversation={conversation}
             chatInput={chatInput}
-            chatLoading={chatLoading}
             onChatInputChange={setChatInput}
-            onSendChat={handleSendChat}
-            onClearChat={handleResetThread}
             chatInputRef={chatInputRef}
-            builderDest={builderDest}
-            onBuilderDestChange={setBuilderDest}
+            isBusy={isBusy}
+            elapsedSeconds={elapsedSeconds}
+            canRetry={canRetry}
+            locationNotice={locationNotice}
+            sharedCoords={sharedCoords}
+            onUseCurrentLocation={handleUseCurrentLocation}
+            onClearLocation={handleClearLocation}
+            onSendMessage={handleSendChatMessage}
+            onSubmitClarification={handleSubmitClarificationForm}
+            onModifyIntentField={handleModifyIntentField}
+            onRetry={() => void retryLastRequest()}
+            onCancel={cancelActiveRequest}
+            onStartNewTrip={handleStartNewTrip}
+            builder={builder}
             builderDestRef={builderDestRef}
-            builderDepCity={builderDepCity}
-            onBuilderDepCityChange={(code) => {
-              setBuilderDepCity(code);
-              setCustomLat(null);
-              setCustomLon(null);
-            }}
-            customLat={customLat}
-            customLon={customLon}
-            onUseBrowserLocation={handleUseBrowserLocation}
-            builderDuration={builderDuration}
-            onBuilderDurationChange={setBuilderDuration}
-            builderMode={builderMode}
-            onBuilderModeChange={setBuilderMode}
-            builderBudget={builderBudget}
-            onBuilderBudgetChange={setBuilderBudget}
-            builderVibes={builderVibes}
-            onToggleBuilderVibe={(vibe) =>
-              setBuilderVibes((curr) =>
-                curr.includes(vibe)
-                  ? curr.filter((v) => v !== vibe)
-                  : [...curr, vibe],
-              )
+            onUpdateBuilder={(patch) =>
+              setBuilder((prev) => ({ ...prev, ...patch }))
             }
-            showNote={showNote}
-            onShowNote={() => setShowNote(true)}
-            builderNote={builderNote}
-            onBuilderNoteChange={setBuilderNote}
-            onRunBuildTrip={handleRunBuildTrip}
-            onPreviewSampleDelhi={handleLoadSampleDelhiResponse}
+            onRunBuildTrip={() => void handleRunBuildTrip()}
+            onPreviewSampleDelhi={handlePreviewSampleDelhi}
             onOpenStarterTrip={handleOpenStarterTrip}
             onOpenTripById={handleOpenTripById}
             onJumpToActiveStudio={() => {
@@ -1153,6 +1032,8 @@ export function TripBuddyStudio() {
             activeDestinationName={activeTrip.destination}
             activeDayNumber={activeDayNumber}
             currency={currency}
+            estimatedTotalCost={activeConversationTrip?.apiEstimatedTotal}
+            itineraryCurrency={activeConversationTrip?.itineraryCurrency}
             onGoToCommunity={() => {
               setActiveView("community");
               window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1173,12 +1054,16 @@ export function TripBuddyStudio() {
             selectedStopId={selectedStopId}
             onSelectStop={setSelectedStopId}
             currency={currency}
+            isBusy={isBusy}
             onSaveTrip={handleSaveCurrentTrip}
             onOpenApiInspector={() => setShowApiInspector(true)}
+            onModifyIntentField={(field, val, curr) =>
+              void handleModifyIntentField(field, val, curr)
+            }
             onAddDay={handleAddDay}
             onOpenAddStopModal={() => setShowAddStopModal(true)}
             onQuickRefine={handleQuickRefine}
-            onQuickRefineAi={handleQuickRefineAi}
+            onQuickRefineAi={(inst) => void handleQuickRefineAi(inst)}
             onToggleStopBooked={handleToggleStopBooked}
             onMoveStop={handleMoveStop}
             onDeleteStop={handleDeleteStop}
@@ -1241,7 +1126,7 @@ export function TripBuddyStudio() {
             <span>Plan together, travel calmer.</span>
           </div>
           <div className="flex items-center gap-3 font-mono-num">
-            <span>Flights Active · Trains/Cabs Phase 2</span>
+            <span>Flights Research Active · Trains/Cabs Phase 2</span>
             <span>·</span>
             <button
               type="button"
@@ -1255,36 +1140,42 @@ export function TripBuddyStudio() {
       </footer>
 
       {/* Modals & Drawers */}
-      {buildingOverlay && (
+      {showBuilderOverlay && isBusy && (
         <BuildingTripModal
-          prompt={buildingOverlay.prompt}
-          elapsedSeconds={buildingOverlay.elapsedSeconds}
-          onCancel={handleCancelLiveApi}
+          prompt={builderOverlayPrompt}
+          planningStatus={conversation.status}
+          elapsedSeconds={elapsedSeconds}
+          onCancel={() => {
+            cancelActiveRequest();
+            setShowBuilderOverlay(false);
+          }}
         />
       )}
 
-      {apiErrorState && (
+      {showErrorModal && conversation.error && inspector.lastRequest && (
         <ApiErrorModal
-          errorMessage={apiErrorState.errorMessage}
-          payload={apiErrorState.payload}
-          onClose={() => setApiErrorState(null)}
+          errorMessage={conversation.error}
+          payload={inspector.lastRequest}
+          onClose={() => setShowErrorModal(false)}
           onRetry={() => {
-            const { payload, retryOptions } = apiErrorState;
-            setApiErrorState(null);
-            void callTravelApi(payload.message, retryOptions);
+            setShowErrorModal(false);
+            setShowBuilderOverlay(true);
+            void retryLastRequest().finally(() => setShowBuilderOverlay(false));
           }}
-          onLoadSample={handleLoadSampleDelhiResponse}
           onCopyJson={(txt) => copyToClipboard(txt, "Request JSON")}
         />
       )}
 
       {showApiInspector && (
         <ApiInspectorDrawer
-          api={apiState}
+          api={inspector}
           onClose={() => setShowApiInspector(false)}
-          onResetThread={handleResetThread}
+          onResetThread={() => {
+            handleStartNewTrip();
+            setShowApiInspector(false);
+          }}
           onCopyJson={(txt, label) => copyToClipboard(txt, label)}
-          onLoadSample={handleLoadSampleDelhiResponse}
+          onLoadSample={handlePreviewSampleDelhi}
         />
       )}
 

@@ -2,12 +2,14 @@
 
 import type { CurrencyCode, StudioTab, Trip } from "./types";
 import { computeTripTotals, formatMoney } from "./data";
+import { formatCurrencyAmount } from "../../utils/travelIntent";
 import { DestinationBannerSvg } from "./Artwork";
 import { ItineraryTab } from "./ItineraryTab";
 import { FlightsStaysTab } from "./FlightsStaysTab";
 import { BriefTab } from "./BriefTab";
 import { GroupPlanTab } from "./GroupPlanTab";
 import { SplitExpensesTab } from "./SplitExpensesTab";
+import { TravelIntentSummary } from "./TravelIntentSummary";
 
 interface TripStudioViewProps {
   trip: Trip;
@@ -18,8 +20,14 @@ interface TripStudioViewProps {
   selectedStopId: string;
   onSelectStop: (id: string) => void;
   currency: CurrencyCode;
+  isBusy: boolean;
   onSaveTrip: () => void;
   onOpenApiInspector: () => void;
+  onModifyIntentField: (
+    field: string,
+    value: string,
+    currency?: string | null,
+  ) => void;
   onAddDay: () => void;
   onOpenAddStopModal: () => void;
   onQuickRefine: (instruction: string) => void;
@@ -53,8 +61,10 @@ export function TripStudioView({
   selectedStopId,
   onSelectStop,
   currency,
+  isBusy,
   onSaveTrip,
   onOpenApiInspector,
+  onModifyIntentField,
   onAddDay,
   onOpenAddStopModal,
   onQuickRefine,
@@ -79,7 +89,21 @@ export function TripStudioView({
   onToggleSettled,
 }: TripStudioViewProps) {
   const totals = computeTripTotals(trip);
-  const displayTotal = trip.apiEstimatedTotal ?? totals.grandTotalInr;
+  const formattedApiEst =
+    trip.apiEstimatedTotal !== undefined && trip.apiEstimatedTotal !== null
+      ? formatCurrencyAmount(
+          trip.apiEstimatedTotal,
+          trip.itineraryCurrency ?? currency,
+        )
+      : null;
+
+  const displayTotalLabel =
+    formattedApiEst ??
+    (totals.hasFlightTotal || totals.hasStayTotal
+      ? formatMoney(totals.grandTotalInr, currency)
+      : totals.stopsTotalInr > 0
+        ? formatMoney(totals.stopsTotalInr, currency)
+        : "Estimate N/A");
 
   const tabs: { id: StudioTab; label: string; badge?: string }[] = [
     { id: "itinerary", label: "Itinerary & Map" },
@@ -140,7 +164,7 @@ export function TripStudioView({
                   className="font-mono-num text-xl sm:text-2xl font-bold"
                   style={{ color: "#F48361" }}
                 >
-                  {formatMoney(displayTotal, currency)}
+                  {displayTotalLabel}
                 </div>
               </div>
             </div>
@@ -152,11 +176,17 @@ export function TripStudioView({
             <span className="px-2.5 py-1 rounded-full bg-subtle font-semibold text-primary">
               {trip.travelerMode} ({totals.travelers}p)
             </span>
-            <span className="font-mono-num">
-              Flights {formatMoney(totals.flightTotalInr, currency)} · Stay{" "}
-              {formatMoney(totals.stayTotalInr, currency)} · Activities{" "}
-              {formatMoney(totals.stopsTotalInr, currency)}
-            </span>
+            {totals.hasFlightTotal || totals.hasStayTotal ? (
+              <span className="font-mono-num">
+                Flights {formatMoney(totals.flightTotalInr, currency)} · Stay{" "}
+                {formatMoney(totals.stayTotalInr, currency)} · Activities{" "}
+                {formatMoney(totals.stopsTotalInr, currency)}
+              </span>
+            ) : (
+              <span className="text-xs text-muted">
+                Edit requirements below or refine any day conversationally.
+              </span>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -188,6 +218,19 @@ export function TripStudioView({
           </div>
         </div>
       </section>
+
+      {/* Validated Backend Travel Intent Summary (Editable) */}
+      {trip.travelIntent && (
+        <TravelIntentSummary
+          intent={trip.travelIntent}
+          missingFields={[]}
+          estimatedTotalCost={trip.apiEstimatedTotal}
+          itineraryCurrency={trip.itineraryCurrency}
+          isBusy={isBusy}
+          onModifyField={onModifyIntentField}
+          defaultExpanded={false}
+        />
+      )}
 
       {/* Studio Sub-tabs */}
       <div

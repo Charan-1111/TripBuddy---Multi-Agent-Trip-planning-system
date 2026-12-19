@@ -2,6 +2,7 @@
 
 import type { CurrencyCode, Trip, TripsFilter } from "./types";
 import { computeTripTotals, formatMoney } from "./data";
+import { formatCurrencyAmount } from "../../utils/travelIntent";
 import { DestinationBannerSvg } from "./Artwork";
 
 interface MyTripsViewProps {
@@ -113,7 +114,15 @@ export function MyTripsView({
                     {trip.squad.length === 1 ? "Traveler" : "Travelers"}
                   </span>
                   <span className="font-mono-num font-bold text-primary">
-                    {formatMoney(totals.grandTotalInr, currency)}
+                    {trip.apiEstimatedTotal !== undefined &&
+                    trip.apiEstimatedTotal !== null
+                      ? formatCurrencyAmount(
+                          trip.apiEstimatedTotal,
+                          trip.itineraryCurrency ?? currency,
+                        )
+                      : totals.hasFlightTotal || totals.hasStayTotal
+                        ? formatMoney(totals.grandTotalInr, currency)
+                        : "Cost estimate N/A"}
                   </span>
                 </div>
               </div>

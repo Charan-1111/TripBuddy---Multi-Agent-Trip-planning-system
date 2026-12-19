@@ -1,64 +1,80 @@
 "use client";
 
-import type { RefObject } from "react";
+import { useSyncExternalStore, type RefObject } from "react";
 import type {
-  ChatMessage,
+  CabinClass,
   CommunityGem,
   CurrencyCode,
   PlannerTab,
-  Trip,
+  TravelConversation as TravelConversationType,
+  TravelStyle,
+  TripType,
 } from "./types";
 import {
-  CHAT_STARTERS,
   CURATED_STARTER_TRIPS,
-  DEPARTURE_CITIES,
   DESTINATION_PRESETS,
-  TRAVEL_MODES,
   TRENDING_GEMS,
-  VIBE_OPTIONS,
   formatMoney,
-  getCoordinatesForCity,
 } from "./data";
 import {
-  CheckIcon,
+  getEmptyDateSnapshot,
+  getTodayIsoDate,
+  subscribeNoop,
+  type ClarificationFormValues,
+} from "../../utils/travelIntent";
+import {
   DestinationBannerSvg,
   HeroBackdropSvg,
   PinIcon,
-  PlaneIcon,
   SparkleIcon,
-  TripBuddyLogoSvg,
 } from "./Artwork";
+import { TravelConversation } from "./TravelConversation";
+
+export interface VisualBuilderState {
+  origin: string;
+  destination: string;
+  tripType: TripType;
+  departureDate: string;
+  returnDate: string;
+  adults: number;
+  children: number;
+  infants: number;
+  budget: string;
+  currency: string;
+  cabinClass: CabinClass | "";
+  travelStyle: TravelStyle | "";
+  nonStop: boolean;
+  showNote: boolean;
+  note: string;
+}
 
 interface DiscoverViewProps {
   plannerTab: PlannerTab;
   onSwitchPlannerTab: (tab: PlannerTab) => void;
-  chatMessages: ChatMessage[];
+  conversation: TravelConversationType;
   chatInput: string;
-  chatLoading: boolean;
   onChatInputChange: (val: string) => void;
-  onSendChat: (overridePrompt?: string) => void;
-  onClearChat: () => void;
   chatInputRef: RefObject<HTMLInputElement | null>;
-  builderDest: string;
-  onBuilderDestChange: (val: string) => void;
+  isBusy: boolean;
+  elapsedSeconds: number;
+  canRetry: boolean;
+  locationNotice: string;
+  sharedCoords: { latitude: number; longitude: number } | null;
+  onUseCurrentLocation: () => void;
+  onClearLocation: () => void;
+  onSendMessage: (overridePrompt?: string) => void;
+  onSubmitClarification: (values: ClarificationFormValues) => void;
+  onModifyIntentField: (
+    field: string,
+    value: string,
+    currency?: string | null,
+  ) => void;
+  onRetry: () => void;
+  onCancel: () => void;
+  onStartNewTrip: () => void;
+  builder: VisualBuilderState;
   builderDestRef: RefObject<HTMLInputElement | null>;
-  builderDepCity: string;
-  onBuilderDepCityChange: (val: string) => void;
-  customLat: number | null;
-  customLon: number | null;
-  onUseBrowserLocation: () => void;
-  builderDuration: number;
-  onBuilderDurationChange: (val: number) => void;
-  builderMode: Trip["travelerMode"];
-  onBuilderModeChange: (val: Trip["travelerMode"]) => void;
-  builderBudget: string;
-  onBuilderBudgetChange: (val: string) => void;
-  builderVibes: string[];
-  onToggleBuilderVibe: (vibe: string) => void;
-  showNote: boolean;
-  onShowNote: () => void;
-  builderNote: string;
-  onBuilderNoteChange: (val: string) => void;
+  onUpdateBuilder: (patch: Partial<VisualBuilderState>) => void;
   onRunBuildTrip: () => void;
   onPreviewSampleDelhi: () => void;
   onOpenStarterTrip: (destination: string, days: number) => void;
@@ -68,39 +84,34 @@ interface DiscoverViewProps {
   activeDestinationName: string;
   activeDayNumber: number;
   currency: CurrencyCode;
+  estimatedTotalCost?: number | string | null;
+  itineraryCurrency?: string | null;
   onGoToCommunity: () => void;
 }
 
 export function DiscoverView({
   plannerTab,
   onSwitchPlannerTab,
-  chatMessages,
+  conversation,
   chatInput,
-  chatLoading,
   onChatInputChange,
-  onSendChat,
-  onClearChat,
   chatInputRef,
-  builderDest,
-  onBuilderDestChange,
+  isBusy,
+  elapsedSeconds,
+  canRetry,
+  locationNotice,
+  sharedCoords,
+  onUseCurrentLocation,
+  onClearLocation,
+  onSendMessage,
+  onSubmitClarification,
+  onModifyIntentField,
+  onRetry,
+  onCancel,
+  onStartNewTrip,
+  builder,
   builderDestRef,
-  builderDepCity,
-  onBuilderDepCityChange,
-  customLat,
-  customLon,
-  onUseBrowserLocation,
-  builderDuration,
-  onBuilderDurationChange,
-  builderMode,
-  onBuilderModeChange,
-  builderBudget,
-  onBuilderBudgetChange,
-  builderVibes,
-  onToggleBuilderVibe,
-  showNote,
-  onShowNote,
-  builderNote,
-  onBuilderNoteChange,
+  onUpdateBuilder,
   onRunBuildTrip,
   onPreviewSampleDelhi,
   onOpenStarterTrip,
@@ -110,9 +121,25 @@ export function DiscoverView({
   activeDestinationName,
   activeDayNumber,
   currency,
+  estimatedTotalCost,
+  itineraryCurrency,
   onGoToCommunity,
 }: DiscoverViewProps) {
-  const coords = getCoordinatesForCity(builderDepCity, customLat, customLon);
+  const today = useSyncExternalStore(
+    subscribeNoop,
+    getTodayIsoDate,
+    getEmptyDateSnapshot,
+  );
+  const hasInvalidDateOrder =
+    Boolean(builder.departureDate) &&
+    builder.tripType === "ROUND_TRIP" &&
+    Boolean(builder.returnDate) &&
+    builder.returnDate < builder.departureDate;
+
+  const canSubmitBuilder =
+    !isBusy &&
+    !hasInvalidDateOrder &&
+    (Boolean(builder.destination.trim()) || Boolean(builder.origin.trim()));
 
   return (
     <div className="animate-in pb-8">
@@ -131,9 +158,9 @@ export function DiscoverView({
               spreadsheets.
             </h1>
             <p className="tb-hero-subtitle">
-              Ask TripBuddy AI in plain language or shape every detail visually —
-              flights, curated stays, interactive route maps, group consensus,
-              and Splitwise settlements.
+              Start with a short idea or build every detail visually — TripBuddy
+              clarifies missing dates, travelers, and origin cities before
+              assembling your itinerary.
             </p>
           </div>
         </div>
@@ -167,15 +194,6 @@ export function DiscoverView({
             </div>
 
             <div className="flex items-center gap-3">
-              {plannerTab === "chat" && chatMessages.length > 0 && (
-                <button
-                  type="button"
-                  onClick={onClearChat}
-                  className="text-11 font-bold text-muted bg-transparent border-0 p-0 hover:text-accent transition"
-                >
-                  Reset Chat
-                </button>
-              )}
               <button
                 type="button"
                 onClick={onPreviewSampleDelhi}
@@ -188,147 +206,86 @@ export function DiscoverView({
 
           {plannerTab === "chat" ? (
             <div className="tb-planner-body">
-              <div id="tb-chat-thread" className="tb-chat-thread">
-                {/* Welcome Message */}
-                <div className="tb-chat-row">
-                  <div className="tb-chat-avatar">
-                    <TripBuddyLogoSvg className="w-6 h-6" />
-                  </div>
-                  <div className="flex-1 space-y-3">
-                    <div className="tb-chat-bubble">
-                      Hey traveler! Tell me where you want to go, for how many
-                      days, and your budget. I will query our live multi-agent
-                      backend and assemble your flights, curated stays, and
-                      day-by-day route map.
-                    </div>
-
-                    <div className="tb-prompt-chips">
-                      {CHAT_STARTERS.map((chip) => (
-                        <button
-                          key={chip}
-                          type="button"
-                          onClick={() => onSendChat(chip)}
-                          disabled={chatLoading}
-                          className="tb-prompt-chip"
-                        >
-                          ✦ {chip}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Conversation History */}
-                {chatMessages.map((msg) =>
-                  msg.role === "user" ? (
-                    <div key={msg.id} className="tb-chat-row is-user">
-                      <div className="tb-chat-bubble is-user">{msg.text}</div>
-                    </div>
-                  ) : (
-                    <div key={msg.id} className="tb-chat-row">
-                      <div className="tb-chat-avatar">
-                        <TripBuddyLogoSvg className="w-6 h-6" />
-                      </div>
-                      <div className="flex-1 space-y-2.5" style={{ maxWidth: 672 }}>
-                        <div className="tb-chat-bubble">{msg.text}</div>
-
-                        {msg.draft && (
-                          <div className="tb-chat-draft-card">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-1.5 text-11 font-semibold">
-                                <span className="px-2.5 py-1 rounded-full btn-primary">
-                                  {msg.draft.destination}
-                                </span>
-                                <span className="px-2.5 py-1 rounded-full bg-subtle border border-warm font-mono-num text-primary">
-                                  {msg.draft.duration} Days
-                                </span>
-                                <span className="px-2.5 py-1 rounded-full bg-teal-soft">
-                                  {msg.draft.mode}
-                                </span>
-                              </div>
-                              <div className="text-right">
-                                <div className="text-10 font-mono-num uppercase text-muted">
-                                  Est. Cost
-                                </div>
-                                <div className="font-mono-num font-bold text-sm text-accent">
-                                  {formatMoney(msg.draft.estInr, currency)}
-                                </div>
-                              </div>
-                            </div>
-
-                            {msg.draft.recs.length > 0 && (
-                              <div className="text-11 text-secondary space-y-1">
-                                {msg.draft.recs.map((rec, i) => (
-                                  <div key={i}>💡 {rec}</div>
-                                ))}
-                              </div>
-                            )}
-
-                            <div className="pt-2 border-t border-warm flex flex-wrap items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => onOpenTripById(msg.draft!.tripId)}
-                                className="btn-primary px-4 py-2 rounded-xl text-xs"
-                              >
-                                Open in Trip Studio →
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onSwitchPlannerTab("builder")}
-                                className="px-4 py-2 rounded-xl bg-surface border border-warm hover:border-strong text-xs font-bold text-primary transition"
-                              >
-                                Edit in Visual Builder
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ),
-                )}
-
-                {chatLoading && (
-                  <div className="tb-chat-row animate-in">
-                    <div className="tb-chat-avatar">
-                      <span className="tb-ping-dot" />
-                    </div>
-                    <div className="tb-chat-bubble font-mono-num text-xs text-secondary">
-                      TripBuddy Multi-Agent API is planning your trip...
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  onSendChat();
-                }}
-                className="tb-chat-form"
-              >
-                <input
-                  id="tb-chat-input"
-                  ref={chatInputRef}
-                  type="text"
-                  value={chatInput}
-                  disabled={chatLoading}
-                  onChange={(e) => onChatInputChange(e.target.value)}
-                  placeholder="Ask TripBuddy AI... e.g., Plan a trip to Delhi for 7 days for 2 people under the budget of 20000"
-                  className="input-tactile tb-chat-input"
-                />
-                <button
-                  type="submit"
-                  disabled={chatLoading}
-                  className="btn-primary tb-chat-send"
-                >
-                  <span>Send</span>
-                  <PlaneIcon className="w-4 h-4" />
-                </button>
-              </form>
+              <TravelConversation
+                conversation={conversation}
+                chatInput={chatInput}
+                onChatInputChange={onChatInputChange}
+                chatInputRef={chatInputRef}
+                isBusy={isBusy}
+                elapsedSeconds={elapsedSeconds}
+                canRetry={canRetry}
+                locationNotice={locationNotice}
+                sharedCoords={sharedCoords}
+                onUseCurrentLocation={onUseCurrentLocation}
+                onClearLocation={onClearLocation}
+                onSendMessage={onSendMessage}
+                onSubmitClarification={onSubmitClarification}
+                onModifyIntentField={onModifyIntentField}
+                onRetry={onRetry}
+                onCancel={onCancel}
+                onStartNewTrip={onStartNewTrip}
+                onOpenTrip={onOpenTripById}
+                onSwitchToBuilder={() => onSwitchPlannerTab("builder")}
+                estimatedTotalCost={estimatedTotalCost}
+                itineraryCurrency={itineraryCurrency}
+              />
             </div>
           ) : (
-            <div className="tb-planner-body space-y-5">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (canSubmitBuilder) onRunBuildTrip();
+              }}
+              className="tb-planner-body space-y-5"
+            >
               <div className="tb-builder-grid">
+                <div className="tb-col-4">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      className="tb-field-label"
+                      htmlFor="tb-origin-input"
+                      style={{ marginBottom: 0 }}
+                    >
+                      Departure City
+                    </label>
+                    <button
+                      type="button"
+                      onClick={onUseCurrentLocation}
+                      className="text-10 font-bold text-teal bg-transparent border-0 p-0 hover:underline"
+                    >
+                      📍 Use current location
+                    </button>
+                  </div>
+                  <input
+                    id="tb-origin-input"
+                    type="text"
+                    value={builder.origin}
+                    onChange={(e) => onUpdateBuilder({ origin: e.target.value })}
+                    placeholder="e.g., Mumbai, London, or airport code"
+                    className="input-tactile w-full rounded-2xl px-3.5 py-2.5 text-sm font-semibold"
+                  />
+                  {locationNotice && (
+                    <div className="text-10 text-accent mt-1">
+                      {locationNotice}
+                    </div>
+                  )}
+                  {sharedCoords && !locationNotice && (
+                    <div className="flex items-center justify-between text-10 font-mono-num text-muted mt-1">
+                      <span>
+                        Location shared ({sharedCoords.latitude.toFixed(2)},{" "}
+                        {sharedCoords.longitude.toFixed(2)})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onClearLocation}
+                        className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <div className="tb-col-4">
                   <label className="tb-field-label" htmlFor="tb-dest-input">
                     Destination
@@ -341,9 +298,11 @@ export function DiscoverView({
                       id="tb-dest-input"
                       ref={builderDestRef}
                       type="text"
-                      value={builderDest}
-                      onChange={(e) => onBuilderDestChange(e.target.value)}
-                      placeholder="Where to?"
+                      value={builder.destination}
+                      onChange={(e) =>
+                        onUpdateBuilder({ destination: e.target.value })
+                      }
+                      placeholder="Where to? (e.g., Tokyo)"
                       className="input-tactile tb-dest-input"
                     />
                   </div>
@@ -352,8 +311,8 @@ export function DiscoverView({
                       <button
                         key={preset}
                         type="button"
-                        onClick={() => onBuilderDestChange(preset)}
-                        className={`tb-preset-pill ${builderDest.toLowerCase() === preset.toLowerCase() ? "is-active" : ""}`}
+                        onClick={() => onUpdateBuilder({ destination: preset })}
+                        className={`tb-preset-pill ${builder.destination.toLowerCase() === preset.toLowerCase() ? "is-active" : ""}`}
                       >
                         {preset}
                       </button>
@@ -361,161 +320,261 @@ export function DiscoverView({
                   </div>
                 </div>
 
-                <div className="tb-col-3">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label
-                      className="tb-field-label"
-                      htmlFor="tb-dep-city"
-                      style={{ marginBottom: 0 }}
-                    >
-                      Departure City
-                    </label>
+                <div className="tb-col-4">
+                  <span className="tb-field-label">Trip Type</span>
+                  <div className="tb-mode-grid">
                     <button
                       type="button"
-                      onClick={onUseBrowserLocation}
-                      className="text-10 font-bold text-teal bg-transparent border-0 p-0 hover:underline"
-                      title="Use Browser GPS"
+                      onClick={() =>
+                        onUpdateBuilder({ tripType: "ROUND_TRIP" })
+                      }
+                      className={`tb-mode-btn ${builder.tripType === "ROUND_TRIP" ? "is-active" : ""}`}
                     >
-                      📍 Use GPS
+                      Round trip
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateBuilder({
+                          tripType: "ONE_WAY",
+                          returnDate: "",
+                        })
+                      }
+                      className={`tb-mode-btn ${builder.tripType === "ONE_WAY" ? "is-active" : ""}`}
+                    >
+                      One way
                     </button>
                   </div>
-                  <select
-                    id="tb-dep-city"
-                    value={builderDepCity}
-                    onChange={(e) => onBuilderDepCityChange(e.target.value)}
-                    className="input-tactile tb-select-input"
-                  >
-                    {DEPARTURE_CITIES.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="text-10 font-mono-num text-muted mt-1">
-                    Coords: {coords.latitude}, {coords.longitude}
-                  </div>
+                </div>
+              </div>
+
+              {/* Dates & Passengers Row */}
+              <div className="tb-builder-grid">
+                <div className="tb-col-3">
+                  <label className="tb-field-label" htmlFor="tb-dep-date">
+                    Departure Date
+                  </label>
+                  <input
+                    id="tb-dep-date"
+                    type="date"
+                    min={today || undefined}
+                    value={builder.departureDate}
+                    onChange={(e) =>
+                      onUpdateBuilder({ departureDate: e.target.value })
+                    }
+                    className="input-tactile tb-select-input font-mono-num"
+                  />
                 </div>
 
+                {builder.tripType === "ROUND_TRIP" && (
+                  <div className="tb-col-3">
+                    <label className="tb-field-label" htmlFor="tb-ret-date">
+                      Return Date
+                    </label>
+                    <input
+                      id="tb-ret-date"
+                      type="date"
+                      min={builder.departureDate || today || undefined}
+                      value={builder.returnDate}
+                      onChange={(e) =>
+                        onUpdateBuilder({ returnDate: e.target.value })
+                      }
+                      className="input-tactile tb-select-input font-mono-num"
+                    />
+                  </div>
+                )}
+
                 <div className="tb-col-2">
-                  <span className="tb-field-label">Duration</span>
+                  <span className="tb-field-label">Adults</span>
                   <div className="input-tactile tb-stepper">
                     <button
                       type="button"
                       onClick={() =>
-                        onBuilderDurationChange(Math.max(1, builderDuration - 1))
+                        onUpdateBuilder({
+                          adults: Math.max(1, builder.adults - 1),
+                        })
                       }
                       className="tb-stepper-btn"
-                      aria-label="Decrease days"
+                      aria-label="Decrease adults"
                     >
                       −
                     </button>
                     <span className="text-sm font-mono-num font-bold">
-                      {builderDuration}D
+                      {builder.adults}
                     </span>
                     <button
                       type="button"
                       onClick={() =>
-                        onBuilderDurationChange(Math.min(14, builderDuration + 1))
+                        onUpdateBuilder({
+                          adults: Math.min(20, builder.adults + 1),
+                        })
                       }
                       className="tb-stepper-btn"
-                      aria-label="Increase days"
+                      aria-label="Increase adults"
                     >
                       +
                     </button>
                   </div>
                 </div>
 
-                <div className="tb-col-3">
-                  <span className="tb-field-label">Travelers</span>
-                  <div className="tb-mode-grid">
-                    {TRAVEL_MODES.map((mode) => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => onBuilderModeChange(mode)}
-                        className={`tb-mode-btn ${builderMode === mode ? "is-active" : ""}`}
-                      >
-                        {mode}
-                      </button>
-                    ))}
+                <div className="tb-col-2">
+                  <span className="tb-field-label">Children</span>
+                  <div className="input-tactile tb-stepper">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateBuilder({
+                          children: Math.max(0, builder.children - 1),
+                        })
+                      }
+                      className="tb-stepper-btn"
+                      aria-label="Decrease children"
+                    >
+                      −
+                    </button>
+                    <span className="text-sm font-mono-num font-bold">
+                      {builder.children}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateBuilder({
+                          children: Math.min(15, builder.children + 1),
+                        })
+                      }
+                      className="tb-stepper-btn"
+                      aria-label="Increase children"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <div className="tb-col-2">
+                  <span className="tb-field-label">Infants</span>
+                  <div className="input-tactile tb-stepper">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateBuilder({
+                          infants: Math.max(0, builder.infants - 1),
+                        })
+                      }
+                      className="tb-stepper-btn"
+                      aria-label="Decrease infants"
+                    >
+                      −
+                    </button>
+                    <span className="text-sm font-mono-num font-bold">
+                      {builder.infants}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateBuilder({
+                          infants: Math.min(10, builder.infants + 1),
+                        })
+                      }
+                      className="tb-stepper-btn"
+                      aria-label="Increase infants"
+                    >
+                      +
+                    </button>
                   </div>
                 </div>
               </div>
 
-              {/* Budget + Trip Vibes Row */}
+              {/* Budget & Preferences Row */}
               <div className="tb-builder-grid" style={{ alignItems: "start" }}>
                 <div className="tb-col-4">
                   <label className="tb-field-label" htmlFor="tb-budget-input">
-                    Budget (Optional)
+                    Total Budget (Optional)
                   </label>
-                  <div className="tb-dest-input-wrap">
-                    <span className="tb-budget-prefix font-mono-num font-bold text-sm text-muted">
-                      {currency === "USD" ? "$" : "₹"}
-                    </span>
+                  <div className="flex gap-2">
+                    <select
+                      aria-label="Budget currency"
+                      value={builder.currency}
+                      onChange={(e) =>
+                        onUpdateBuilder({ currency: e.target.value })
+                      }
+                      className="input-tactile rounded-2xl px-3 py-2 text-xs font-mono-num"
+                    >
+                      <option value="INR">INR</option>
+                      <option value="USD">USD</option>
+                      <option value="EUR">EUR</option>
+                      <option value="GBP">GBP</option>
+                      <option value="JPY">JPY</option>
+                    </select>
                     <input
                       id="tb-budget-input"
                       type="number"
-                      min={0}
-                      value={builderBudget}
-                      onChange={(e) => onBuilderBudgetChange(e.target.value)}
-                      placeholder="e.g., 20000"
-                      className="input-tactile tb-budget-input font-mono-num"
+                      min={1}
+                      value={builder.budget}
+                      onChange={(e) =>
+                        onUpdateBuilder({ budget: e.target.value })
+                      }
+                      placeholder="e.g., 200000"
+                      className="input-tactile flex-1 rounded-2xl px-3.5 py-2 text-sm font-mono-num font-semibold"
                     />
-                  </div>
-                  <div className="tb-preset-pills">
-                    <button
-                      type="button"
-                      onClick={() => onBuilderBudgetChange("20000")}
-                      className={`tb-preset-pill font-mono-num ${builderBudget === "20000" ? "is-active" : ""}`}
-                    >
-                      ₹20k
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onBuilderBudgetChange("50000")}
-                      className={`tb-preset-pill font-mono-num ${builderBudget === "50000" ? "is-active" : ""}`}
-                    >
-                      ₹50k
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onBuilderBudgetChange("")}
-                      className={`tb-preset-pill ${builderBudget === "" ? "is-active" : ""}`}
-                    >
-                      Flexible
-                    </button>
                   </div>
                 </div>
 
-                <div className="tb-col-8">
-                  <span className="tb-field-label" style={{ marginBottom: 8 }}>
-                    Trip Vibes
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {VIBE_OPTIONS.map((vibe) => {
-                      const selected = builderVibes.includes(vibe);
-                      return (
-                        <button
-                          key={vibe}
-                          type="button"
-                          onClick={() => onToggleBuilderVibe(vibe)}
-                          className={`tb-vibe-pill ${selected ? "is-active" : ""}`}
-                        >
-                          {selected && <CheckIcon className="w-3.5 h-3.5" />}
-                          <span>{vibe}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="tb-col-4">
+                  <label className="tb-field-label" htmlFor="tb-cabin-select">
+                    Cabin Class (Optional)
+                  </label>
+                  <select
+                    id="tb-cabin-select"
+                    value={builder.cabinClass}
+                    onChange={(e) =>
+                      onUpdateBuilder({
+                        cabinClass: e.target.value as CabinClass | "",
+                      })
+                    }
+                    className="input-tactile tb-select-input"
+                  >
+                    <option value="">No preference</option>
+                    <option value="ECONOMY">Economy</option>
+                    <option value="PREMIUM_ECONOMY">Premium Economy</option>
+                    <option value="BUSINESS">Business</option>
+                    <option value="FIRST">First</option>
+                  </select>
+                </div>
+
+                <div className="tb-col-4">
+                  <label className="tb-field-label" htmlFor="tb-style-select">
+                    Travel Style (Optional)
+                  </label>
+                  <select
+                    id="tb-style-select"
+                    value={builder.travelStyle}
+                    onChange={(e) =>
+                      onUpdateBuilder({
+                        travelStyle: e.target.value as TravelStyle | "",
+                      })
+                    }
+                    className="input-tactile tb-select-input"
+                  >
+                    <option value="">No preference</option>
+                    <option value="BUDGET">Budget</option>
+                    <option value="STANDARD">Standard</option>
+                    <option value="LUXURY">Luxury</option>
+                  </select>
                 </div>
               </div>
 
+              {hasInvalidDateOrder && (
+                <div className="text-xs font-semibold text-accent" role="alert">
+                  Return date must be on or after the departure date.
+                </div>
+              )}
+
               <div className="tb-builder-footer">
                 <div className="flex-1">
-                  {!showNote ? (
+                  {!builder.showNote ? (
                     <button
                       type="button"
-                      onClick={onShowNote}
+                      onClick={() => onUpdateBuilder({ showNote: true })}
                       className="tb-note-toggle"
                     >
                       <SparkleIcon className="w-4 h-4" />
@@ -524,28 +583,24 @@ export function DiscoverView({
                   ) : (
                     <input
                       type="text"
-                      value={builderNote}
-                      onChange={(e) => onBuilderNoteChange(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          onRunBuildTrip();
-                        }
-                      }}
-                      placeholder="e.g., Vegetarian cafes only, near the metro"
+                      value={builder.note}
+                      onChange={(e) =>
+                        onUpdateBuilder({ note: e.target.value })
+                      }
+                      placeholder="e.g., Vegetarian cafes only, near transit"
                       className="input-tactile w-full rounded-xl px-3.5 py-2 text-xs sm:text-sm"
                     />
                   )}
                 </div>
                 <button
-                  type="button"
-                  onClick={onRunBuildTrip}
+                  type="submit"
+                  disabled={!canSubmitBuilder}
                   className="btn-primary tb-plan-cta"
                 >
                   <span>Plan My Trip →</span>
                 </button>
               </div>
-            </div>
+            </form>
           )}
         </div>
       </section>
@@ -588,7 +643,7 @@ export function DiscoverView({
                     ))}
                   </div>
                   <div className="flex items-baseline justify-between text-xs">
-                    <span className="text-muted">Est. budget</span>
+                    <span className="text-muted">Demo est. budget</span>
                     <span className="font-mono-num font-bold text-sm text-primary">
                       {formatMoney(trip.budgetInr, currency)}
                     </span>
@@ -607,7 +662,7 @@ export function DiscoverView({
                 >
                   {trip.useSample
                     ? "Preview Sample AI Plan"
-                    : "Open in Trip Studio"}
+                    : "Open Demo Blueprint"}
                 </button>
               </div>
             </article>

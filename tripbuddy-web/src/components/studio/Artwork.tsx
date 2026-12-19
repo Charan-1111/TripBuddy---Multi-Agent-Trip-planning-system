@@ -288,7 +288,11 @@ export function InteractiveRouteMap({
             <div className="font-bold text-sm text-primary truncate">{activeStop.title}</div>
           </div>
           <span className="font-mono-num font-bold text-sm text-accent shrink-0">
-            {formatMoney(activeStop.costInr, currency)}
+            {activeStop.costInr === null
+              ? "Cost N/A"
+              : activeStop.costInr === 0
+                ? "₹0 / Free"
+                : formatMoney(activeStop.costInr, currency)}
           </span>
         </div>
       )}
