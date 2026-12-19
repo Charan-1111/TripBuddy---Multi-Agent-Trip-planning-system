@@ -7,7 +7,7 @@ class FlightSearchRequest(BaseModel):
     origin : str = Field(pattern=r"[A-Z]{3}$")
     destination : str = Field(pattern=r"[A-Z]{3}$")
     departure_date : date
-    return_data : date = None | None
+    return_date : date | None = None
     adults : int = Field(default= 1, ge= 1)
     children : int = Field(default= 0, ge= 0)
     infants : int = Field(default= 0, ge= 0)
@@ -17,7 +17,7 @@ class FlightSearchRequest(BaseModel):
         "BUSINESS",
         "FIRST"
     ] = "ECONOMY"
-    curreny : str = Field(
+    currency : str = Field(
         default= "INR",
         pattern= r"[A-Z]{3}$"
     )
@@ -35,7 +35,7 @@ class FlightSearchRequest(BaseModel):
             )
 
         if (
-            self.return_data and self.return_data < self.departure_date
+            self.return_date and self.return_date < self.departure_date
         ):
             raise ValueError(
                 "Return date cannot be precede departure date"

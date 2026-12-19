@@ -34,7 +34,8 @@ class Application:
             raise ValueError("DATABASE_URL environment variable is not set.")
 
         if "sslmode" not in url:
-            url += "?sslmode=require"
+            separator = "&" if "?" in url else "?"
+            url += f"{separator}sslmode=require"
 
         return url
 
@@ -47,7 +48,7 @@ class Application:
         ) as connection:
             checkpointer = AsyncPostgresSaver(connection)
             await checkpointer.setup()
-            app.state.travel_graph = build_travel_agent(checkpointer=checkpointer)
+
             app.state.airports = self.airports
 
             async with httpx.AsyncClient(
@@ -55,6 +56,11 @@ class Application:
                 headers={"User-Agent": "TripBuddy/0.1 (contact: charanavvaru11@gmail.com)"},
             ) as client:
                 app.state.http_client = client
+                app.state.travel_graph = build_travel_agent(
+                    airports=app.state.airports,
+                    http_client=app.state.http_client,
+                    checkpointer=checkpointer,
+                )
                 yield
 
     @classmethod

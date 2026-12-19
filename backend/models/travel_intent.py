@@ -39,7 +39,7 @@ class TravelIntent(BaseModel):
         "BUDGET",
         "STANDARD",
         "LUXURY"
-    ] = "STANDARD"
+    ] | None = "STANDARD"
 
     non_stop : bool | None = None
 

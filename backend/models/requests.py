@@ -6,8 +6,17 @@ class TravelRequest(BaseModel):
         max_length= 5000,
         description= "User's travel planning request"
     )
-    latitude : float
-    longitude : float
+    latitude : float | None = Field(
+        default= None,
+        ge= -90,
+        le= 90
+    )
+
+    longitude : float | None = Field(
+        default= None,
+        ge= -180,
+        le= 180
+    )
     thread_id : str | None = Field(
         default= None,
         description= "Conversation thread identifier"
@@ -22,3 +31,8 @@ class TravelRequest(BaseModel):
             raise ValueError("Message cannot be empty")
 
         return value
+
+    """
+        Add validator requiring both coordinates together
+        when either is supplied
+    """
