@@ -1,7 +1,7 @@
 "use client";
 
 import type { ApiStatus, CurrencyCode, ThemeMode, Trip, ViewMode } from "./types";
-import { MoonIcon, SunIcon, TripBuddyLogoSvg } from "./Artwork";
+import { FeedbackIcon, MoonIcon, SunIcon, TripBuddyLogoSvg } from "./Artwork";
 
 interface HeaderProps {
   activeView: ViewMode;
@@ -14,6 +14,7 @@ interface HeaderProps {
   onToggleTheme: () => void;
   onNewTrip: () => void;
   onOpenApiInspector: () => void;
+  onOpenFeedback: () => void;
 }
 
 const API_STATUS_META: Record<ApiStatus, { label: string; dotClass: string }> = {
@@ -37,6 +38,7 @@ export function Header({
   onToggleTheme,
   onNewTrip,
   onOpenApiInspector,
+  onOpenFeedback,
 }: HeaderProps) {
   const studioBadge = `${activeTrip.destination} · ${activeTrip.days.length}D`;
   const statusMeta = API_STATUS_META[apiStatus];
@@ -97,6 +99,20 @@ export function Header({
           >
             <span className={`tb-status-dot ${statusMeta.dotClass}`} />
             <span className="hidden sm:inline">{statusMeta.label}</span>
+          </button>
+
+          <button
+            type="button"
+            id="feedback-btn"
+            onClick={onOpenFeedback}
+            className="tb-chip-btn"
+            title="Share experience feedback"
+            aria-label="Share experience feedback"
+          >
+            <span className="text-accent flex items-center">
+              <FeedbackIcon className="w-4 h-4" />
+            </span>
+            <span className="hidden xl:inline">Feedback</span>
           </button>
 
           <button

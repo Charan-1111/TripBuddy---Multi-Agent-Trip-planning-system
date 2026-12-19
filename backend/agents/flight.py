@@ -1,6 +1,6 @@
 from graph import TravelState
 from tools import search_flights
-from models import TravelIntent
+from models import TravelIntent, FlightSearchRequest
 
 from langchain_core.messages import AIMessage
 
@@ -23,12 +23,9 @@ def flight_agent(state : TravelState):
     # )
 
     # above is for the future 
-    origin= state["origin_iatas"][0]
     destination= state["destination_iata"]
 
-    query = f"from {origin} to {destination}"
     flights_data= search_flights(
-        query,
         origin_iats= state["origin_iatas"],
         destination_iata= destination
     )

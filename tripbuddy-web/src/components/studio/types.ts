@@ -1,5 +1,7 @@
 export type ViewMode = "discover" | "studio" | "trips" | "community";
-export type StudioTab = "itinerary" | "flights" | "brief" | "group" | "split";
+export type StudioTab = "itinerary" | "bookings" | "brief" | "collaborate";
+export type BookingsSubTab = "flights" | "stays";
+export type CollaborateSubTab = "group" | "split";
 export type PlannerTab = "chat" | "builder";
 export type ThemeMode = "light" | "dark";
 export type CurrencyCode = "INR" | "USD";
