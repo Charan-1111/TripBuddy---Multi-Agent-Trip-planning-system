@@ -158,8 +158,8 @@ export function TravelIntentSummary({
             </h3>
             {!expanded && compactChips.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
-                {compactChips.map((chip) => (
-                  <span key={chip} className="tb-tag-pill font-mono-num">
+                {compactChips.map((chip, idx) => (
+                  <span key={`${idx}-${chip}`} className="tb-tag-pill font-mono-num">
                     {chip}
                   </span>
                 ))}

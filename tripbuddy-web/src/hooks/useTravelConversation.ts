@@ -228,25 +228,21 @@ export function useTravelConversation({
 }: UseTravelConversationOptions) {
   const [conversation, dispatch] = useReducer(
     conversationReducer,
-    accountScope,
-    (scope) => loadConversationForScope(scope),
+    undefined,
+    () => createEmptyConversation(),
   );
 
   const [inspector, setInspector] = useState<ApiInspectorState>(() => ({
-    threadId: conversation.threadId,
-    status: conversation.clarificationRequired
-      ? "clarification"
-      : conversation.activeTripId
-        ? "live"
-        : "ready",
-    planningStatus: conversation.status,
+    threadId: null,
+    status: "ready",
+    planningStatus: "idle",
     httpStatus: null,
     lastLatencyMs: null,
     lastLlmCalls: null,
     lastSource: null,
-    travelIntent: conversation.travelIntent,
-    clarificationRequired: conversation.clarificationRequired,
-    missingFields: conversation.missingFields,
+    travelIntent: null,
+    clarificationRequired: false,
+    missingFields: [],
     lastRequest: null,
     lastResponse: null,
   }));
@@ -277,15 +273,13 @@ export function useTravelConversation({
     setElapsedSeconds(0);
   }, []);
 
-  // Account switching isolation (TC15)
+  // Load persisted conversation after mount (prevents SSR/client hydration mismatch)
   useEffect(() => {
-    if (prevScopeRef.current !== accountScope) {
-      prevScopeRef.current = accountScope;
-      activeRequestIdRef.current += 1;
-      clearTimersAndAbort();
-      lastPayloadRef.current = null;
-      setCanRetry(false);
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
       const loaded = loadConversationForScope(accountScope);
+      hydratedRef.current = true;
       dispatch({ type: "LOAD", conversation: loaded });
       setInspector({
         threadId: loaded.threadId,
@@ -305,14 +299,26 @@ export function useTravelConversation({
         lastRequest: null,
         lastResponse: null,
       });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [accountScope]);
+
+  // Account switching isolation (TC15)
+  useEffect(() => {
+    if (prevScopeRef.current !== accountScope) {
+      prevScopeRef.current = accountScope;
+      activeRequestIdRef.current += 1;
+      clearTimersAndAbort();
+      lastPayloadRef.current = null;
+      queueMicrotask(() => setCanRetry(false));
     }
   }, [accountScope, clearTimersAndAbort]);
 
-  // Persist conversation whenever it updates
+  // Persist conversation whenever it updates after initial hydration
   useEffect(() => {
-    if (!hydratedRef.current) {
-      hydratedRef.current = true;
-    }
+    if (!hydratedRef.current) return;
     saveConversationForScope(accountScope, conversation);
   }, [accountScope, conversation]);
 

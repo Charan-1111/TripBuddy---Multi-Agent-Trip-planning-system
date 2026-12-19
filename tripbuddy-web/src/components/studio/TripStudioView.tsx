@@ -1,15 +1,29 @@
 "use client";
 
-import type { CurrencyCode, StudioTab, Trip } from "./types";
+import { useState } from "react";
+import type {
+  BookingsSubTab,
+  CollaborateSubTab,
+  CurrencyCode,
+  StudioTab,
+  Trip,
+} from "./types";
 import { computeTripTotals, formatMoney } from "./data";
 import { formatCurrencyAmount } from "../../utils/travelIntent";
-import { DestinationBannerSvg } from "./Artwork";
+import {
+  DestinationBannerSvg,
+  PlaneIcon,
+  ReceiptIcon,
+  StayIcon,
+  UsersIcon,
+} from "./Artwork";
 import { ItineraryTab } from "./ItineraryTab";
-import { FlightsStaysTab } from "./FlightsStaysTab";
+import { FlightsTab, StaysTab } from "./FlightsStaysTab";
 import { BriefTab } from "./BriefTab";
 import { GroupPlanTab } from "./GroupPlanTab";
 import { SplitExpensesTab } from "./SplitExpensesTab";
 import { TravelIntentSummary } from "./TravelIntentSummary";
+import { VerticalSectionTabs } from "./VerticalSectionTabs";
 
 interface TripStudioViewProps {
   trip: Trip;
@@ -105,16 +119,19 @@ export function TripStudioView({
         ? formatMoney(totals.stopsTotalInr, currency)
         : "Estimate N/A");
 
+  const [bookingsSubTab, setBookingsSubTab] = useState<BookingsSubTab>("flights");
+  const [collaborateSubTab, setCollaborateSubTab] =
+    useState<CollaborateSubTab>("group");
+
   const tabs: { id: StudioTab; label: string; badge?: string }[] = [
     { id: "itinerary", label: "Itinerary & Map" },
-    { id: "flights", label: "Flights & Stays" },
+    { id: "bookings", label: "Flights & Stays" },
     {
       id: "brief",
       label: "AI Full Brief",
       badge: trip.rawAnswer ? "Markdown" : undefined,
     },
-    { id: "group", label: "Group Plan" },
-    { id: "split", label: "Split Expenses", badge: "Phase 2 Beta" },
+    { id: "collaborate", label: "Collaborate & Split" },
   ];
 
   return (
@@ -210,7 +227,7 @@ export function TripStudioView({
             </button>
             <button
               type="button"
-              onClick={() => onSwitchStudioTab("group")}
+              onClick={() => onSwitchStudioTab("collaborate")}
               className="btn-primary px-4 py-2 rounded-xl text-xs"
             >
               Collaborate &amp; Split
@@ -279,41 +296,91 @@ export function TripStudioView({
           />
         )}
 
-        {studioTab === "flights" && (
-          <FlightsStaysTab
-            trip={trip}
-            currency={currency}
-            onOpenFlightDrawer={onOpenFlightDrawer}
-            onOpenStayDrawer={onOpenStayDrawer}
-            onSelectStay={onSelectStay}
-            onPhase2Notice={onPhase2Notice}
-          />
+        {studioTab === "bookings" && (
+          <VerticalSectionTabs
+            ariaLabel="Flights and Stays"
+            activeTab={bookingsSubTab}
+            onSelectTab={setBookingsSubTab}
+            tabs={[
+              {
+                id: "flights",
+                label: "Flights",
+                subtitle: "Status & transit",
+                icon: <PlaneIcon className="w-4 h-4" />,
+              },
+              {
+                id: "stays",
+                label: "Stays",
+                subtitle: trip.hotelResultsText
+                  ? "Hotel research"
+                  : `${trip.stayOptions.length} stay options`,
+                icon: <StayIcon className="w-4 h-4" />,
+              },
+            ]}
+          >
+            {bookingsSubTab === "flights" ? (
+              <FlightsTab
+                trip={trip}
+                currency={currency}
+                onOpenFlightDrawer={onOpenFlightDrawer}
+                onPhase2Notice={onPhase2Notice}
+              />
+            ) : (
+              <StaysTab
+                trip={trip}
+                currency={currency}
+                onOpenStayDrawer={onOpenStayDrawer}
+                onSelectStay={onSelectStay}
+              />
+            )}
+          </VerticalSectionTabs>
         )}
 
         {studioTab === "brief" && (
           <BriefTab trip={trip} onCopyMarkdown={onCopyMarkdown} />
         )}
 
-        {studioTab === "group" && (
-          <GroupPlanTab
-            trip={trip}
-            onInviteFriend={onInviteFriend}
-            onCopyInviteLink={onCopyInviteLink}
-            onVoteConsensus={onVoteConsensus}
-            onToggleConsensusLock={onToggleConsensusLock}
-            onOpenCreatePollModal={onOpenCreatePollModal}
-            onVotePoll={onVotePoll}
-          />
-        )}
-
-        {studioTab === "split" && (
-          <SplitExpensesTab
-            trip={trip}
-            currency={currency}
-            onOpenLogExpenseModal={onOpenLogExpenseModal}
-            onDeleteExpense={onDeleteExpense}
-            onToggleSettled={onToggleSettled}
-          />
+        {studioTab === "collaborate" && (
+          <VerticalSectionTabs
+            ariaLabel="Collaboration and Split Expenses"
+            activeTab={collaborateSubTab}
+            onSelectTab={setCollaborateSubTab}
+            tabs={[
+              {
+                id: "group",
+                label: "Group Plan",
+                subtitle: `${trip.squad.length} travelers · ${trip.polls.length} ${trip.polls.length === 1 ? "poll" : "polls"}`,
+                icon: <UsersIcon className="w-4 h-4" />,
+              },
+              {
+                id: "split",
+                label: "Split Expenses",
+                subtitle: `${trip.expenses.length} ${trip.expenses.length === 1 ? "expense" : "expenses"} logged`,
+                badge: "Beta",
+                icon: <ReceiptIcon className="w-4 h-4" />,
+              },
+            ]}
+          >
+            {collaborateSubTab === "group" ? (
+              <GroupPlanTab
+                trip={trip}
+                onInviteFriend={onInviteFriend}
+                onCopyInviteLink={onCopyInviteLink}
+                onVoteConsensus={onVoteConsensus}
+                onToggleConsensusLock={onToggleConsensusLock}
+                onOpenCreatePollModal={onOpenCreatePollModal}
+                onVotePoll={onVotePoll}
+              />
+            ) : (
+              <SplitExpensesTab
+                trip={trip}
+                currency={currency}
+                onOpenLogExpenseModal={onOpenLogExpenseModal}
+                onDeleteExpense={onDeleteExpense}
+                onToggleSettled={onToggleSettled}
+              />
+            )}
+          </VerticalSectionTabs>
         )}
       </div>
     </div>

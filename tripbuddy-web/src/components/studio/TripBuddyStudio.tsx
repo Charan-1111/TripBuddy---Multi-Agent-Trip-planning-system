@@ -34,6 +34,7 @@ import {
   buildBuilderPrompt,
   type ClarificationFormValues,
 } from "../../utils/travelIntent";
+import type { FeedbackCategory } from "../../utils/feedback";
 import { useTravelConversation } from "../../hooks/useTravelConversation";
 import { TripBuddyLogoSvg } from "./Artwork";
 import { Header } from "./Header";
@@ -41,6 +42,7 @@ import { DiscoverView, type VisualBuilderState } from "./DiscoverView";
 import { TripStudioView } from "./TripStudioView";
 import { MyTripsView } from "./MyTripsView";
 import { CommunityView } from "./CommunityView";
+import { FeedbackModal } from "./FeedbackModal";
 import {
   AddStopModal,
   ApiErrorModal,
@@ -72,22 +74,36 @@ const INITIAL_BUILDER_STATE: VisualBuilderState = {
   note: "",
 };
 
+function getInitialFeedbackCategory(
+  activeView: ViewMode,
+  studioTab: StudioTab,
+): FeedbackCategory {
+  if (activeView === "discover") return "AI Chat & Clarification";
+  if (activeView === "studio") {
+    if (studioTab === "bookings") return "Flights & Stays";
+    if (studioTab === "collaborate") return "Collaborate & Split";
+    if (studioTab === "itinerary") return "Itinerary & Map";
+  }
+  return "Overall Flow";
+}
+
 export function TripBuddyStudio({
   accountUser,
 }: {
   accountUser?: string;
 }) {
-  const [fetchedScope, setFetchedScope] = useState<string | null>(null);
+  const [fetchedProfile, setFetchedProfile] = useState<{
+    scope: string;
+    name?: string;
+    email?: string;
+  } | null>(null);
   const accountScope =
     accountUser && accountUser !== "Traveler"
       ? normalizeAccountScope(accountUser)
-      : (fetchedScope ?? "guest");
+      : (fetchedProfile?.scope ?? "guest");
 
   // Detect authenticated user scope if not explicitly passed
   useEffect(() => {
-    if (accountUser && accountUser !== "Traveler") {
-      return;
-    }
     let cancelled = false;
     fetch("/api/account/user/details", {
       method: "GET",
@@ -96,11 +112,16 @@ export function TripBuddyStudio({
       .then(async (res) => {
         if (!res.ok) return null;
         const data = (await res.json()) as { name?: string; email?: string };
-        return data.email ?? data.name ?? null;
+        return data;
       })
-      .then((identity) => {
-        if (!cancelled && identity) {
-          setFetchedScope(normalizeAccountScope(identity));
+      .then((data) => {
+        if (!cancelled && data && (data.email || data.name)) {
+          const identity = data.email ?? data.name ?? "guest";
+          setFetchedProfile({
+            scope: normalizeAccountScope(identity),
+            name: data.name,
+            email: data.email,
+          });
         }
       })
       .catch(() => {
@@ -109,24 +130,33 @@ export function TripBuddyStudio({
     return () => {
       cancelled = true;
     };
-  }, [accountUser]);
+  }, []);
 
   return (
-    <TripBuddyStudioWorkspace key={accountScope} accountScope={accountScope} />
+    <TripBuddyStudioWorkspace
+      key={accountScope}
+      accountScope={accountScope}
+      defaultUserName={
+        fetchedProfile?.name ??
+        (accountUser && accountUser !== "Traveler" ? accountUser : "")
+      }
+      defaultUserEmail={fetchedProfile?.email ?? ""}
+    />
   );
 }
 
 function TripBuddyStudioWorkspace({
   accountScope,
+  defaultUserName,
+  defaultUserEmail,
 }: {
   accountScope: string;
+  defaultUserName: string;
+  defaultUserEmail: string;
 }) {
-  const [trips, setTrips] = useState<Trip[]>(
-    () => loadTripsForScope(accountScope) ?? createInitialTrips(),
-  );
-  const [activeTripId, setActiveTripId] = useState<string>(
-    () => trips[0]?.id ?? "trip-goa-up",
-  );
+  const [trips, setTrips] = useState<Trip[]>(() => createInitialTrips());
+  const [activeTripId, setActiveTripId] = useState<string>("trip-goa-up");
+  const tripsHydratedRef = useRef(false);
   const [activeView, setActiveView] = useState<ViewMode>("discover");
   const [studioTab, setStudioTab] = useState<StudioTab>("itinerary");
   const [plannerTab, setPlannerTab] = useState<PlannerTab>("chat");
@@ -169,6 +199,7 @@ function TripBuddyStudioWorkspace({
   const [reviewModalDest, setReviewModalDest] = useState<string | null>(null);
   const [showFlightDrawer, setShowFlightDrawer] = useState(false);
   const [showStayDrawer, setShowStayDrawer] = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const chatInputRef = useRef<HTMLInputElement | null>(null);
@@ -231,8 +262,26 @@ function TripBuddyStudioWorkspace({
     onNotify: addToast,
   });
 
-  // Persist trips for active account scope
+  // Load persisted trips after mount (prevents SSR/client hydration mismatch)
   useEffect(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      const stored = loadTripsForScope(accountScope);
+      tripsHydratedRef.current = true;
+      if (stored && stored.length > 0) {
+        setTrips(stored);
+        setActiveTripId(stored[0].id);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [accountScope]);
+
+  // Persist trips for active account scope after initial hydration
+  useEffect(() => {
+    if (!tripsHydratedRef.current) return;
     saveTripsForScope(accountScope, trips);
   }, [accountScope, trips]);
 
@@ -991,6 +1040,7 @@ function TripBuddyStudioWorkspace({
         onToggleTheme={handleToggleTheme}
         onNewTrip={handleStartNewTrip}
         onOpenApiInspector={() => setShowApiInspector(true)}
+        onOpenFeedback={() => setShowFeedbackModal(true)}
       />
 
       <main id="app-viewport" className="tb-main">
@@ -1130,6 +1180,14 @@ function TripBuddyStudioWorkspace({
             <span>·</span>
             <button
               type="button"
+              onClick={() => setShowFeedbackModal(true)}
+              className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
+            >
+              Share Feedback
+            </button>
+            <span>·</span>
+            <button
+              type="button"
               onClick={() => setShowApiInspector(true)}
               className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
             >
@@ -1229,6 +1287,25 @@ function TripBuddyStudioWorkspace({
           currency={currency}
           onSelect={handleSelectStay}
           onClose={() => setShowStayDrawer(false)}
+        />
+      )}
+
+      {showFeedbackModal && (
+        <FeedbackModal
+          initialCategory={getInitialFeedbackCategory(activeView, studioTab)}
+          defaultName={defaultUserName}
+          defaultEmail={defaultUserEmail}
+          flowContext={{
+            activeView,
+            studioTab: activeView === "studio" ? studioTab : undefined,
+            planningStatus: conversation.status,
+            destination:
+              conversation.travelIntent?.destination ?? activeTrip.destination,
+            threadId: conversation.threadId ?? undefined,
+          }}
+          onClose={() => setShowFeedbackModal(false)}
+          onSuccessToast={(msg) => addToast(msg)}
+          onCopyFallbackText={(txt) => copyToClipboard(txt, "Feedback email")}
         />
       )}
 
