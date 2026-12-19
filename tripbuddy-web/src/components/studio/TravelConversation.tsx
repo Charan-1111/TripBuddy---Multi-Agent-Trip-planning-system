@@ -160,7 +160,7 @@ export function TravelConversation({
         </div>
 
         {/* Contextual Clarification Controls */}
-        {conversation.missingFields.length > 0 && (
+        {!isBusy && conversation.missingFields.length > 0 && (
           <ClarificationPanel
             missingFields={conversation.missingFields}
             travelIntent={conversation.travelIntent}

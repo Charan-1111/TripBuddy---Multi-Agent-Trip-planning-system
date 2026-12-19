@@ -83,7 +83,7 @@ class LocationResolver:
 
         return {
             "origin_iatas" : origin_iatas,
-            "destination_iatas" : (
+            "destination_iata" : (
                 destination_iatas[0]
                 if destination_iatas
                 else None

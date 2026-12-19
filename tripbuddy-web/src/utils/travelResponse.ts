@@ -537,3 +537,155 @@ export function classifyTravelResponse(
     data: validated,
   };
 }
+
+export interface ParsedFlightLeg {
+  airport: string;
+  iata: string;
+  terminal: string;
+  gate: string;
+  scheduled: string;
+  delay: string;
+}
+
+export interface ParsedFlightStatus {
+  airline: string;
+  flightNumber: string;
+  status: string;
+  departure: ParsedFlightLeg;
+  arrival: ParsedFlightLeg;
+}
+
+export interface ParsedFlightResults {
+  heading: string | null;
+  flights: ParsedFlightStatus[];
+}
+
+export interface ParsedHotelResult {
+  index: number;
+  title: string;
+  url: string | null;
+  snippet: string;
+}
+
+export function formatFlightTimestamp(raw: string): {
+  dateLabel: string;
+  timeLabel: string;
+} {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(raw.trim());
+  if (!m) {
+    return { dateLabel: "", timeLabel: raw || "TBD" };
+  }
+  const months = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  ];
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  const monthLabel = months[monthIdx] ?? m[2];
+  return {
+    dateLabel: `${day} ${monthLabel}`,
+    timeLabel: m[4],
+  };
+}
+
+export function parseFlightStatusResults(text: string): ParsedFlightResults {
+  if (!text || !text.trim()) {
+    return { heading: null, flights: [] };
+  }
+
+  const blocks = text
+    .split(/\n\s*---+\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+  let heading: string | null = null;
+  const flights: ParsedFlightStatus[] = [];
+
+  for (const block of blocks) {
+    const lines = block
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    if (lines.length > 0 && /^Live flights\b/i.test(lines[0])) {
+      heading = lines[0];
+    }
+
+    const airlineLine = lines.find((l) => /^Airline:/i.test(l));
+    if (!airlineLine) continue;
+
+    const getVal = (prefix: RegExp, scopeLines: string[], fallback = "N/A") => {
+      const hit = scopeLines.find((l) => prefix.test(l));
+      return hit ? hit.replace(prefix, "").trim() || fallback : fallback;
+    };
+
+    const depIdx = lines.findIndex((l) => /^Departure:/i.test(l));
+    const arrIdx = lines.findIndex((l) => /^Arrival:/i.test(l));
+
+    const depLines =
+      depIdx >= 0
+        ? lines.slice(depIdx + 1, arrIdx > depIdx ? arrIdx : undefined)
+        : [];
+    const arrLines = arrIdx >= 0 ? lines.slice(arrIdx + 1) : [];
+
+    flights.push({
+      airline: airlineLine.replace(/^Airline:/i, "").trim() || "Unknown airline",
+      flightNumber: getVal(/^Flight:/i, lines, "Unknown"),
+      status: getVal(/^Status:/i, lines, "Unknown"),
+      departure: {
+        airport: getVal(/^-\s*Airport:/i, depLines, "Unknown airport"),
+        iata: getVal(/^-\s*IATA:/i, depLines, "---"),
+        terminal: getVal(/^-\s*Terminal:/i, depLines, "N/A"),
+        gate: getVal(/^-\s*Gate:/i, depLines, "N/A"),
+        scheduled: getVal(/^-\s*Scheduled:/i, depLines, "Unknown"),
+        delay: getVal(/^-\s*Delay:/i, depLines, "N/A"),
+      },
+      arrival: {
+        airport: getVal(/^-\s*Airport:/i, arrLines, "Unknown airport"),
+        iata: getVal(/^-\s*IATA:/i, arrLines, "---"),
+        terminal: getVal(/^-\s*Terminal:/i, arrLines, "N/A"),
+        gate: getVal(/^-\s*Gate:/i, arrLines, "N/A"),
+        scheduled: getVal(/^-\s*Scheduled:/i, arrLines, "Unknown"),
+        delay: getVal(/^-\s*Delay:/i, arrLines, "N/A"),
+      },
+    });
+  }
+
+  return { heading, flights };
+}
+
+export function parseHotelSearchResults(text: string): ParsedHotelResult[] {
+  if (!text || !text.trim()) return [];
+  const blocks = text
+    .split(/\n\s*\n/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+
+  const results: ParsedHotelResult[] = [];
+  for (const block of blocks) {
+    const lines = block
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) continue;
+
+    const headerMatch = /^(\d+)\.\s*\*\*(.+?)\*\*/.exec(lines[0]);
+    if (!headerMatch) continue;
+
+    const index = Number(headerMatch[1]);
+    const title = headerMatch[2].trim();
+    const urlLine = lines.find((l) => /^https?:\/\//i.test(l)) ?? null;
+    const snippetLines = lines.filter(
+      (l, idx) => idx > 0 && l !== urlLine,
+    );
+
+    results.push({
+      index,
+      title,
+      url: urlLine,
+      snippet: snippetLines.join(" "),
+    });
+  }
+
+  return results;
+}
