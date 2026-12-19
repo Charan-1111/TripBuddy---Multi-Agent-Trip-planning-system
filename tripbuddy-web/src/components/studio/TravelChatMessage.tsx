@@ -1,0 +1,118 @@
+"use client";
+
+import type { ChatMessage } from "./types";
+import { TripBuddyLogoSvg } from "./Artwork";
+import { formatCurrencyAmount, formatMissingFieldLabel } from "../../utils/travelIntent";
+
+interface TravelChatMessageProps {
+  message: ChatMessage;
+  onOpenTrip: (tripId: string) => void;
+  onSwitchToBuilder?: () => void;
+}
+
+export function TravelChatMessage({
+  message,
+  onOpenTrip,
+  onSwitchToBuilder,
+}: TravelChatMessageProps) {
+  if (message.role === "user") {
+    return (
+      <div className="tb-chat-row is-user">
+        <div className="tb-chat-bubble is-user">{message.text}</div>
+      </div>
+    );
+  }
+
+  const formattedEst = message.draft
+    ? formatCurrencyAmount(message.draft.estInr, message.draft.currency)
+    : null;
+
+  return (
+    <div className="tb-chat-row">
+      <div className="tb-chat-avatar">
+        <TripBuddyLogoSvg className="w-6 h-6" />
+      </div>
+
+      <div className="flex-1 space-y-2.5" style={{ maxWidth: 672 }}>
+        <div className="tb-chat-bubble tb-pre-line">
+          {message.draft
+            ? `Your ${message.draft.duration}-day itinerary for ${message.draft.destination} is ready.`
+            : message.text}
+        </div>
+
+        {message.clarificationFields && message.clarificationFields.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {message.clarificationFields.map((field) => (
+              <span
+                key={field}
+                className="px-2.5 py-0.5 rounded-full bg-amber-soft text-amber text-10 font-mono-num font-bold"
+              >
+                Needed: {formatMissingFieldLabel(field)}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {message.isIncomplete && (
+          <div className="p-3 rounded-xl bg-amber-soft border border-warm text-xs text-primary">
+            The itinerary could not be finalized yet. Provide any missing
+            details below or retry your request.
+          </div>
+        )}
+
+        {message.draft && (
+          <div className="tb-chat-draft-card">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5 text-11 font-semibold">
+                <span className="px-2.5 py-1 rounded-full btn-primary">
+                  {message.draft.destination}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-subtle border border-warm font-mono-num text-primary">
+                  {message.draft.duration}{" "}
+                  {message.draft.duration === 1 ? "Day" : "Days"}
+                </span>
+              </div>
+              {formattedEst && (
+                <div className="text-right">
+                  <div className="text-10 font-mono-num uppercase text-muted">
+                    Est. Total
+                  </div>
+                  <div className="font-mono-num font-bold text-sm text-accent">
+                    {formattedEst}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {message.draft.recs.length > 0 && (
+              <div className="text-11 text-secondary space-y-1">
+                {message.draft.recs.map((rec, i) => (
+                  <div key={i}>💡 {rec}</div>
+                ))}
+              </div>
+            )}
+
+            <div className="pt-2 border-t border-warm flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onOpenTrip(message.draft!.tripId)}
+                className="btn-primary px-4 py-2 rounded-xl text-xs"
+              >
+                Open in Trip Studio →
+              </button>
+              {onSwitchToBuilder && (
+                <button
+                  type="button"
+                  onClick={onSwitchToBuilder}
+                  className="px-4 py-2 rounded-xl bg-surface border border-warm hover:border-strong text-xs font-bold text-primary transition"
+                >
+                  Open Visual Builder
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

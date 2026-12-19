@@ -3,10 +3,9 @@
 import { TripBuddyStudio } from "@/components/studio/TripBuddyStudio";
 
 export function TravelerHomeExperience({
-  travelerName: _travelerName,
+  travelerName,
 }: {
   travelerName?: string;
 }) {
-  void _travelerName;
-  return <TripBuddyStudio />;
+  return <TripBuddyStudio accountUser={travelerName} />;
 }

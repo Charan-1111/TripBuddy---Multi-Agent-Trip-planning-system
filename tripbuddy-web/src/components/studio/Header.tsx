@@ -19,7 +19,9 @@ interface HeaderProps {
 const API_STATUS_META: Record<ApiStatus, { label: string; dotClass: string }> = {
   ready: { label: "API Ready", dotClass: "tb-dot-ready" },
   live: { label: "Live API", dotClass: "tb-dot-ready" },
-  sample: { label: "Sample API", dotClass: "tb-dot-sample" },
+  clarification: { label: "Needs Input", dotClass: "tb-dot-sample" },
+  incomplete: { label: "Incomplete", dotClass: "tb-dot-sample" },
+  sample: { label: "Sample Demo", dotClass: "tb-dot-sample" },
   loading: { label: "Calling API…", dotClass: "tb-dot-loading" },
   error: { label: "API Notice", dotClass: "tb-dot-error" },
 };

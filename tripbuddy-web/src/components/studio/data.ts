@@ -62,9 +62,9 @@ export const VIBE_OPTIONS = [
 ] as const;
 
 export const CHAT_STARTERS = [
-  "Plan a trip to Delhi for 7 days for 2 people under the budget of 20000",
-  "4-day beach & nightlife trip to Goa for 4 friends under ₹45,000",
-  "5-day cultural Kyoto trip for a couple",
+  "Plan a trip to Tokyo",
+  "Plan a round trip from Mumbai to Tokyo from January 15 to January 20, 2027, for two adults under ₹2 lakh.",
+  "Plan a 5-day budget trip from Delhi to Goa for 2 adults starting 2027-02-10.",
 ] as const;
 
 export const PROMPT_CHIPS = CHAT_STARTERS;
@@ -1650,7 +1650,7 @@ export function buildTripForDestination(params: {
   const highlightTitle = days[0]?.stops[days[0].stops.length - 1]?.title ?? `${destInput} Sunset Highlight`;
   const nights = Math.max(1, count - 1);
   const flightDeposit = selectedFlight.pricePerPersonInr * Math.min(2, squad.length);
-  const stayDeposit = selectedStay.pricePerNightInr * nights;
+  const stayDeposit = (selectedStay.pricePerNightInr ?? 0) * nights;
   const participantIds = squad.map((m) => m.id);
 
   return {
@@ -1803,14 +1803,16 @@ export function createInitialTrips(): Trip[] {
   return [goa, kyoto, udaipur, manali];
 }
 
-export function getSelectedFlight(trip: Trip): FlightOption {
+export function getSelectedFlight(trip: Trip): FlightOption | null {
+  if (trip.flightOptions.length === 0) return null;
   return (
     trip.flightOptions.find((f) => f.id === trip.selectedFlightId) ??
     trip.flightOptions[0]
   );
 }
 
-export function getSelectedStay(trip: Trip): StayOption {
+export function getSelectedStay(trip: Trip): StayOption | null {
+  if (trip.stayOptions.length === 0) return null;
   return (
     trip.stayOptions.find((s) => s.id === trip.selectedStayId) ??
     trip.stayOptions[0]
@@ -1823,16 +1825,22 @@ export function computeTripTotals(trip: Trip) {
   const travelers = Math.max(1, trip.squad.length);
   const nights = Math.max(1, trip.days.length - 1);
   const rooms = Math.max(1, Math.ceil(travelers / 2));
-  const flightTotalInr = flight.pricePerPersonInr * travelers;
-  const stayTotalInr = stay.pricePerNightInr * nights * rooms;
+  const flightTotalInr = flight ? flight.pricePerPersonInr * travelers : 0;
+  const stayTotalInr =
+    stay && stay.pricePerNightInr !== null
+      ? stay.pricePerNightInr * nights * rooms
+      : 0;
   const stopsTotalInr = trip.days.reduce(
-    (sum, d) => sum + d.stops.reduce((s, stop) => s + stop.costInr, 0),
+    (sum, d) =>
+      sum + d.stops.reduce((s, stop) => s + (stop.costInr ?? 0), 0),
     0,
   );
   return {
     travelers,
     nights,
     rooms,
+    hasFlightTotal: Boolean(flight),
+    hasStayTotal: Boolean(stay && stay.pricePerNightInr !== null),
     flightTotalInr,
     stayTotalInr,
     stopsTotalInr,
@@ -1997,305 +2005,40 @@ export function createRefinedStop(query: string, destination: string, index: num
   };
 }
 
-export function generateThreadId(): string {
-  const chars = "0123456789abcdef";
-  let hex = "";
-  for (let i = 0; i < 32; i++) {
-    hex += chars[Math.floor(Math.random() * 16)];
-  }
-  return `user_${hex}`;
-}
+import { hydrateTripFromBackend } from "../../utils/travelResponse";
 
-export function getOrCreateThreadId(): string {
-  if (typeof window === "undefined") {
-    return "user_64b6e952569c4716b9e75f06b916365f";
-  }
-  try {
-    let tid = window.localStorage.getItem("tripbuddy_thread_id");
-    if (!tid || !/^user_[0-9a-f]{32}$/i.test(tid)) {
-      tid = generateThreadId();
-      window.localStorage.setItem("tripbuddy_thread_id", tid);
-    }
-    return tid;
-  } catch {
-    return generateThreadId();
-  }
-}
-
-export function getCoordinatesForCity(
-  depCity: string,
-  customLat: number | null,
-  customLon: number | null,
-): { latitude: number; longitude: number } {
-  if (customLat !== null && customLon !== null) {
-    return { latitude: customLat, longitude: customLon };
-  }
-  const found = CITY_MAP.find((c) => c.code === depCity) ?? CITY_MAP[4];
-  return { latitude: found.lat, longitude: found.lon };
-}
-
-export function parseTripPrompt(
-  text: string,
-  current: {
-    destination: string;
-    depCity: string;
-    duration: number;
-    mode: Trip["travelerMode"];
-    budget: string;
-    vibes: string[];
-  },
-) {
-  const next = { ...current, vibes: [...current.vibes] };
-  const low = text.toLowerCase();
-
-  const dayM = low.match(/(\d{1,2})\s*(?:-|\s)?(?:days?|nights?|d\b)/i);
-  if (dayM) next.duration = Math.max(1, Math.min(14, Number(dayM[1])));
-
-  const budM = low.match(/(?:budget|under|within)[^\d]{0,12}(\d[\d,]*)/i);
-  if (budM) next.budget = budM[1].replace(/,/g, "");
-
-  if (/\bsolo\b|\b1\s*person\b/i.test(low)) next.mode = "Solo";
-  else if (/\bcouple\b|\b2\s*(?:people|adults|pax)\b|\bhoneymoon\b/i.test(low)) next.mode = "Couple";
-  else if (/\bfamily\b|\bkids\b/i.test(low)) next.mode = "Family";
-  else if (/\bfriends\b|\bgroup\b|\bsquad\b|\b[3-9]\s*people\b/i.test(low)) next.mode = "Group";
-
-  const fromM = low.match(/from\s+([a-z\s]{3,16})/i);
-  if (fromM) {
-    const hit = CITY_MAP.find((c) => c.rx.test(fromM[1]));
-    if (hit) next.depCity = hit.code;
-  }
-
-  const known = [
-    "Delhi",
-    "Goa",
-    "Kyoto",
-    "Udaipur",
-    "Manali",
-    "Bali",
-    "Amalfi Coast",
-    "Leh-Ladakh",
-    "Dubai",
-    "Singapore",
-  ];
-  const knownHit = known.find((k) =>
-    new RegExp(`\\b${k.split("-")[0]}\\b`, "i").test(text),
-  );
-  if (knownHit) {
-    next.destination = knownHit;
-  } else {
-    const toM = text.match(
-      /\b(?:to|in)\s+([A-Z][a-zA-Z\s-]{2,20}?)(?:\s+for|\s+from|\s+under|\s+with|,|$)/,
-    );
-    if (toM?.[1]) next.destination = toM[1].trim();
-  }
-
-  const vibeRules = [
-    { v: "Beaches & Sunsets", rx: /beach|sunset|coast|island|sea/i },
-    { v: "Local Food", rx: /food|cafe|street|cuisine|eat|matcha|dhaba/i },
-    { v: "Culture & Heritage", rx: /cultur|temple|fort|museum|heritage|history/i },
-    { v: "Nightlife", rx: /nightlife|party|club|bar|pub/i },
-    { v: "Slow & Relaxed", rx: /relax|slow|calm|chill|spa/i },
-    { v: "Adventure", rx: /adventure|trek|hike|kayak|bike|mountain/i },
-  ];
-  vibeRules.forEach((r) => {
-    if (r.rx.test(low) && !next.vibes.includes(r.v)) {
-      next.vibes.push(r.v);
-    }
-  });
-
-  return next;
-}
-
-export function inferStopCategory(name = "", loc = ""): string {
-  const s = `${name} ${loc}`.toLowerCase();
-  if (/airport|transfer|metro|cab|train|flight|check-?out|departure/.test(s)) return "Transit";
-  if (/check-?in|rest|hotel/.test(s) && !/dinner|breakfast|lunch/.test(s)) return "Stay";
-  if (/breakfast|lunch|dinner|food|dhaba|cafe|café|restaurant|eat|street-food/.test(s)) return "Dining";
-  if (/shop|market|bazaar|haat|souvenir|mall/.test(s)) return "Shopping";
-  if (/fort|temple|mosque|masjid|tomb|museum|palace|heritage|cultural|minar/.test(s)) return "Culture";
-  return "Sightseeing";
-}
-
-export function parseHotelsFromApi(
-  answer = "",
-  hotelResults = "",
-  fallbackDest = "Destination",
-): StayOption[] {
-  const hotels: StayOption[] = [];
-  const lines = String(answer || "").split("\n");
-  for (const line of lines) {
-    if (!line.trim().startsWith("|")) continue;
-    const cells = line
-      .split("|")
-      .map((c) => c.trim())
-      .filter(Boolean);
-    if (cells.length >= 4 && /^\d+$/.test(cells[0])) {
-      const nameArea = cells[1].replace(/\*\*/g, "");
-      const parts = nameArea.split(/[–—-]/);
-      const name = (parts[0] || nameArea).trim();
-      const area = (parts.slice(1).join(" - ") || fallbackDest).trim();
-      const rateNum = Number(String(cells[2] || "").replace(/[^0-9]/g, "")) || 1500;
-      const features = (cells[3] || "")
-        .split(",")
-        .map((x) => x.trim())
-        .filter(Boolean)
-        .slice(0, 4);
-      let url = "";
-      const linkMatch = (cells[4] || "").match(/\((https?:\/\/[^\s)]+)\)/);
-      if (linkMatch) url = linkMatch[1];
-      hotels.push({
-        id: `ht-api-${hotels.length}`,
-        name,
-        area: undefined as never,
-        neighborhood: area,
-        rating: Number((4.5 + (hotels.length % 4) * 0.1).toFixed(1)),
-        roomType: "Double Occupancy Room",
-        pricePerNightInr: rateNum,
-        amenities: features.length ? features : ["Free Wi-Fi", "Central Location"],
-        url,
-      } as StayOption);
-    }
-  }
-  if (!hotels.length && hotelResults) {
-    const blocks = String(hotelResults).split(/\n\s*\n/).filter(Boolean);
-    blocks.forEach((blk, idx) => {
-      const titleM = blk.match(/\*\*(.+?)\*\*/);
-      const urlM = blk.match(/(https?:\/\/[^\s]+)/);
-      if (titleM || urlM) {
-        hotels.push({
-          id: `ht-res-${idx}`,
-          name: titleM ? titleM[1].trim() : `Curated Stay #${idx + 1}`,
-          neighborhood: fallbackDest,
-          rating: 4.6,
-          roomType: "Standard Room",
-          pricePerNightInr: 1500,
-          amenities: ["Curated Source", "Budget Friendly"],
-          url: urlM ? urlM[1].trim() : "",
-        });
-      }
-    });
-  }
-  return hotels;
-}
-
-export function hydrateTripFromApiResponse(
-  apiData: TravelApiResponse,
-  requestMeta: {
-    message?: string;
-    destination?: string;
-    depCity?: string;
-    mode?: Trip["travelerMode"];
-    vibes?: string[];
-  } = {},
-  sourceLabel = "Live Backend",
-): Trip {
-  const it = apiData.itinerary;
-  const dest =
-    it?.destination || requestMeta.destination || "Delhi, India";
-  const shortName = dest.split(",")[0].trim().slice(0, 14) || "Trip";
-  const duration =
-    Number(it?.duration_days) || it?.days?.length || 4;
-  const mode = requestMeta.mode || "Couple";
-  const depCity = requestMeta.depCity || "JFK";
-
-  const base = buildTripForDestination({
-    id: `api-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-    destination: shortName,
-    daysCount: duration,
-    depCityCode: depCity,
-    travelerMode: mode,
-    vibes: requestMeta.vibes ?? ["Culture & Heritage", "Local Food"],
-    customTitle: `${duration}-Day ${shortName} AI Plan`,
-  });
-
-  base.destination = shortName;
-  base.locationLabel = dest;
-  base.apiSource = sourceLabel;
-  base.llmCalls = apiData.llm_calls ?? null;
-  base.threadId = apiData.thread_id || null;
-  base.rawAnswer = apiData.answer || "";
-  base.flightResultsText = apiData.flight_results || "";
-  base.hotelResultsText = apiData.hotel_results || "";
-  base.apiEstimatedTotal =
-    typeof it?.estimated_total_cost === "number"
-      ? it.estimated_total_cost
-      : null;
-  base.recommendations = Array.isArray(it?.recommendations)
-    ? it.recommendations.map((txt, idx) => ({
-        id: `rec-${idx}`,
-        text: String(txt),
-        done: false,
-      }))
-    : [];
-
-  if (Array.isArray(it?.days) && it.days.length > 0) {
-    base.days = it.days.map((d, dIdx) => {
-      const acts = Array.isArray(d.activities) ? d.activities : [];
-      return {
-        day: Number(d.day) || dIdx + 1,
-        title: String(d.title || `Day ${dIdx + 1}`).replace(
-          /^Day\s*\d+\s*[:–—-]\s*/i,
-          "",
-        ),
-        stops: acts.map((a, aIdx) => {
-          const total = Math.max(1, acts.length);
-          const t = total === 1 ? 0.5 : aIdx / (total - 1);
-          const x = Math.round(
-            20 + t * 60 + Math.sin(aIdx * 1.9 + dIdx) * 8,
-          );
-          const y = Math.round(
-            22 +
-              (aIdx % 2 === 0 ? 0.25 : 0.72) * 52 +
-              Math.cos(aIdx + dIdx) * 6,
-          );
-          return {
-            id: `api-st-${dIdx + 1}-${aIdx}-${Math.random().toString(36).slice(2, 5)}`,
-            time: a.time || "09:00",
-            category: inferStopCategory(a.name, a.location),
-            title: a.name || "Activity",
-            neighborhood: a.location || shortName,
-            tip: a.location
-              ? `Location: ${a.location}`
-              : "Scheduled by TripBuddy AI",
-            costInr: Number(a.estimated_cost) || 0,
-            x: Math.max(14, Math.min(86, x)),
-            y: Math.max(16, Math.min(84, y)),
-            booked: false,
-            travelMinutesToNext: aIdx < acts.length - 1 ? 18 : undefined,
-          };
-        }),
-      };
-    });
-  }
-
-  const parsedHotels = parseHotelsFromApi(
-    apiData.answer,
-    apiData.hotel_results,
-    dest,
-  );
-  if (parsedHotels.length > 0) {
-    base.stayOptions = parsedHotels;
-    base.selectedStayId = parsedHotels[1]?.id || parsedHotels[0].id;
-    const chosenStay =
-      parsedHotels.find((h) => h.id === base.selectedStayId) || parsedHotels[0];
-    base.consensus = base.consensus.map((c) =>
-      c.kind === "Hotel" && chosenStay
-        ? {
-            ...c,
-            title: chosenStay.name,
-            subtitle: `${chosenStay.neighborhood} · ★ ${chosenStay.rating}`,
-          }
-        : c,
-    );
-  }
-
-  base.saved = true;
-  return base;
+export function createSampleDelhiTrip(): Trip {
+  const trip = hydrateTripFromBackend(SAMPLE_DELHI_API_RESPONSE);
+  trip.id = "sample-delhi-7d";
+  trip.isSample = true;
+  trip.apiSource = "Explicit Sample";
+  trip.title = "7-Day Delhi Sample AI Plan";
+  trip.saved = true;
+  return trip;
 }
 
 export const SAMPLE_DELHI_API_RESPONSE: TravelApiResponse = {
   success: true,
   thread_id: "user_64b6e952569c4716b9e75f06b916365f",
+  travel_intent: {
+    origin: "New York",
+    destination: "Delhi",
+    departure_date: "2026-11-01",
+    return_date: "2026-11-07",
+    trip_type: "ROUND_TRIP",
+    adults: 2,
+    children: 0,
+    infants: 0,
+    total_budget: "20000",
+    currency: "INR",
+    cabin_class: "ECONOMY",
+    travel_style: "BUDGET",
+    non_stop: null,
+    flight_budget: null,
+    hotel_budget: null,
+  },
+  clarification_required: false,
+  missing_fields: [],
   answer:
     "**✈️ 7‑Day Delhi Adventure for 2 People – ₹20,000 Budget**  \n\n---\n\n## 1️⃣ Trip Summary  \n| Item | Details |\n|------|---------|\n| **Destination** | Delhi, India |\n| **Travelers** | 2 adults |\n| **Length of stay** | 7 days / 6 nights |\n| **Travel dates** | (you choose – e.g., 1 Nov 2026 – 7 Nov 2026) |\n| **Overall budget** | **₹20,000** (≈ $240) – includes flights, hotel, meals, local transport, entry fees & modest souvenirs |\n| **Travel style** | Budget‑friendly, cultural immersion, mix of sightseeing & free time |\n\n---\n\n## 2️⃣ Flight Information  \n\n- **Route:** New York (LGA) → Delhi (DEL) – Round‑trip for 2 pax  \n- **Live flight status:** *No live flight data available from the AviationStack endpoint.*  \n- **What this means:** The API can confirm whether a flight is operating, but it **does not return ticket prices**.  \n\n**Next steps to secure airfare**\n\n| Action | Suggested tool / tip |\n|--------|----------------------|\n| **Search for fares** | Use a flight‑pricing engine such as **Amadeus**, **Skyscanner**, **Google Flights**, or a low‑cost carrier site (e.g., Air India, United, or Norwegian). |\n| **Target price** | For a ₹20 k total budget, aim for **≈ ₹8,000 – ₹9,000 per person** (≈ ₹16 k – ₹18 k for two) on a round‑trip. Look for “Economy – Basic” fares, flexible dates, and consider a **stop‑over** (e.g., via Europe or the Middle East) to keep costs down. |\n| **Book early** | Prices for trans‑Atlantic routes drop 6‑8 weeks before departure; set price alerts. |\n| **Payment tip** | Some Indian banks waive foreign‑transaction fees; check with your card issuer. |\n\n---\n\n## 3️⃣ Hotel Suggestions (₹ ≤ 2,000 / night)\n\nAll options are centrally located, well‑rated by budget travelers, and fall comfortably under the **₹2,000 per night** ceiling (≈ ₹12,000 for 6 nights). Prices shown are **average per night for a double‑occupancy room** and may vary with season.\n\n| # | Hotel (Area) | Approx. Rate (₹) | Key Features | Quick Link |\n|---|--------------|------------------|--------------|------------|\n| 1 | **Hotel Hari Piorko** – Paharganj | 1,300 | Rooftop restaurant, free Wi‑Fi, 5‑min walk to New Delhi Railway Station | [Travelyne](https://www.travelyne.com/blogs/budget-hotels-delhi.html) |\n| 2 | **Hotel Sun International** – Karol Bagh | 1,500 | Clean rooms, complimentary breakfast, near metro station | [Travelfika](https://www.travelfika.com/tourism/delhi/delhi-trip-cost) |\n| 3 | **Hotel Grand Godwin** – Connaught Place | 1,800 | Central location, 24‑hr front desk, easy access to CP market | [BookYourOwn](https://www.bookyourown.net/blog/how-to-find-budget-hotels-in-delhi-under-2000) |\n| 4 | **Hotel Bright** – Paharganj | 1,200 | Budget‑friendly, shared lounge, close to Delhi Metro | [DelhiHotelGuide](https://delhihotelguide9.wordpress.com/2026/04/27/budget-to-luxury-best-hotels-in-delhi-for-every-type-of-traveler) |\n| 5 | **Hotel Sunflower** – Laxmi Nagar | 1,600 | Quiet neighborhood, free parking, near market | [Travel Vacations Odoo](https://travelvacations.odoo.com/blog/our-blog-1/top-budget-friendly-hotels-in-delhi-for-smart-travelers-240) |\n\n**Recommendation:** Book **Hotel Sun International** (Karol Bagh) – it sits on the metro line, offers a complimentary breakfast (helps shave a few hundred rupees off daily food costs), and is within walking distance of many Day‑1 activities.\n\n*Tip:* Use **booking.com**, **MakeMyTrip**, or **Agoda** with the “price‑lowest first” filter; reserve a **non‑refundable** rate if your dates are firm for extra savings.\n\n---\n\n## 4️⃣ Day‑by‑Day Itinerary  \n\n> **All times are local (IST).**  \n> **Estimated costs** are per activity **for the two travelers** unless otherwise noted.\n\n### Day 1 – Arrival & Connaught Place  \n| Time | Activity | Location | Cost (₹) |\n|------|----------|----------|----------|\n| 09:00‑10:30 | Arrival & transfer to hotel (airport taxi/shared cab) | IGI Airport → Hotel | 500 |\n| 11:00‑13:00 | Check‑in, rest | Hotel Sun International | – |\n| 13:30‑14:30 | Lunch at a local dhaba | Karol Bagh | 500 |\n| 15:00‑18:00 | Stroll & shop around Connaught Place | CP | – |\n| 19:00‑20:30 | Dinner (hotel restaurant) | Hotel | 500 |\n\n### Day 2 – Historical Delhi  \n| Time | Activity | Location | Cost |\n|------|----------|----------|------|\n| 08:00‑09:00 | Breakfast (hotel) | Hotel | – |\n| 09:30‑12:00 | Red Fort (entry) | Red Fort | 500 |\n| 12:30‑13:30 | Lunch | Nearby restaurant | 500 |\n| 14:00‑15:30 | Jama Masjid (free) | Jama Masjid | – |\n| 16:00‑18:00 | Chandni Chowk street‑food tour | Chandni Chowk | 600 |\n| 19:30‑20:30 | Dinner (hotel) | Hotel | 500 |\n\n### Day 3 – Museums & Monuments  \n| Time | Activity | Location | Cost |\n|------|----------|----------|------|\n| 08:00‑09:00 | Breakfast | Hotel | – |\n| 09:30‑12:00 | National Museum (entry) | Janpath | 400 |\n| 12:30‑13:30 | Lunch | Hotel/nearby eatery | 500 |\n| 13:30‑15:00 | India Gate & Rashtrapati Bhavan view (free) | India Gate area | – |\n| 15:30‑17:00 | Lodhi Gardens (free) | Lodhi Gardens | – |\n| 19:30‑20:30 | Dinner | Hotel | 500 |\n\n### Day 4 – Akshardham Day Trip  \n| Time | Activity | Location | Cost |\n|------|----------|----------|------|\n| 08:00‑09:00 | Breakfast | Hotel | – |\n| 09:00‑10:00 | Metro to Akshardham (round‑trip) | Delhi Metro | 200 |\n| 10:30‑13:30 | Akshardham Temple (entry + water show) | Akshardham | 500 |\n| 13:30‑14:30 | Lunch (food court) | Akshardham | 500 |\n| 14:30‑15:30 | Cultural Show (Sahaj Anand) | Amphitheatre | 300 |\n| 16:00‑17:00 | Return metro | Metro | – |\n| 19:30‑20:30 | Dinner | Hotel | 500 |\n\n### Day 5 – Tombs & Markets  \n| Time | Activity | Location | Cost |\n|------|----------|----------|------|\n| 08:00‑09:00 | Breakfast | Hotel | – |\n| 09:30‑11:30 | Humayun’s Tomb (entry) | Humayun’s Tomb | 400 |\n| 12:00‑13:00 | Lunch | Local restaurant | 500 |\n| 14:00‑16:00 | Qutub Minar (entry) | Qutub Minar complex | 400 |\n| 16:30‑18:30 | Shopping at Dilli Haat | INA | 600 |\n| 19:30‑20:30 | Dinner | Hotel | 500 |\n\n### Day 6 – Leisure & Local Culture  \n| Time | Activity | Location | Cost |\n|------|----------|----------|------|\n| 08:00‑09:00 | Breakfast | Hotel | – |\n| 09:30‑11:00 | Lotus Temple (free) | Kalkaji | – |\n| 12:00‑13:00 | Lunch | Nearby eatery | 500 |\n| 13:30‑16:30 | Sarojini Nagar Market (shopping) | Sarojini Nagar | – |\n| 17:00‑20:00 | Evening at Hauz Khas Village (cafés, art) | Hauz Khas | 400 |\n| 20:30‑21:30 | Dinner (café) | Hauz Khas | – |\n\n### Day 7 – Departure  \n| Time | Activity | Location | Cost |\n|------|----------|----------|------|\n| 08:00‑09:00 | Breakfast | Hotel | – |\n| 10:00‑11:30 | Check‑out & airport transfer (taxi/shared) | Hotel → IGI | 500 |\n| 12:00‑13:00 | Souvenir shopping (airport) | IGI terminals | 300 |\n\n---\n\n## 5️⃣ Estimated Budget Breakdown  \n\n| Category | Approx. Cost (₹) | Notes |\n|----------|------------------|-------|\n| **Flights (round‑trip, 2 pax)** | **≈ ₹16,000** | Target low‑cost carriers; price will vary – keep a buffer of ₹2,000 for taxes/fees |\n| **Hotel (6 nights @ ₹1,500 avg.)** | 9,000 | Hotel Sun International (₹1,500/night) |\n| **Meals (breakfast often included, lunch + dinner)** | 5,400 | Avg. ₹300 per person per meal × 2 × 7 days |\n| **Local transport (metro, occasional taxi)** | 1,200 | Pre‑paid metro card + short cab rides |\n| **Entry fees & activities** | 3,000 | Red Fort, National Museum, Akshardham, Humayun’s Tomb, Qutub Minar, cultural show |\n| **Miscellaneous (souvenirs, water, snacks)** | 1,000 | Small cash for street vendors |\n| **Total Estimated Spend** | **₹35,600** | **> ₹20,000** – the flight component dominates. |\n\n### How to stay **under ₹20,000**\n\n1. **Trim flight cost** – look for **₹7,000 – ₹8,000 per person** (e.g., a 2‑stop economy fare).  \n2. **Choose the cheapest hotel option** (≈ ₹1,200/night) → saves ~₹1,800.  \n3. **Replace two restaurant dinners with street‑food meals** (≈ ₹200 each) → saves ~₹1,200.  \n4. **Use Delhi Metro exclusively** (₹200/day total) → eliminates taxi costs.  \n\n---\n\n## 6️⃣ Final Recommendation  \n\n1. **Secure the flight first.** Set a price alert on Skyscanner/Google Flights for a **≤ ₹8,000 per person** round‑trip.  \n2. **Reserve the hotel** (preferably **Hotel Sun International** or **Hotel Bright**) with a **free‑cancellation** policy.  \n3. **Buy a Delhi Metro prepaid card** (₹200 load) on arrival – it covers most intra‑city travel.  \n4. **Pack light** – a carry‑on each avoids checked‑bag fees on low‑cost airlines.  \n5. **Stay safe & healthy:** Use bottled water and dress modestly for temples/mosques.  \n\nEnjoy your week of history, food, and vibrant Delhi life – all while keeping the trip comfortably within your budget! 🌏✈️🕌",
   flight_results:

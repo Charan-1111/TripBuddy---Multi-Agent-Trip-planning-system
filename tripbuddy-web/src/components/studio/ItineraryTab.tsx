@@ -146,9 +146,11 @@ export function ItineraryTab({
 
                     <div className="flex flex-col items-end gap-2 shrink-0">
                       <span className="font-mono-num font-bold text-xs sm:text-sm text-primary">
-                        {stop.costInr > 0
-                          ? formatMoney(stop.costInr, currency)
-                          : "Free"}
+                        {stop.costInr === null
+                          ? "Est. unknown"
+                          : stop.costInr === 0
+                            ? "Free"
+                            : formatMoney(stop.costInr, currency)}
                       </span>
                       <button
                         type="button"

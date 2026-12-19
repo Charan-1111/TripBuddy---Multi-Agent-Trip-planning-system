@@ -8,20 +8,44 @@ export type CommunityFilter = "All" | "Beaches" | "Culture" | "Mountains";
 
 export type ArtworkVariant = "beach" | "temple" | "mountain" | "palace";
 
-export type ApiStatus = "ready" | "loading" | "live" | "sample" | "error";
+export type TripType = "ONE_WAY" | "ROUND_TRIP";
+export type CabinClass =
+  | "ECONOMY"
+  | "PREMIUM_ECONOMY"
+  | "BUSINESS"
+  | "FIRST";
+export type TravelStyle = "BUDGET" | "STANDARD" | "LUXURY";
+
+export interface TravelIntent {
+  origin: string | null;
+  destination: string | null;
+  departure_date: string | null;
+  return_date: string | null;
+  trip_type: TripType | null;
+  adults: number | null;
+  children: number | null;
+  infants: number | null;
+  total_budget: number | string | null;
+  currency: string | null;
+  cabin_class: CabinClass | null;
+  travel_style: TravelStyle | null;
+  non_stop: boolean | null;
+  flight_budget: number | string | null;
+  hotel_budget: number | string | null;
+}
 
 export interface TravelApiRequest {
   message: string;
-  latitude: number;
-  longitude: number;
-  thread_id: string;
+  thread_id?: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 export interface TravelApiActivity {
   time: string;
   name: string;
   location: string;
-  estimated_cost?: number | null;
+  estimated_cost?: number | string | null;
 }
 
 export interface TravelApiDay {
@@ -35,7 +59,7 @@ export interface TravelApiItinerary {
   duration_days: number;
   currency?: string;
   days: TravelApiDay[];
-  estimated_total_cost?: number | null;
+  estimated_total_cost?: number | string | null;
   recommendations?: string[];
 }
 
@@ -43,22 +67,74 @@ export interface TravelApiResponse {
   success: boolean;
   thread_id: string;
   answer: string;
-  flight_results?: string;
-  hotel_results?: string;
-  itinerary?: TravelApiItinerary | null;
-  llm_calls?: number;
-  error?: string;
-  message?: string;
+  travel_intent: TravelIntent | null;
+  clarification_required: boolean;
+  missing_fields: string[];
+  flight_results: string;
+  hotel_results: string;
+  itinerary: TravelApiItinerary | null;
+  llm_calls: number;
 }
 
+export type PlanningStatus =
+  | "idle"
+  | "submitting"
+  | "awaiting_clarification"
+  | "completed"
+  | "updating"
+  | "error";
+
+export type TravelResult =
+  | {
+      kind: "clarification";
+      data: TravelApiResponse;
+    }
+  | {
+      kind: "completed";
+      data: TravelApiResponse;
+      trip: Trip;
+    }
+  | {
+      kind: "incomplete";
+      data: TravelApiResponse;
+    }
+  | {
+      kind: "error";
+      message: string;
+      statusCode?: number;
+      aborted?: boolean;
+    };
+
+export type ApiStatus =
+  | "ready"
+  | "loading"
+  | "clarification"
+  | "live"
+  | "incomplete"
+  | "sample"
+  | "error";
+
+export type ResponseSourceKind =
+  | "live_backend"
+  | "clarification_response"
+  | "incomplete_response"
+  | "failed_request"
+  | "explicit_sample"
+  | null;
+
 export interface ApiInspectorState {
-  threadId: string;
+  threadId: string | null;
   status: ApiStatus;
+  planningStatus: PlanningStatus;
+  httpStatus: number | null;
   lastLatencyMs: number | null;
   lastLlmCalls: number | null;
-  lastSource: string | null;
+  lastSource: ResponseSourceKind;
+  travelIntent: TravelIntent | null;
+  clarificationRequired: boolean;
+  missingFields: string[];
   lastRequest: TravelApiRequest | null;
-  lastResponse: TravelApiResponse | null;
+  lastResponse: TravelApiResponse | Record<string, unknown> | null;
 }
 
 export interface RecommendationItem {
@@ -74,7 +150,7 @@ export interface StopItem {
   neighborhood: string;
   title: string;
   tip: string;
-  costInr: number;
+  costInr: number | null;
   booked: boolean;
   /** Normalized map coordinates (0..100) for Interactive Route Map */
   x: number;
@@ -109,10 +185,10 @@ export interface StayOption {
   id: string;
   name: string;
   neighborhood: string;
-  rating: number;
+  rating: number | null;
   roomType: string;
   amenities: string[];
-  pricePerNightInr: number;
+  pricePerNightInr: number | null;
   url?: string;
 }
 
@@ -191,12 +267,15 @@ export interface Trip {
   expenses: ExpenseItem[];
   settledKeys: string[];
   saved?: boolean;
+  isSample?: boolean;
   apiSource?: string | null;
   llmCalls?: number | null;
   threadId?: string | null;
+  travelIntent?: TravelIntent | null;
   rawAnswer?: string;
   flightResultsText?: string;
   hotelResultsText?: string;
+  itineraryCurrency?: string;
   apiEstimatedTotal?: number | null;
   recommendations?: RecommendationItem[];
 }
@@ -247,11 +326,9 @@ export interface CommunityReview {
 export interface ChatDraftSummary {
   tripId: string;
   destination: string;
-  depLabel: string;
   duration: number;
-  mode: "Solo" | "Couple" | "Group" | "Family";
-  vibes: string[];
-  estInr: number;
+  estInr: number | null;
+  currency: string;
   recs: string[];
 }
 
@@ -259,13 +336,25 @@ export interface ChatMessage {
   id: string;
   role: "ai" | "user";
   text: string;
+  createdAt?: string;
+  isError?: boolean;
+  isIncomplete?: boolean;
+  clarificationFields?: string[];
   draft?: ChatDraftSummary;
-  suggestedTrip?: {
-    destination: string;
-    days: number;
-    depCity: string;
-    mode: "Solo" | "Couple" | "Group" | "Family";
-  };
+}
+
+export interface TravelConversation {
+  id: string;
+  threadId: string | null;
+  messages: ChatMessage[];
+  travelIntent: TravelIntent | null;
+  missingFields: string[];
+  clarificationRequired: boolean;
+  status: PlanningStatus;
+  activeTripId: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ToastItem {
