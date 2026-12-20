@@ -36,7 +36,6 @@ interface TripStudioViewProps {
   currency: CurrencyCode;
   isBusy: boolean;
   onSaveTrip: () => void;
-  onOpenApiInspector: () => void;
   onModifyIntentField: (
     field: string,
     value: string,
@@ -77,7 +76,6 @@ export function TripStudioView({
   currency,
   isBusy,
   onSaveTrip,
-  onOpenApiInspector,
   onModifyIntentField,
   onAddDay,
   onOpenAddStopModal,
@@ -207,13 +205,6 @@ export function TripStudioView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={onOpenApiInspector}
-              className="px-3 py-2 rounded-xl bg-subtle border border-warm hover:border-strong text-xs font-mono-num font-bold text-primary transition"
-            >
-              Inspect API
-            </button>
             <button
               type="button"
               onClick={onSaveTrip}

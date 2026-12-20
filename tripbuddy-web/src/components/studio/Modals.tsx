@@ -2,18 +2,16 @@
 
 import { useState } from "react";
 import type {
-  ApiInspectorState,
   CurrencyCode,
   ExpenseItem,
   FlightOption,
   PlanningStatus,
-  ResponseSourceKind,
   SquadMember,
   StayOption,
   ToastItem,
   TravelApiRequest,
 } from "./types";
-import { INR_PER_USD, TRAVEL_API_ENDPOINT, formatMoney } from "./data";
+import { INR_PER_USD, formatMoney } from "./data";
 import { redactSensitiveData } from "../../utils/conversationStorage";
 import { CheckIcon, CloseIcon, TripBuddyLogoSvg } from "./Artwork";
 
@@ -904,200 +902,6 @@ export function ApiErrorModal({
               Retry Live API
             </button>
           </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const SOURCE_LABELS: Record<Exclude<ResponseSourceKind, null>, string> = {
-  live_backend: "Live Backend",
-  clarification_response: "Clarification Response",
-  incomplete_response: "Incomplete Response",
-  failed_request: "Failed Request",
-  explicit_sample: "Explicit Sample",
-};
-
-export function ApiInspectorDrawer({
-  api,
-  onClose,
-  onResetThread,
-  onCopyJson,
-  onLoadSample,
-}: {
-  api: ApiInspectorState;
-  onClose: () => void;
-  onResetThread: () => void;
-  onCopyJson: (text: string, label: string) => void;
-  onLoadSample: () => void;
-}) {
-  const redactedReq = api.lastRequest
-    ? redactSensitiveData(api.lastRequest)
-    : null;
-  const redactedRes = api.lastResponse
-    ? redactSensitiveData(api.lastResponse)
-    : null;
-  const reqStr = redactedReq ? JSON.stringify(redactedReq, null, 2) : "";
-  const resStr = redactedRes ? JSON.stringify(redactedRes, null, 2) : "";
-  const intentStr = api.travelIntent
-    ? JSON.stringify(api.travelIntent, null, 2)
-    : "";
-
-  const sourceLabel = api.lastSource ? SOURCE_LABELS[api.lastSource] : "Idle";
-
-  return (
-    <div className="tb-drawer-backdrop" onClick={onClose}>
-      <div
-        className="tb-drawer-panel drawer-slide"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between pb-3 border-b border-warm">
-          <div>
-            <h3 className="font-serif-display font-bold text-xl m-0">
-              API Inspector
-            </h3>
-            <p className="text-xs font-mono-num text-muted m-0 mt-0.5">
-              POST {TRAVEL_API_ENDPOINT}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg bg-transparent border-0 text-muted hover:text-primary"
-            aria-label="Close"
-          >
-            <CloseIcon className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="space-y-4 text-xs flex-1">
-          <div className="p-3.5 rounded-2xl bg-canvas border border-warm space-y-2.5 font-mono-num">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <span className="text-muted block">Thread ID:</span>
-                <div className="text-11 text-accent tb-break-all">
-                  {api.threadId ?? "Generated on first request"}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onResetThread}
-                className="px-2.5 py-1 rounded-lg bg-subtle border border-warm text-10 font-bold text-primary hover:border-strong shrink-0"
-              >
-                New Trip
-              </button>
-            </div>
-
-            <div className="tb-inspector-meta-grid pt-2 border-t border-warm text-11">
-              <div>
-                <span className="text-muted block">Source</span>
-                <strong className="text-primary">{sourceLabel}</strong>
-              </div>
-              <div>
-                <span className="text-muted block">Planning Status</span>
-                <strong className="text-primary">{api.planningStatus}</strong>
-              </div>
-              <div>
-                <span className="text-muted block">HTTP Status</span>
-                <strong className="text-primary">
-                  {api.httpStatus ?? "—"}
-                </strong>
-              </div>
-              <div>
-                <span className="text-muted block">Latency</span>
-                <strong className="text-primary">
-                  {api.lastLatencyMs !== null ? `${api.lastLatencyMs}ms` : "—"}
-                </strong>
-              </div>
-              <div>
-                <span className="text-muted block">LLM Calls</span>
-                <strong className="text-primary">
-                  {api.lastLlmCalls ?? "—"}
-                </strong>
-              </div>
-              <div>
-                <span className="text-muted block">Clarification</span>
-                <strong className="text-primary">
-                  {api.clarificationRequired ? "Yes" : "No"}
-                </strong>
-              </div>
-            </div>
-
-            {api.missingFields.length > 0 && (
-              <div className="pt-2 border-t border-warm">
-                <span className="text-muted block mb-1">Missing Fields:</span>
-                <div className="flex flex-wrap gap-1">
-                  {api.missingFields.map((f) => (
-                    <span
-                      key={f}
-                      className="px-2 py-0.5 rounded-full bg-amber-soft text-amber text-10 font-bold"
-                    >
-                      {f}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {intentStr && (
-            <div>
-              <span className="font-bold uppercase text-10 text-muted block mb-1">
-                Extracted Travel Intent
-              </span>
-              <pre className="tb-json-pre font-mono-num" style={{ maxHeight: 150 }}>
-                {intentStr}
-              </pre>
-            </div>
-          )}
-
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-bold uppercase text-10 text-muted">
-                Last Request JSON (Redacted)
-              </span>
-              {reqStr && (
-                <button
-                  type="button"
-                  onClick={() => onCopyJson(reqStr, "Request JSON")}
-                  className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
-                >
-                  Copy
-                </button>
-              )}
-            </div>
-            <pre className="tb-json-pre font-mono-num" style={{ maxHeight: 150 }}>
-              {reqStr || "No request sent yet."}
-            </pre>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1">
-              <span className="font-bold uppercase text-10 text-muted">
-                Last Response JSON
-              </span>
-              {resStr && (
-                <button
-                  type="button"
-                  onClick={() => onCopyJson(resStr, "Response JSON")}
-                  className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
-                >
-                  Copy
-                </button>
-              )}
-            </div>
-            <pre className="tb-json-pre font-mono-num" style={{ maxHeight: 200 }}>
-              {resStr || "No response received yet."}
-            </pre>
-          </div>
-
-          <button
-            type="button"
-            onClick={onLoadSample}
-            className="tb-open-studio-btn"
-          >
-            Preview Explicit 7-Day Delhi Sample Demo
-          </button>
         </div>
       </div>
     </div>

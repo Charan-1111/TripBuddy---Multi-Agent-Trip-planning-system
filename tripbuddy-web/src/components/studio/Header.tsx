@@ -1,47 +1,34 @@
 "use client";
 
-import type { ApiStatus, CurrencyCode, ThemeMode, Trip, ViewMode } from "./types";
-import { FeedbackIcon, MoonIcon, SunIcon, TripBuddyLogoSvg } from "./Artwork";
+import type { CurrencyCode, ThemeMode, Trip, ViewMode } from "./types";
+import { FeedbackIcon, IssueBugIcon, MoonIcon, SunIcon, TripBuddyLogoSvg } from "./Artwork";
 
 interface HeaderProps {
   activeView: ViewMode;
   activeTrip: Trip;
   currency: CurrencyCode;
   theme: ThemeMode;
-  apiStatus: ApiStatus;
   onSwitchView: (view: ViewMode) => void;
   onToggleCurrency: () => void;
   onToggleTheme: () => void;
   onNewTrip: () => void;
-  onOpenApiInspector: () => void;
   onOpenFeedback: () => void;
+  onOpenReportIssue: () => void;
 }
-
-const API_STATUS_META: Record<ApiStatus, { label: string; dotClass: string }> = {
-  ready: { label: "API Ready", dotClass: "tb-dot-ready" },
-  live: { label: "Live API", dotClass: "tb-dot-ready" },
-  clarification: { label: "Needs Input", dotClass: "tb-dot-sample" },
-  incomplete: { label: "Incomplete", dotClass: "tb-dot-sample" },
-  sample: { label: "Sample Demo", dotClass: "tb-dot-sample" },
-  loading: { label: "Calling API…", dotClass: "tb-dot-loading" },
-  error: { label: "API Notice", dotClass: "tb-dot-error" },
-};
 
 export function Header({
   activeView,
   activeTrip,
   currency,
   theme,
-  apiStatus,
   onSwitchView,
   onToggleCurrency,
   onToggleTheme,
   onNewTrip,
-  onOpenApiInspector,
   onOpenFeedback,
+  onOpenReportIssue,
 }: HeaderProps) {
   const studioBadge = `${activeTrip.destination} · ${activeTrip.days.length}D`;
-  const statusMeta = API_STATUS_META[apiStatus];
 
   const navItems: { id: ViewMode; label: string; badge?: string }[] = [
     { id: "discover", label: "Discover & Plan" },
@@ -92,17 +79,6 @@ export function Header({
         <div className="tb-header-actions">
           <button
             type="button"
-            id="api-status-btn"
-            onClick={onOpenApiInspector}
-            className="tb-chip-btn font-mono-num"
-            title="Open API Inspector & Thread ID"
-          >
-            <span className={`tb-status-dot ${statusMeta.dotClass}`} />
-            <span className="hidden sm:inline">{statusMeta.label}</span>
-          </button>
-
-          <button
-            type="button"
             id="feedback-btn"
             onClick={onOpenFeedback}
             className="tb-chip-btn"
@@ -113,6 +89,20 @@ export function Header({
               <FeedbackIcon className="w-4 h-4" />
             </span>
             <span className="hidden xl:inline">Feedback</span>
+          </button>
+
+          <button
+            type="button"
+            id="report-issue-btn"
+            onClick={onOpenReportIssue}
+            className="tb-chip-btn hidden sm:inline-flex"
+            title="Report an issue to GitHub"
+            aria-label="Report an issue to GitHub"
+          >
+            <span className="text-accent flex items-center">
+              <IssueBugIcon className="w-4 h-4" />
+            </span>
+            <span className="hidden xl:inline">Report Issue</span>
           </button>
 
           <button
