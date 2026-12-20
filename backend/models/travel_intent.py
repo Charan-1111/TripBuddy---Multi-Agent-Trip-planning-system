@@ -53,10 +53,10 @@ class TravelIntent(BaseModel):
         ge= 0
     )
 
-    requested_services : Literal[
-        "flight",
-        "hotel",
-        "itinerary",
-        "bus",
-        "train"
-    ]
+    # requested_services : Literal[
+    #     "flight",
+    #     "hotel",
+    #     "itinerary",
+    #     "bus",
+    #     "train"
+    # ]
