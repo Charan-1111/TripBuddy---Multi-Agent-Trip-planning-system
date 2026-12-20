@@ -8,7 +8,7 @@ class FlightAgent:
     def __init__(self, http_client):
         self.http_client = http_client
 
-    def flight_agent(self, state : TravelState):
+    async def flight_agent(self, state : TravelState):
         # intent = TravelIntent.model_validate(
         #     state["travel_intent"]
         # )
@@ -30,7 +30,7 @@ class FlightAgent:
 
         destination = state["destination_iata"]
 
-        flights_data= search_flights(
+        flights_data = await search_flights(
             origin_iatas= state["origin_iatas"],
             destination_iata= destination,
             http_client= self.http_client

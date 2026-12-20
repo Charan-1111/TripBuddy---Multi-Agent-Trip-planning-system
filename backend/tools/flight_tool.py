@@ -130,11 +130,20 @@ async def search_flights(
     if not origins or not destination:
         return "Invalid airport codes."
 
-    semaphore = asyncio,semaphore()
+    semaphore = asyncio.Semaphore(5)
 
     # Searching across all origin airports concurrently
     results = await asyncio.gather(
-        *(fetch_flights(origin) for origin in origin_iatas)
+        *(
+            fetch_flights(
+                origin=origin,
+                destination=destination,
+                limit=limit,
+                http_client=http_client,
+                semaphore=semaphore,
+            )
+            for origin in origins
+        )
     )
 
     flights_by_origin = {}
