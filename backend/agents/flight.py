@@ -26,7 +26,7 @@ def flight_agent(state : TravelState):
     destination= state["destination_iata"]
 
     flights_data= search_flights(
-        origin_iats= state["origin_iatas"],
+        origin_iatas= state["origin_iatas"],
         destination_iata= destination
     )
 
