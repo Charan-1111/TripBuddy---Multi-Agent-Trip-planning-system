@@ -14,7 +14,15 @@ QUESTIONS = {
     "invalid_return_date" : "Please provide a return date on or after the departure.",
     "conflicting_trip_type" : "You mentioned one-way and a return date. Which should I use?",
     "origin_airport" : "Which departure airport would you prefer?",
-    "destination_airport" : "Which destination airport would you prefer?"
+    "destination_airport" : "Which destination airport would you prefer?",
+    "requested_services": (
+        "Would you like flights, hotels, an itinerary, "
+        "or a complete trip plan?"
+        ),
+    "invalid_hotel_dates": (
+        "Please provide a checkout date after "
+        "your check-in date."
+        ),
 }
 
 def clarification_agent(
