@@ -25,33 +25,32 @@ def final_agent(state : TravelState):
 Generate the final travel response for the user
 
 Validated travel requirements:
-{itinerary_json}
+{intent_json}
 
 User Request:
 {state["user_query"]}
 
 Flights:
-{state["flight_results"]}
+{state["flight_results"] or "Not available"}
 
 Hotels:
-{state["hotel_results"]}
+{state["hotel_results"] or "Not available"}
 
 Itinerary:
 {itinerary_json}
 
-Format the final answer beautifully using the following sections:
-
-1. Trip Summary
-2. Flight Information
-3. Hotel Suggestions
-4. Day-by-Day Itinerary
-5. Estimated Budget
-6. Final Recommendation
-
-Important:
-- Be clear and practical
-- Mention that live flight API may not provide ticket prices if pricing is unavialble
-- Keep the reponse useful for real travel plan
+Rules:
+- Generate sections only for requested_services
+  in the validated travel requirements.
+- Do not generate flight information unless required.
+- Do not generate hotel suggesions unless required.
+- Do not generate an itinerary unless requierd.
+- Never invent missing agent results.
+- Clearly distinguish estimated information
+  from verified information.
+- Explain if a requested service returned no results.
+- Do not treat current flight status as future availability.
+- Keep response clear, practical and well structured.
 """
 
     response = llm.invoke([

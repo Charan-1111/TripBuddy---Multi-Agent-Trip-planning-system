@@ -35,6 +35,19 @@ Rules:
 - Do not allocate total budget.
 - Extract flight and hotel budgets only when explicitly provided.
 - Leave unknown optional fields null.
+- Extract requested_services from the user's requirements.
+- Supported services are flight, hotel and itinerary.
+- If the user explicitly requests flights, include flight.
+- If the user explicitly requests accommodation, include hotel.
+- If the user requests sightseeing or a day-by-day plan,
+  include itinerary.
+- If the user requests a complete trip plan, include all
+  three services unless the user explicitly excludes one.
+- Do not include services unrelated to the user's request.
+- If the message only provides clarification details,
+  leave requested_services null.
+- If the requested services cannot be determined,
+  leave requested_services null.
 """
 
     return await structured_llm.ainvoke([
