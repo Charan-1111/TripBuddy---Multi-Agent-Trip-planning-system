@@ -306,7 +306,7 @@ export function DiscoverView({
                       className="input-tactile tb-dest-input"
                     />
                   </div>
-                  <div className="tb-preset-pills">
+                  <div className="tb-preset-pills no-scrollbar">
                     {DESTINATION_PRESETS.map((preset) => (
                       <button
                         key={preset}
@@ -514,7 +514,7 @@ export function DiscoverView({
                         onUpdateBuilder({ budget: e.target.value })
                       }
                       placeholder="e.g., 200000"
-                      className="input-tactile flex-1 rounded-2xl px-3.5 py-2 text-sm font-mono-num font-semibold"
+                      className="input-tactile flex-1 min-w-0 rounded-2xl px-3.5 py-2 text-sm font-mono-num font-semibold"
                     />
                   </div>
                 </div>

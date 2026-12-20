@@ -132,7 +132,7 @@ export function TravelConversation({
               </div>
 
               {conversation.messages.length === 0 && (
-                <div className="tb-prompt-chips">
+                <div className="tb-prompt-chips no-scrollbar">
                   {CHAT_STARTERS.map((chip) => (
                     <button
                       key={chip}

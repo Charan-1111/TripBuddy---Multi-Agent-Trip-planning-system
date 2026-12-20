@@ -14,7 +14,6 @@ structured_llm = llm.with_structured_output(
 )
 
 def itinerary_agent(state : TravelState):
-    print("Itinerary agent call")
     intent_json= json.dumps(
         state["travel_intent"],
         indent= 2,

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from decimal import Decimal
 from pydantic import BaseModel, Field, model_validator
@@ -42,3 +42,13 @@ class FlightSearchRequest(BaseModel):
             )
 
         return self
+
+
+class FlighStatus(BaseModel):
+    airline : str
+    flight_number : str
+    origin : str
+    destination : str
+    status : str
+    departure_time : datetime | None = None
+    arrival_time : datetime | None = None
