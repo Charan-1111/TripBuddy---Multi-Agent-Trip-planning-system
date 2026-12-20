@@ -8,6 +8,23 @@ export interface FeedbackSubmitResponse {
   message: string;
 }
 
+export async function fetchFeedbackServiceStatus(
+  signal?: AbortSignal,
+): Promise<{ directEmailEnabled: boolean }> {
+  try {
+    const res = await fetch("/api/feedback", {
+      method: "GET",
+      cache: "no-store",
+      signal,
+    });
+    if (!res.ok) return { directEmailEnabled: false };
+    const data = (await res.json()) as { directEmailEnabled?: boolean };
+    return { directEmailEnabled: Boolean(data.directEmailEnabled) };
+  } catch {
+    return { directEmailEnabled: false };
+  }
+}
+
 export async function submitExperienceFeedback(
   payload: FeedbackRequestPayload,
   signal?: AbortSignal,

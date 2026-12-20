@@ -42,11 +42,10 @@ import { DiscoverView, type VisualBuilderState } from "./DiscoverView";
 import { TripStudioView } from "./TripStudioView";
 import { MyTripsView } from "./MyTripsView";
 import { CommunityView } from "./CommunityView";
-import { FeedbackModal } from "./FeedbackModal";
+import { FeedbackModal, type SupportModalMode } from "./FeedbackModal";
 import {
   AddStopModal,
   ApiErrorModal,
-  ApiInspectorDrawer,
   BuildingTripModal,
   CreatePollModal,
   FlightCompareDrawer,
@@ -191,7 +190,6 @@ function TripBuddyStudioWorkspace({
   // Overlays & Modals
   const [showBuilderOverlay, setShowBuilderOverlay] = useState(false);
   const [builderOverlayPrompt, setBuilderOverlayPrompt] = useState("");
-  const [showApiInspector, setShowApiInspector] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [showAddStopModal, setShowAddStopModal] = useState(false);
   const [showCreatePollModal, setShowCreatePollModal] = useState(false);
@@ -199,7 +197,8 @@ function TripBuddyStudioWorkspace({
   const [reviewModalDest, setReviewModalDest] = useState<string | null>(null);
   const [showFlightDrawer, setShowFlightDrawer] = useState(false);
   const [showStayDrawer, setShowStayDrawer] = useState(false);
-  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
+  const [supportModalMode, setSupportModalMode] =
+    useState<SupportModalMode | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const chatInputRef = useRef<HTMLInputElement | null>(null);
@@ -447,7 +446,6 @@ function TripBuddyStudioWorkspace({
   }
 
   function handlePreviewSampleDelhi() {
-    setShowApiInspector(false);
     setShowErrorModal(false);
     const sample = createSampleDelhiTrip();
     setTrips((prev) => {
@@ -1031,7 +1029,6 @@ function TripBuddyStudioWorkspace({
         activeTrip={activeTrip}
         currency={currency}
         theme={theme}
-        apiStatus={inspector.status}
         onSwitchView={(view) => {
           setActiveView(view);
           window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1039,8 +1036,8 @@ function TripBuddyStudioWorkspace({
         onToggleCurrency={handleToggleCurrency}
         onToggleTheme={handleToggleTheme}
         onNewTrip={handleStartNewTrip}
-        onOpenApiInspector={() => setShowApiInspector(true)}
-        onOpenFeedback={() => setShowFeedbackModal(true)}
+        onOpenFeedback={() => setSupportModalMode("feedback")}
+        onOpenReportIssue={() => setSupportModalMode("issue")}
       />
 
       <main id="app-viewport" className="tb-main">
@@ -1106,7 +1103,6 @@ function TripBuddyStudioWorkspace({
             currency={currency}
             isBusy={isBusy}
             onSaveTrip={handleSaveCurrentTrip}
-            onOpenApiInspector={() => setShowApiInspector(true)}
             onModifyIntentField={(field, val, curr) =>
               void handleModifyIntentField(field, val, curr)
             }
@@ -1175,12 +1171,12 @@ function TripBuddyStudioWorkspace({
             <span>·</span>
             <span>Plan together, travel calmer.</span>
           </div>
-          <div className="flex items-center gap-3 font-mono-num">
+          <div className="flex flex-wrap items-center gap-3 font-mono-num">
             <span>Flights Research Active · Trains/Cabs Phase 2</span>
             <span>·</span>
             <button
               type="button"
-              onClick={() => setShowFeedbackModal(true)}
+              onClick={() => setSupportModalMode("feedback")}
               className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
             >
               Share Feedback
@@ -1188,10 +1184,10 @@ function TripBuddyStudioWorkspace({
             <span>·</span>
             <button
               type="button"
-              onClick={() => setShowApiInspector(true)}
+              onClick={() => setSupportModalMode("issue")}
               className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
             >
-              API Inspector
+              Report Issue
             </button>
           </div>
         </div>
@@ -1221,19 +1217,6 @@ function TripBuddyStudioWorkspace({
             void retryLastRequest().finally(() => setShowBuilderOverlay(false));
           }}
           onCopyJson={(txt) => copyToClipboard(txt, "Request JSON")}
-        />
-      )}
-
-      {showApiInspector && (
-        <ApiInspectorDrawer
-          api={inspector}
-          onClose={() => setShowApiInspector(false)}
-          onResetThread={() => {
-            handleStartNewTrip();
-            setShowApiInspector(false);
-          }}
-          onCopyJson={(txt, label) => copyToClipboard(txt, label)}
-          onLoadSample={handlePreviewSampleDelhi}
         />
       )}
 
@@ -1290,8 +1273,10 @@ function TripBuddyStudioWorkspace({
         />
       )}
 
-      {showFeedbackModal && (
+      {supportModalMode && (
         <FeedbackModal
+          key={supportModalMode}
+          initialMode={supportModalMode}
           initialCategory={getInitialFeedbackCategory(activeView, studioTab)}
           defaultName={defaultUserName}
           defaultEmail={defaultUserEmail}
@@ -1303,9 +1288,14 @@ function TripBuddyStudioWorkspace({
               conversation.travelIntent?.destination ?? activeTrip.destination,
             threadId: conversation.threadId ?? undefined,
           }}
-          onClose={() => setShowFeedbackModal(false)}
+          onClose={() => setSupportModalMode(null)}
           onSuccessToast={(msg) => addToast(msg)}
-          onCopyFallbackText={(txt) => copyToClipboard(txt, "Feedback email")}
+          onCopyFallbackText={(txt) =>
+            copyToClipboard(
+              txt,
+              supportModalMode === "issue" ? "Issue markdown" : "Feedback email",
+            )
+          }
         />
       )}
 

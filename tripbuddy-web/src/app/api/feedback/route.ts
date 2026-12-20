@@ -16,6 +16,32 @@ function getTargetRecipient(): string {
   return FEEDBACK_TARGET_EMAIL;
 }
 
+function hasDirectFeedbackTransport(): boolean {
+  const hasGmail = Boolean(
+    process.env.SENDER_EMAIL &&
+      process.env.GMAIL_CLIENT_ID &&
+      process.env.GMAIL_CLIENT_SECRET &&
+      process.env.GMAIL_REFRESH_TOKEN,
+  );
+  return (
+    hasGmail ||
+    Boolean(process.env.RESEND_API_KEY) ||
+    Boolean(process.env.FEEDBACK_WEBHOOK_URL)
+  );
+}
+
+export async function GET() {
+  return Response.json(
+    {
+      directEmailEnabled: hasDirectFeedbackTransport(),
+      recipient: getTargetRecipient(),
+    },
+    {
+      headers: { "Cache-Control": "no-store" },
+    },
+  );
+}
+
 async function sendViaGmailOAuth({
   to,
   replyTo,

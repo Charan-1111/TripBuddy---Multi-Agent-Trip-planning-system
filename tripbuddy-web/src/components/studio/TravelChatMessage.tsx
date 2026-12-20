@@ -2,6 +2,7 @@
 
 import type { ChatMessage } from "./types";
 import { TripBuddyLogoSvg } from "./Artwork";
+import { SafeMarkdown } from "./SafeMarkdown";
 import { formatCurrencyAmount, formatMissingFieldLabel } from "../../utils/travelIntent";
 
 interface TravelChatMessageProps {
@@ -33,11 +34,16 @@ export function TravelChatMessage({
         <TripBuddyLogoSvg className="w-6 h-6" />
       </div>
 
-      <div className="flex-1 space-y-2.5" style={{ maxWidth: 672 }}>
-        <div className="tb-chat-bubble tb-pre-line">
-          {message.draft
-            ? `Your ${message.draft.duration}-day itinerary for ${message.draft.destination} is ready.`
-            : message.text}
+      <div className="flex-1 min-w-0 space-y-2.5">
+        <div className="tb-chat-bubble is-assistant tb-chat-markdown">
+          {message.draft ? (
+            <p className="m-0">
+              Your <strong>{message.draft.duration}-day</strong> itinerary for{" "}
+              <strong>{message.draft.destination}</strong> is ready.
+            </p>
+          ) : (
+            <SafeMarkdown markdown={message.text} />
+          )}
         </div>
 
         {message.clarificationFields && message.clarificationFields.length > 0 && (

@@ -79,24 +79,37 @@ export function TravelConversation({
       className={`tb-conversation-layout ${hasSummary ? "has-summary" : ""}`}
     >
       <div className="tb-conversation-main space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <PlanningStatus
-            status={conversation.status}
-            elapsedSeconds={elapsedSeconds}
-            hasExistingTrip={Boolean(conversation.activeTripId)}
-            onCancel={onCancel}
-          />
+        {(conversation.status !== "idle" ||
+          conversation.messages.length > 0 ||
+          conversation.threadId) && (
+          <div className="tb-conv-header">
+            <div className="flex items-center gap-2">
+              {conversation.status === "idle" ? (
+                <div className="tb-planning-pill">
+                  <span className="tb-planning-dot" aria-hidden="true" />
+                  <span>Conversation ready for follow-up</span>
+                </div>
+              ) : (
+                <PlanningStatus
+                  status={conversation.status}
+                  elapsedSeconds={elapsedSeconds}
+                  hasExistingTrip={Boolean(conversation.activeTripId)}
+                  onCancel={onCancel}
+                />
+              )}
+            </div>
 
-          {(conversation.messages.length > 0 || conversation.threadId) && (
-            <button
-              type="button"
-              onClick={onStartNewTrip}
-              className="px-3 py-1.5 rounded-xl bg-subtle border border-warm hover:border-strong text-11 font-bold text-primary transition"
-            >
-              + Start New Trip
-            </button>
-          )}
-        </div>
+            {(conversation.messages.length > 0 || conversation.threadId) && (
+              <button
+                type="button"
+                onClick={onStartNewTrip}
+                className="px-3 py-1.5 rounded-xl bg-subtle border border-warm hover:border-strong text-11 font-bold text-primary transition"
+              >
+                + Start New Trip
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Message Thread */}
         <div
