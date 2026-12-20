@@ -1,6 +1,8 @@
 import operator
 from typing import TypedDict, Annotated
 
+from models import FlighStatus, HotelSearchResult
+
 from langchain_core.messages import (
     AnyMessage
 )
@@ -28,8 +30,8 @@ class TravelState(TypedDict):
     destination_iata : str | None
 
     # Agent results
-    flight_results : str
-    hotel_results : str
+    flight_results : list[FlighStatus]
+    hotel_results : list[HotelSearchResult]
     itinerary : dict | None
 
     # Observability

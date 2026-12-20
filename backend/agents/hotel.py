@@ -6,7 +6,6 @@ from tools import tavily_search
 from langchain_core.messages import AIMessage
 
 def hotel_agent(state: TravelState):
-    print("Hotel agent call")
     intent = TravelIntent.model_validate(
         state["travel_intent"]
     )

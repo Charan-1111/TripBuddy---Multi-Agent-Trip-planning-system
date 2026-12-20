@@ -61,7 +61,7 @@ class LocationResolver:
                     state["longitude"]
                 ),
                 self.airports,
-                limit= 3,
+                limit= 1,
                 max_radius= 150
             )
 

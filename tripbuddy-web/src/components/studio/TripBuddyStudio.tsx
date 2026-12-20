@@ -37,7 +37,7 @@ import {
 import type { FeedbackCategory } from "../../utils/feedback";
 import { useTravelConversation } from "../../hooks/useTravelConversation";
 import { TripBuddyLogoSvg } from "./Artwork";
-import { Header } from "./Header";
+import { Header, MobileBottomNav } from "./Header";
 import { DiscoverView, type VisualBuilderState } from "./DiscoverView";
 import { TripStudioView } from "./TripStudioView";
 import { MyTripsView } from "./MyTripsView";
@@ -1298,6 +1298,14 @@ function TripBuddyStudioWorkspace({
           }
         />
       )}
+
+      <MobileBottomNav
+        activeView={activeView}
+        onSwitchView={(view) => {
+          setActiveView(view);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+      />
 
       <ToastStack toasts={toasts} />
     </div>

@@ -39,6 +39,7 @@ export function ItineraryTab({
   currency,
 }: ItineraryTabProps) {
   const [refineInput, setRefineInput] = useState("");
+  const [mobileView, setMobileView] = useState<"timeline" | "map">("timeline");
   const currentDay = trip.days[activeDayIndex] ?? trip.days[0];
   const stops: StopItem[] = currentDay?.stops ?? [];
   const recs = trip.recommendations ?? [];
@@ -55,7 +56,7 @@ export function ItineraryTab({
     <div className="space-y-5">
       {/* Day Selector & Actions */}
       <div className="tb-day-bar">
-        <div className="tb-day-pills">
+        <div className="tb-day-pills no-scrollbar">
           {trip.days.map((d, idx) => (
             <button
               key={d.day}
@@ -101,9 +102,37 @@ export function ItineraryTab({
         </div>
       )}
 
+      {/* Mobile/Tablet Segmented Switcher: Timeline vs Route Map (< 1024px) */}
+      <div
+        className="tb-mobile-itin-toggle"
+        role="tablist"
+        aria-label="Itinerary or Route Map"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileView === "timeline"}
+          onClick={() => setMobileView("timeline")}
+          className={`tb-mode-btn h-10 text-xs ${mobileView === "timeline" ? "is-active" : ""}`}
+        >
+          Timeline ({stops.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mobileView === "map"}
+          onClick={() => setMobileView("map")}
+          className={`tb-mode-btn h-10 text-xs ${mobileView === "map" ? "is-active" : ""}`}
+        >
+          Route Map
+        </button>
+      </div>
+
       {/* Stops List + Interactive Route Map */}
       <div className="tb-itinerary-grid">
-        <div className="space-y-4">
+        <div
+          className={`tb-itin-timeline-col space-y-4 ${mobileView !== "timeline" ? "is-mobile-hidden" : ""}`}
+        >
           <div className="space-y-3">
             {stops.length === 0 ? (
               <div className="card-tactile rounded-2xl p-6 text-center text-sm text-secondary">
@@ -281,7 +310,7 @@ export function ItineraryTab({
                 value={refineInput}
                 onChange={(e) => setRefineInput(e.target.value)}
                 placeholder={`Ask TripBuddy AI to refine Day ${currentDay?.day ?? 1}... e.g., Add a sunset cafe`}
-                className="input-tactile flex-1 rounded-xl px-3.5 py-2 text-xs sm:text-sm"
+                className="input-tactile flex-1 min-w-0 rounded-xl px-3.5 py-2 text-xs sm:text-sm"
               />
               <button
                 type="submit"
@@ -293,14 +322,18 @@ export function ItineraryTab({
           </div>
         </div>
 
-        <InteractiveRouteMap
-          dayNumber={currentDay?.day ?? 1}
-          destination={trip.destination}
-          stops={stops}
-          selectedStopId={selectedStopId || stops[0]?.id || ""}
-          onSelectStop={onSelectStop}
-          currency={currency}
-        />
+        <div
+          className={`tb-itin-map-col ${mobileView !== "map" ? "is-mobile-hidden" : ""}`}
+        >
+          <InteractiveRouteMap
+            dayNumber={currentDay?.day ?? 1}
+            destination={trip.destination}
+            stops={stops}
+            selectedStopId={selectedStopId || stops[0]?.id || ""}
+            onSelectStop={onSelectStop}
+            currency={currency}
+          />
+        </div>
       </div>
     </div>
   );

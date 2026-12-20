@@ -1,7 +1,17 @@
 "use client";
 
 import type { CurrencyCode, ThemeMode, Trip, ViewMode } from "./types";
-import { FeedbackIcon, IssueBugIcon, MoonIcon, SunIcon, TripBuddyLogoSvg } from "./Artwork";
+import {
+  BriefcaseIcon,
+  CompassIcon,
+  FeedbackIcon,
+  IssueBugIcon,
+  MapIcon,
+  MoonIcon,
+  SunIcon,
+  TripBuddyLogoSvg,
+  UsersIcon,
+} from "./Artwork";
 
 interface HeaderProps {
   activeView: ViewMode;
@@ -144,29 +154,48 @@ export function Header({
             onClick={onNewTrip}
             className="btn-primary tb-new-trip-btn"
           >
-            <span>+ New Trip</span>
+            <span className="sm:hidden">+ New</span>
+            <span className="hidden sm:inline">+ New Trip</span>
           </button>
         </div>
       </div>
+    </header>
+  );
+}
 
-      {/* Responsive mobile nav bar */}
-      <nav className="tb-mobile-nav" aria-label="Mobile Navigation">
-        {navItems.map((item) => (
+export function MobileBottomNav({
+  activeView,
+  onSwitchView,
+}: {
+  activeView: ViewMode;
+  onSwitchView: (view: ViewMode) => void;
+}) {
+  const items: { id: ViewMode; label: string; icon: React.ReactNode }[] = [
+    { id: "discover", label: "Explore", icon: <CompassIcon className="w-5 h-5" /> },
+    { id: "studio", label: "Studio", icon: <MapIcon className="w-5 h-5" /> },
+    { id: "trips", label: "My Trips", icon: <BriefcaseIcon className="w-5 h-5" /> },
+    { id: "community", label: "Community", icon: <UsersIcon className="w-5 h-5" /> },
+  ];
+
+  return (
+    <nav className="tb-mobile-bottom-nav" aria-label="Mobile Navigation">
+      {items.map((item) => {
+        const isActive = activeView === item.id;
+        return (
           <button
             key={item.id}
             type="button"
             onClick={() => onSwitchView(item.id)}
-            className={`nav-pill ${activeView === item.id ? "is-active" : ""}`}
+            className={`tb-mnav-btn ${isActive ? "is-active" : ""}`}
+            aria-current={isActive ? "page" : undefined}
           >
-            <span>{item.label}</span>
-            {item.badge && (
-              <span className="tb-nav-badge font-mono-num bg-accent-soft">
-                {item.badge}
-              </span>
-            )}
+            <span className="tb-mnav-icon-wrap" aria-hidden="true">
+              {item.icon}
+            </span>
+            <span className="tb-mnav-label">{item.label}</span>
           </button>
-        ))}
-      </nav>
-    </header>
+        );
+      })}
+    </nav>
   );
 }
