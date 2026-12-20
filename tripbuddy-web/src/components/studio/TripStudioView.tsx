@@ -243,7 +243,7 @@ export function TripStudioView({
 
       {/* Studio Sub-tabs */}
       <div
-        className="tb-studio-tabs"
+        className="tb-studio-tabs no-scrollbar"
         role="tablist"
         aria-label="Trip Studio Sections"
       >

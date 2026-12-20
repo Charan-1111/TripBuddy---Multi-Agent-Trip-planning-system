@@ -179,7 +179,8 @@ export function DiscoverView({
                 <span className="text-accent flex items-center">
                   <SparkleIcon className="w-4 h-4" />
                 </span>
-                <span>Ask TripBuddy AI</span>
+                <span className="show-xs-only">Ask AI</span>
+                <span className="show-sm-up">Ask TripBuddy AI</span>
               </button>
               <button
                 type="button"
@@ -189,7 +190,8 @@ export function DiscoverView({
                 <span className="text-teal flex items-center">
                   <PinIcon className="w-4 h-4" />
                 </span>
-                <span>Visual Trip Builder</span>
+                <span className="show-xs-only">Trip Builder</span>
+                <span className="show-sm-up">Visual Trip Builder</span>
               </button>
             </div>
 
@@ -304,7 +306,18 @@ export function DiscoverView({
                       }
                       placeholder="Where to? (e.g., Tokyo)"
                       className="input-tactile tb-dest-input"
+                      style={{ paddingRight: builder.destination ? 36 : undefined }}
                     />
+                    {builder.destination && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateBuilder({ destination: "" })}
+                        className="tb-dest-clear"
+                        aria-label="Clear destination"
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
                   <div className="tb-preset-pills no-scrollbar">
                     {DESTINATION_PRESETS.map((preset) => (

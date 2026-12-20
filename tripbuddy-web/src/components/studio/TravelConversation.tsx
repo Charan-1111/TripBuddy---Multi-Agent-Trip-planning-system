@@ -230,13 +230,13 @@ export function TravelConversation({
             e.preventDefault();
             onSendMessage();
           }}
-          className="tb-chat-form"
+          className="tb-composer-box"
         >
           <button
             type="button"
             disabled={isBusy}
             onClick={onUseCurrentLocation}
-            className="px-3 py-3 rounded-2xl bg-subtle border border-warm hover:border-strong text-xs font-bold text-primary shrink-0 transition"
+            className="tb-composer-loc-btn"
             title="Use current location as departure point"
             aria-label="Use current location"
           >
@@ -251,19 +251,19 @@ export function TravelConversation({
             onChange={(e) => onChatInputChange(e.target.value)}
             placeholder={
               conversation.clarificationRequired
-                ? "Reply with the missing details (e.g., 2 adults, 2027-01-15)..."
+                ? "Reply with missing details (e.g., 2 adults, 2027-01-15)..."
                 : conversation.activeTripId
                   ? "Ask to refine your itinerary, dates, or budget..."
                   : "Plan a trip from Mumbai to Tokyo..."
             }
-            className="input-tactile tb-chat-input"
+            className="tb-composer-input"
           />
           <button
             type="submit"
             disabled={isBusy || !chatInput.trim()}
             className="btn-primary tb-chat-send"
           >
-            <span>Send</span>
+            <span className="show-sm-up">Send</span>
             <PlaneIcon className="w-4 h-4" />
           </button>
         </form>
