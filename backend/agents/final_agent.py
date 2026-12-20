@@ -8,6 +8,7 @@ from langchain_core.messages import (
 
 
 def final_agent(state : TravelState):
+    print("Final Agent call")
     itinerary_json = json.dumps(
         state["itinerary"],
         indent=2,

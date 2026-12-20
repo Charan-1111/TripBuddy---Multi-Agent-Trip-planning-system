@@ -9,6 +9,7 @@ class FlightAgent:
         self.http_client = http_client
 
     async def flight_agent(self, state : TravelState):
+        print("Flight agent call")
         # intent = TravelIntent.model_validate(
         #     state["travel_intent"]
         # )
