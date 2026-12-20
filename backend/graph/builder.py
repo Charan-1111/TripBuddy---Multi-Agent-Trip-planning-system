@@ -1,12 +1,12 @@
 from langgraph.graph import StateGraph, START, END
 from .state import TravelState
 from agents import (
-    flight_agent, 
     hotel_agent, 
     itinerary_agent, 
     final_agent,
     travel_intent_agent,
-    clarification_agent
+    clarification_agent,
+    FlightAgent
     )
 
 from gaurdrails import validate_travel_intent
@@ -25,6 +25,7 @@ def build_travel_agent(airports, http_client, checkpointer = None):
     graph = StateGraph(TravelState)
 
     location_resolver = LocationResolver(airports, http_client= http_client)
+    flight_agent = FlightAgent(http_client= http_client)
 
     # Intent and validation
     graph.add_node("travel_intent", travel_intent_agent)
@@ -33,7 +34,7 @@ def build_travel_agent(airports, http_client, checkpointer = None):
     graph.add_node("resolve_location", location_resolver.resolve)
 
     # Existing agents
-    graph.add_node("flight_agent", flight_agent)
+    graph.add_node("flight_agent", flight_agent.flight_agent)
     graph.add_node("hotel_agent", hotel_agent)
     graph.add_node("itinerary_agent", itinerary_agent)
     graph.add_node("final_agent", final_agent)
