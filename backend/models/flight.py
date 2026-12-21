@@ -44,11 +44,22 @@ class FlightSearchRequest(BaseModel):
         return self
 
 
+class FlightEndpoint(BaseModel):
+    airport : str | None = None
+    iata : str | None = None
+    terminal : str | None = None
+    gate : str | None = None
+    scheduled_time : datetime | None = None
+    delay_minutes : int | None = None
+
+
+
 class FlighStatus(BaseModel):
     airline : str
     flight_number : str
-    origin : str
-    destination : str
     status : str
-    departure_time : datetime | None = None
-    arrival_time : datetime | None = None
+
+    departure : FlightEndpoint
+    arrival : FlightEndpoint
+
+

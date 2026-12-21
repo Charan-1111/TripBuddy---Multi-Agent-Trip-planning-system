@@ -2,6 +2,12 @@ import type {
   ArtworkVariant,
   CabinClass,
   DayPlan,
+  FlightEndpoint,
+  FlightStatus,
+  HotelResearchResult,
+  ProviderError,
+  ProviderResult,
+  ProviderStatus,
   SquadMember,
   TravelApiActivity,
   TravelApiDay,
@@ -175,6 +181,329 @@ export function validateItinerary(raw: unknown): TravelApiItinerary | null {
   };
 }
 
+const PROVIDER_STATUS_SET = new Set<ProviderStatus>([
+  "SUCCESS",
+  "PARTIAL_SUCCESS",
+  "NO_RESULTS",
+  "FAILED",
+]);
+
+function isValidProviderStatus(value: unknown): value is ProviderStatus {
+  return typeof value === "string" && PROVIDER_STATUS_SET.has(value as ProviderStatus);
+}
+
+export function validateSafeHttpUrl(
+  rawUrl: unknown,
+): { href: string; hostname: string } | null {
+  if (typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    if (!parsed.hostname) return null;
+    return {
+      href: parsed.toString(),
+      hostname: parsed.hostname.replace(/^www\./i, ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function sanitizeProviderErrorMessage(
+  err: Pick<ProviderError, "code" | "message">,
+  serviceLabel: "flight" | "hotel",
+): string {
+  const raw = typeof err.message === "string" ? err.message.trim() : "";
+  const code = typeof err.code === "string" ? err.code.trim().toUpperCase() : "";
+
+  const looksInternal =
+    !raw ||
+    raw.length > 240 ||
+    /\r|\n/.test(raw) ||
+    /(traceback|file\s+"|\/users\/|\/app\/|\/home\/|api[_-]?key|access[_-]?key|bearer\s+|authorization|secret|token=|exception:|errno|stack)/i.test(
+      raw,
+    );
+
+  if (!looksInternal) {
+    return raw;
+  }
+
+  if (code.includes("TIMEOUT")) {
+    return serviceLabel === "flight"
+      ? "The flight status service timed out. You can still review your itinerary and retry later."
+      : "Hotel research timed out. Please retry or check again shortly.";
+  }
+  if (code.includes("RATE_LIMIT") || code.includes("429")) {
+    return serviceLabel === "flight"
+      ? "Flight status lookups are temporarily rate-limited. Please try again in a moment."
+      : "Hotel research is temporarily rate-limited. Please try again in a moment.";
+  }
+  if (code.includes("AUTH") || code.includes("KEY")) {
+    return serviceLabel === "flight"
+      ? "Live flight status lookup is currently unavailable for this environment."
+      : "Live hotel research is currently unavailable for this environment.";
+  }
+
+  return serviceLabel === "flight"
+    ? "Live flight status lookup encountered an error. Other parts of your trip remain available."
+    : "Hotel research encountered an error. Other parts of your trip remain available.";
+}
+
+function validateProviderErrors(rawErrors: unknown): ProviderError[] {
+  if (!Array.isArray(rawErrors)) return [];
+  const errors: ProviderError[] = [];
+  for (const item of rawErrors) {
+    if (!isRecord(item)) continue;
+    const code = asNullableString(item.code) ?? "PROVIDER_ERROR";
+    const message =
+      asNullableString(item.message) ?? "Provider search encountered an error.";
+    const source = asNullableString(item.source);
+    errors.push({
+      code,
+      message,
+      ...(source !== null ? { source } : {}),
+    });
+  }
+  return errors;
+}
+
+function validateFlightEndpoint(raw: unknown): FlightEndpoint {
+  const r = isRecord(raw) ? raw : {};
+  return {
+    airport: asNullableString(r.airport),
+    iata: asNullableString(r.iata),
+    terminal: asNullableString(r.terminal),
+    gate: asNullableString(r.gate),
+    scheduled_time: asNullableString(r.scheduled_time),
+    delay_minutes: asNullableNumber(r.delay_minutes),
+  };
+}
+
+export function validateFlightStatusRecord(raw: unknown): FlightStatus | null {
+  if (!isRecord(raw)) return null;
+
+  const hasDepKey = "departure" in raw && raw.departure !== undefined && raw.departure !== null;
+  const hasArrKey = "arrival" in raw && raw.arrival !== undefined && raw.arrival !== null;
+  if ((hasDepKey && !isRecord(raw.departure)) || (hasArrKey && !isRecord(raw.arrival))) {
+    return null;
+  }
+
+  const depIsRecord = isRecord(raw.departure);
+  const arrIsRecord = isRecord(raw.arrival);
+  const airline = asNullableString(raw.airline);
+  const flightNumber = asNullableString(raw.flight_number);
+  const status = asNullableString(raw.status);
+
+  if (!depIsRecord && !arrIsRecord && !airline && !flightNumber) {
+    return null;
+  }
+
+  return {
+    airline,
+    flight_number: flightNumber,
+    status,
+    departure: validateFlightEndpoint(raw.departure),
+    arrival: validateFlightEndpoint(raw.arrival),
+  };
+}
+
+export function validateHotelResearchRecord(
+  raw: unknown,
+): HotelResearchResult | null {
+  if (!isRecord(raw)) return null;
+  const title = asNullableString(raw.title);
+  if (!title) return null;
+
+  const rawUrl = asNullableString(raw.url);
+  const safeUrl = validateSafeHttpUrl(rawUrl);
+  const description =
+    typeof raw.description === "string" ? raw.description.trim() : "";
+
+  return {
+    title,
+    url: safeUrl ? safeUrl.href : "",
+    description,
+    relevance_score: asNullableNumber(raw.relevance_score),
+  };
+}
+
+export function normalizeProviderResult<T>(
+  raw: unknown,
+  validateItem: (item: unknown) => T | null,
+  fallbackProvider: string,
+): { structured: ProviderResult<T> | null; legacyText: string | null } {
+  if (raw === null || raw === undefined) {
+    return { structured: null, legacyText: null };
+  }
+
+  // Explicit backward-compatibility adapter for legacy string provider outputs
+  if (typeof raw === "string") {
+    return {
+      structured: null,
+      legacyText: raw.trim() ? raw : null,
+    };
+  }
+
+  if (!isRecord(raw)) {
+    return {
+      structured: {
+        provider: fallbackProvider,
+        status: "FAILED",
+        results: [],
+        errors: [
+          {
+            code: "MALFORMED_PAYLOAD",
+            message: "Provider response payload had an unexpected format.",
+            source: fallbackProvider,
+          },
+        ],
+      },
+      legacyText: null,
+    };
+  }
+
+  const provider = asNullableString(raw.provider) ?? fallbackProvider;
+  const errors = validateProviderErrors(raw.errors);
+
+  if (!isValidProviderStatus(raw.status)) {
+    return {
+      structured: {
+        provider,
+        status: "FAILED",
+        results: [],
+        errors:
+          errors.length > 0
+            ? errors
+            : [
+                {
+                  code: "MALFORMED_PROVIDER_STATUS",
+                  message: "Provider response returned an unrecognized status.",
+                  source: provider,
+                },
+              ],
+      },
+      legacyText: null,
+    };
+  }
+
+  const status: ProviderStatus = raw.status;
+
+  if (status === "FAILED") {
+    const partialValid = Array.isArray(raw.results)
+      ? raw.results
+          .map(validateItem)
+          .filter((item): item is T => item !== null)
+      : [];
+    return {
+      structured: {
+        provider,
+        status: "FAILED",
+        results: partialValid,
+        errors:
+          errors.length > 0
+            ? errors
+            : [
+                {
+                  code: "PROVIDER_FAILED",
+                  message: "Provider search could not be completed.",
+                  source: provider,
+                },
+              ],
+      },
+      legacyText: null,
+    };
+  }
+
+  if (!Array.isArray(raw.results)) {
+    return {
+      structured: {
+        provider,
+        status: "FAILED",
+        results: [],
+        errors:
+          errors.length > 0
+            ? errors
+            : [
+                {
+                  code: "MALFORMED_RESULTS",
+                  message: "Provider results list had an unexpected format.",
+                  source: provider,
+                },
+              ],
+      },
+      legacyText: null,
+    };
+  }
+
+  const validItems: T[] = [];
+  let droppedCount = 0;
+  for (const item of raw.results) {
+    const validated = validateItem(item);
+    if (validated !== null) {
+      validItems.push(validated);
+    } else {
+      droppedCount += 1;
+    }
+  }
+
+  if (droppedCount > 0 && validItems.length === 0 && raw.results.length > 0) {
+    return {
+      structured: {
+        provider,
+        status: "FAILED",
+        results: [],
+        errors:
+          errors.length > 0
+            ? errors
+            : [
+                {
+                  code: "MALFORMED_RECORDS",
+                  message: "Provider returned records in an unreadable format.",
+                  source: provider,
+                },
+              ],
+      },
+      legacyText: null,
+    };
+  }
+
+  if (droppedCount > 0 && validItems.length > 0) {
+    const nextErrors =
+      errors.length > 0
+        ? errors
+        : [
+            {
+              code: "PARTIAL_MALFORMED_RECORDS",
+              message: `${droppedCount} malformed result record(s) could not be displayed.`,
+              source: provider,
+            },
+          ];
+    return {
+      structured: {
+        provider,
+        status: "PARTIAL_SUCCESS",
+        results: validItems,
+        errors: nextErrors,
+      },
+      legacyText: null,
+    };
+  }
+
+  return {
+    structured: {
+      provider,
+      status,
+      results: validItems,
+      errors,
+    },
+    legacyText: null,
+  };
+}
+
 export function validateTravelApiResponse(
   raw: unknown,
 ): TravelApiResponse | null {
@@ -189,8 +518,10 @@ export function validateTravelApiResponse(
       travel_intent: validateTravelIntent(raw.travel_intent),
       clarification_required: false,
       missing_fields: [],
-      flight_results: "",
-      hotel_results: "",
+      flight_results: null,
+      hotel_results: null,
+      legacy_flight_results_text: null,
+      legacy_hotel_results_text: null,
       itinerary: null,
       llm_calls: typeof raw.llm_calls === "number" ? raw.llm_calls : 0,
     };
@@ -209,6 +540,17 @@ export function validateTravelApiResponse(
         .map((f) => f.trim())
     : [];
 
+  const normalizedFlights = normalizeProviderResult(
+    raw.flight_results,
+    validateFlightStatusRecord,
+    "aviationstack",
+  );
+  const normalizedHotels = normalizeProviderResult(
+    raw.hotel_results,
+    validateHotelResearchRecord,
+    "tavily",
+  );
+
   return {
     success: true,
     thread_id: raw.thread_id.trim(),
@@ -216,10 +558,10 @@ export function validateTravelApiResponse(
     travel_intent: validateTravelIntent(raw.travel_intent),
     clarification_required: Boolean(raw.clarification_required),
     missing_fields: missingFields,
-    flight_results:
-      typeof raw.flight_results === "string" ? raw.flight_results : "",
-    hotel_results:
-      typeof raw.hotel_results === "string" ? raw.hotel_results : "",
+    flight_results: normalizedFlights.structured,
+    hotel_results: normalizedHotels.structured,
+    legacy_flight_results_text: normalizedFlights.legacyText,
+    legacy_hotel_results_text: normalizedHotels.legacyText,
     itinerary: validateItinerary(raw.itinerary),
     llm_calls:
       typeof raw.llm_calls === "number" && Number.isFinite(raw.llm_calls)
@@ -472,8 +814,10 @@ export function hydrateTripFromBackend(
     threadId: data.thread_id,
     travelIntent: intent,
     rawAnswer: data.answer,
-    flightResultsText: data.flight_results,
-    hotelResultsText: data.hotel_results,
+    flightResults: data.flight_results,
+    hotelResults: data.hotel_results,
+    legacyFlightResultsText: data.legacy_flight_results_text ?? null,
+    legacyHotelResultsText: data.legacy_hotel_results_text ?? null,
     itineraryCurrency: it.currency ?? intent?.currency ?? "INR",
     apiEstimatedTotal: estimatedTotal,
     recommendations: (it.recommendations ?? []).map((text, idx) => ({
@@ -538,42 +882,33 @@ export function classifyTravelResponse(
   };
 }
 
-export interface ParsedFlightLeg {
-  airport: string;
-  iata: string;
-  terminal: string;
-  gate: string;
-  scheduled: string;
-  delay: string;
+function formatTimezoneOffsetLabel(offsetRaw?: string): string | null {
+  if (!offsetRaw) return null;
+  const upper = offsetRaw.trim().toUpperCase();
+  if (!upper) return null;
+  if (upper === "Z" || upper === "+00:00" || upper === "-00:00" || upper === "+0000" || upper === "-0000") {
+    return "UTC";
+  }
+  const m = /^([+-])(\d{2}):?(\d{2})$/.exec(upper);
+  if (!m) return upper;
+  return `UTC${m[1]}${m[2]}:${m[3]}`;
 }
 
-export interface ParsedFlightStatus {
-  airline: string;
-  flightNumber: string;
-  status: string;
-  departure: ParsedFlightLeg;
-  arrival: ParsedFlightLeg;
-}
-
-export interface ParsedFlightResults {
-  heading: string | null;
-  flights: ParsedFlightStatus[];
-}
-
-export interface ParsedHotelResult {
-  index: number;
-  title: string;
-  url: string | null;
-  snippet: string;
-}
-
-export function formatFlightTimestamp(raw: string): {
+export function formatFlightTimestamp(raw: string | null | undefined): {
   dateLabel: string;
   timeLabel: string;
+  timezoneLabel: string | null;
 } {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(raw.trim());
+  if (!raw || typeof raw !== "string" || !raw.trim()) {
+    return { dateLabel: "", timeLabel: "TBD", timezoneLabel: null };
+  }
+  const trimmed = raw.trim();
+  const m =
+    /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?(Z|[+-]\d{2}:?\d{2})?$/i.exec(
+      trimmed,
+    );
   if (!m) {
-    return { dateLabel: "", timeLabel: raw || "TBD" };
+    return { dateLabel: "", timeLabel: trimmed, timezoneLabel: null };
   }
   const months = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -582,110 +917,11 @@ export function formatFlightTimestamp(raw: string): {
   const monthIdx = Number(m[2]) - 1;
   const day = Number(m[3]);
   const monthLabel = months[monthIdx] ?? m[2];
+  const timeLabel = m[4] && m[5] ? `${m[4]}:${m[5]}` : "TBD";
+  const timezoneLabel = formatTimezoneOffsetLabel(m[6]);
   return {
     dateLabel: `${day} ${monthLabel}`,
-    timeLabel: m[4],
+    timeLabel,
+    timezoneLabel,
   };
-}
-
-export function parseFlightStatusResults(text: string): ParsedFlightResults {
-  if (!text || !text.trim()) {
-    return { heading: null, flights: [] };
-  }
-
-  const blocks = text
-    .split(/\n\s*---+\s*\n/)
-    .map((b) => b.trim())
-    .filter(Boolean);
-
-  let heading: string | null = null;
-  const flights: ParsedFlightStatus[] = [];
-
-  for (const block of blocks) {
-    const lines = block
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
-
-    if (lines.length > 0 && /^Live flights\b/i.test(lines[0])) {
-      heading = lines[0];
-    }
-
-    const airlineLine = lines.find((l) => /^Airline:/i.test(l));
-    if (!airlineLine) continue;
-
-    const getVal = (prefix: RegExp, scopeLines: string[], fallback = "N/A") => {
-      const hit = scopeLines.find((l) => prefix.test(l));
-      return hit ? hit.replace(prefix, "").trim() || fallback : fallback;
-    };
-
-    const depIdx = lines.findIndex((l) => /^Departure:/i.test(l));
-    const arrIdx = lines.findIndex((l) => /^Arrival:/i.test(l));
-
-    const depLines =
-      depIdx >= 0
-        ? lines.slice(depIdx + 1, arrIdx > depIdx ? arrIdx : undefined)
-        : [];
-    const arrLines = arrIdx >= 0 ? lines.slice(arrIdx + 1) : [];
-
-    flights.push({
-      airline: airlineLine.replace(/^Airline:/i, "").trim() || "Unknown airline",
-      flightNumber: getVal(/^Flight:/i, lines, "Unknown"),
-      status: getVal(/^Status:/i, lines, "Unknown"),
-      departure: {
-        airport: getVal(/^-\s*Airport:/i, depLines, "Unknown airport"),
-        iata: getVal(/^-\s*IATA:/i, depLines, "---"),
-        terminal: getVal(/^-\s*Terminal:/i, depLines, "N/A"),
-        gate: getVal(/^-\s*Gate:/i, depLines, "N/A"),
-        scheduled: getVal(/^-\s*Scheduled:/i, depLines, "Unknown"),
-        delay: getVal(/^-\s*Delay:/i, depLines, "N/A"),
-      },
-      arrival: {
-        airport: getVal(/^-\s*Airport:/i, arrLines, "Unknown airport"),
-        iata: getVal(/^-\s*IATA:/i, arrLines, "---"),
-        terminal: getVal(/^-\s*Terminal:/i, arrLines, "N/A"),
-        gate: getVal(/^-\s*Gate:/i, arrLines, "N/A"),
-        scheduled: getVal(/^-\s*Scheduled:/i, arrLines, "Unknown"),
-        delay: getVal(/^-\s*Delay:/i, arrLines, "N/A"),
-      },
-    });
-  }
-
-  return { heading, flights };
-}
-
-export function parseHotelSearchResults(text: string): ParsedHotelResult[] {
-  if (!text || !text.trim()) return [];
-  const blocks = text
-    .split(/\n\s*\n/)
-    .map((b) => b.trim())
-    .filter(Boolean);
-
-  const results: ParsedHotelResult[] = [];
-  for (const block of blocks) {
-    const lines = block
-      .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length === 0) continue;
-
-    const headerMatch = /^(\d+)\.\s*\*\*(.+?)\*\*/.exec(lines[0]);
-    if (!headerMatch) continue;
-
-    const index = Number(headerMatch[1]);
-    const title = headerMatch[2].trim();
-    const urlLine = lines.find((l) => /^https?:\/\//i.test(l)) ?? null;
-    const snippetLines = lines.filter(
-      (l, idx) => idx > 0 && l !== urlLine,
-    );
-
-    results.push({
-      index,
-      title,
-      url: urlLine,
-      snippet: snippetLines.join(" "),
-    });
-  }
-
-  return results;
 }

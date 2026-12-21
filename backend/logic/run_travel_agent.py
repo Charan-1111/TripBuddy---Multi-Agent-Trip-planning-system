@@ -23,8 +23,8 @@ async def run_travel_agent(
             HumanMessage(content= user_input)
         ],
         "user_query" : user_input,
-        "flight_results": "",
-        "hotel_results": "",
+        "flight_results": None,
+        "hotel_results": None,
         "itinerary": None,
 
         "missing_fields": [],
@@ -66,12 +66,12 @@ async def run_travel_agent(
 
         "flight_results": result.get(
             "flight_results",
-            ""
+            {}
         ),
 
         "hotel_results": result.get(
             "hotel_results",
-            ""
+            {}
         ),
 
         "itinerary": result.get("itinerary"),

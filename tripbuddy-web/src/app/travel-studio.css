@@ -2964,6 +2964,43 @@ body {
   }
 }
 
+.tb-status-pill.is-danger,
+.tb-provider-error {
+  border-color: rgba(212, 82, 48, 0.35);
+  background-color: rgba(234, 101, 66, 0.1);
+}
+
+.tb-status-pill.is-danger {
+  color: var(--accent-primary-hover);
+}
+
+@keyframes tbPulseSkeleton {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 0.9; }
+}
+
+.tb-skeleton-line,
+.tb-skeleton-block {
+  border-radius: 10px;
+  background-color: var(--bg-subtle);
+  animation: tbPulseSkeleton 1.4s ease-in-out infinite;
+}
+
+.tb-skeleton-line {
+  height: 12px;
+}
+
+.tb-skeleton-line.w-full { width: 100%; }
+.tb-skeleton-line.w-2-3 { width: 66%; }
+.tb-skeleton-line.w-1-2 { width: 50%; }
+.tb-skeleton-line.w-1-3 { width: 33%; }
+
+.tb-skeleton-block {
+  height: 74px;
+  width: 100%;
+  border-radius: 16px;
+}
+
 @media print {
   .tb-header,
   .tb-mobile-bottom-nav,

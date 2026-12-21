@@ -30,8 +30,8 @@ class TravelState(TypedDict):
     destination_iata : str | None
 
     # Agent results
-    flight_results : list[FlighStatus]
-    hotel_results : list[HotelSearchResult]
+    flight_results : dict | None
+    hotel_results : dict | None
     itinerary : dict | None
 
     # Observability

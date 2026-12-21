@@ -7,16 +7,14 @@ import {
   getSelectedFlight,
   getSelectedStay,
 } from "./data";
-import {
-  formatFlightTimestamp,
-  parseFlightStatusResults,
-  parseHotelSearchResults,
-} from "../../utils/travelResponse";
 import { DestinationBannerSvg, PlaneIcon } from "./Artwork";
+import { FlightResultsSection } from "./FlightResultsSection";
+import { HotelResultsSection } from "./HotelResultsSection";
 
 interface FlightsTabProps {
   trip: Trip;
   currency: CurrencyCode;
+  isLoading?: boolean;
   onOpenFlightDrawer: () => void;
   onPhase2Notice: (label: string) => void;
 }
@@ -24,165 +22,21 @@ interface FlightsTabProps {
 export function FlightsTab({
   trip,
   currency,
+  isLoading = false,
   onOpenFlightDrawer,
   onPhase2Notice,
 }: FlightsTabProps) {
   const flight = getSelectedFlight(trip);
   const totals = computeTripTotals(trip);
 
-  const parsedFlightFeed =
-    !flight && trip.flightResultsText
-      ? parseFlightStatusResults(trip.flightResultsText)
-      : { heading: null, flights: [] };
-
   return (
     <div className="space-y-6">
       {!flight && (
-        <section className="space-y-4">
-          <div className="card-tactile rounded-2xl p-4 sm:p-5 tb-flight-intel flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-accent">
-                <PlaneIcon className="w-4 h-4" />
-                <span>
-                  {parsedFlightFeed.heading ?? "Flight Status Research"}
-                </span>
-              </span>
-              <p className="text-xs text-secondary m-0 mt-1">
-                Live flight status lookup only — ticket fares and future
-                date-specific seat availability are unverified.
-              </p>
-            </div>
-            <span className="px-2.5 py-1 rounded-full bg-amber-soft text-amber text-10 font-mono-num font-bold shrink-0">
-              Unverified · Status Only
-            </span>
-          </div>
-
-          {parsedFlightFeed.flights.length > 0 ? (
-            <div className="tb-flights-stays-grid">
-              {parsedFlightFeed.flights.map((f, idx) => {
-                const depTime = formatFlightTimestamp(f.departure.scheduled);
-                const arrTime = formatFlightTimestamp(f.arrival.scheduled);
-                return (
-                  <article
-                    key={`${f.flightNumber}-${idx}`}
-                    className="card-tactile rounded-3xl p-5 flex flex-col justify-between gap-4"
-                  >
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className="w-10 h-10 rounded-xl bg-hero text-white flex items-center justify-center shrink-0"
-                            aria-hidden="true"
-                          >
-                            <PlaneIcon className="w-5 h-5" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="font-bold text-sm text-primary truncate">
-                              {f.airline}
-                            </div>
-                            <div className="text-xs font-mono-num text-muted">
-                              Flight {f.flightNumber}
-                            </div>
-                          </div>
-                        </div>
-                        <span className="px-2.5 py-1 rounded-full bg-teal-soft text-11 font-mono-num font-bold uppercase shrink-0">
-                          {f.status}
-                        </span>
-                      </div>
-
-                      <div className="p-4 rounded-2xl bg-canvas border border-warm flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="font-mono-num font-bold text-xl text-primary">
-                            {f.departure.iata}
-                          </div>
-                          <div className="font-mono-num text-xs font-bold text-primary mt-0.5">
-                            {depTime.timeLabel}
-                          </div>
-                          {depTime.dateLabel && (
-                            <div className="font-mono-num text-10 text-muted">
-                              {depTime.dateLabel}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex-1 flex flex-col items-center text-center px-2">
-                          <div className="text-10 font-mono-num text-muted uppercase">
-                            Scheduled Status
-                          </div>
-                          <div className="w-full flex items-center gap-1 my-1">
-                            <div className="flex-1 border-t border-dashed border-strong" />
-                            <span className="text-accent flex items-center">
-                              <PlaneIcon className="w-3.5 h-3.5" />
-                            </span>
-                            <div className="flex-1 border-t border-dashed border-strong" />
-                          </div>
-                          <div className="text-10 text-muted">
-                            Fares not included
-                          </div>
-                        </div>
-
-                        <div className="text-right min-w-0">
-                          <div className="font-mono-num font-bold text-xl text-primary">
-                            {f.arrival.iata}
-                          </div>
-                          <div className="font-mono-num text-xs font-bold text-primary mt-0.5">
-                            {arrTime.timeLabel}
-                          </div>
-                          {arrTime.dateLabel && (
-                            <div className="font-mono-num text-10 text-muted">
-                              {arrTime.dateLabel}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="tb-flight-leg-grid text-11">
-                        <div className="p-2.5 rounded-xl bg-subtle/55 border border-warm space-y-0.5">
-                          <div className="font-bold text-primary truncate">
-                            Dep: {f.departure.airport}
-                          </div>
-                          <div className="font-mono-num text-muted">
-                            Terminal {f.departure.terminal} · Gate{" "}
-                            {f.departure.gate} · Delay {f.departure.delay}
-                          </div>
-                        </div>
-                        <div className="p-2.5 rounded-xl bg-subtle/55 border border-warm space-y-0.5">
-                          <div className="font-bold text-primary truncate">
-                            Arr: {f.arrival.airport}
-                          </div>
-                          <div className="font-mono-num text-muted">
-                            Terminal {f.arrival.terminal} · Gate{" "}
-                            {f.arrival.gate} · Delay {f.arrival.delay}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="pt-3 border-t border-dashed border-warm flex items-center justify-between text-11 text-muted">
-                      <span>Status lookup only</span>
-                      <span className="font-mono-num font-semibold text-amber">
-                        Check airline for live fare
-                      </span>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="card-tactile rounded-2xl p-5">
-              {trip.flightResultsText ? (
-                <p className="text-xs sm:text-sm text-secondary m-0 tb-pre-line leading-relaxed">
-                  {trip.flightResultsText}
-                </p>
-              ) : (
-                <p className="text-xs sm:text-sm text-muted m-0">
-                  No flight status or fare offers were returned by the backend
-                  for this trip.
-                </p>
-              )}
-            </div>
-          )}
-        </section>
+        <FlightResultsSection
+          flightResults={trip.flightResults}
+          legacyText={trip.legacyFlightResultsText}
+          isLoading={isLoading}
+        />
       )}
 
       {flight && (
@@ -310,6 +164,7 @@ export function FlightsTab({
 interface StaysTabProps {
   trip: Trip;
   currency: CurrencyCode;
+  isLoading?: boolean;
   onOpenStayDrawer: () => void;
   onSelectStay: (stayId: string) => void;
 }
@@ -317,94 +172,21 @@ interface StaysTabProps {
 export function StaysTab({
   trip,
   currency,
+  isLoading = false,
   onOpenStayDrawer,
   onSelectStay,
 }: StaysTabProps) {
   const stay = getSelectedStay(trip);
   const totals = computeTripTotals(trip);
 
-  const parsedHotelFeed =
-    !stay && trip.hotelResultsText
-      ? parseHotelSearchResults(trip.hotelResultsText)
-      : [];
-
   return (
     <div className="space-y-6">
       {!stay && (
-        <section className="space-y-4">
-          <div className="card-tactile rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-teal">
-                Hotel Research Results
-              </span>
-              <p className="text-xs text-secondary m-0 mt-1">
-                Informational web results — live room inventory, availability,
-                and nightly rates must be verified with a booking provider.
-              </p>
-            </div>
-            <span className="px-2.5 py-1 rounded-full bg-amber-soft text-amber text-10 font-mono-num font-bold shrink-0">
-              Informational · Unverified
-            </span>
-          </div>
-
-          {parsedHotelFeed.length > 0 ? (
-            <div className="tb-hotels-grid">
-              {parsedHotelFeed.map((h) => (
-                <article
-                  key={`${h.index}-${h.title}`}
-                  className="card-tactile rounded-2xl p-4 flex flex-col justify-between gap-3"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded-full bg-teal-soft text-10 font-mono-num font-bold">
-                        Result #{h.index}
-                      </span>
-                      <span className="text-10 font-mono-num text-muted">
-                        Rate unverified
-                      </span>
-                    </div>
-                    <h4 className="font-bold text-sm text-primary m-0 leading-snug">
-                      {h.title}
-                    </h4>
-                    {h.snippet && (
-                      <p className="text-xs text-secondary m-0 leading-relaxed">
-                        {h.snippet}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="pt-2.5 border-t border-warm flex items-center justify-between text-xs">
-                    {h.url ? (
-                      <a
-                        href={h.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="font-bold text-accent hover:underline"
-                      >
-                        Open Guide / Source ↗
-                      </a>
-                    ) : (
-                      <span className="text-muted">No external link</span>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="card-tactile rounded-2xl p-5">
-              {trip.hotelResultsText ? (
-                <p className="text-xs sm:text-sm text-secondary m-0 tb-pre-line leading-relaxed">
-                  {trip.hotelResultsText}
-                </p>
-              ) : (
-                <p className="text-xs sm:text-sm text-muted m-0">
-                  No hotel suggestions were returned by the backend for this
-                  trip.
-                </p>
-              )}
-            </div>
-          )}
-        </section>
+        <HotelResultsSection
+          hotelResults={trip.hotelResults}
+          legacyText={trip.legacyHotelResultsText}
+          isLoading={isLoading}
+        />
       )}
 
       {stay && (

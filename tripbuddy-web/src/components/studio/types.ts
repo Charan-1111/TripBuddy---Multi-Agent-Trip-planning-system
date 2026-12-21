@@ -65,6 +65,49 @@ export interface TravelApiItinerary {
   recommendations?: string[];
 }
 
+export type ProviderStatus =
+  | "SUCCESS"
+  | "PARTIAL_SUCCESS"
+  | "NO_RESULTS"
+  | "FAILED";
+
+export interface ProviderError {
+  code: string;
+  message: string;
+  source?: string | null;
+}
+
+export interface ProviderResult<T> {
+  provider: string;
+  status: ProviderStatus;
+  results: T[];
+  errors: ProviderError[];
+}
+
+export interface FlightEndpoint {
+  airport: string | null;
+  iata: string | null;
+  terminal: string | null;
+  gate: string | null;
+  scheduled_time: string | null;
+  delay_minutes: number | null;
+}
+
+export interface FlightStatus {
+  airline: string | null;
+  flight_number: string | null;
+  status: string | null;
+  departure: FlightEndpoint;
+  arrival: FlightEndpoint;
+}
+
+export interface HotelResearchResult {
+  title: string;
+  url: string;
+  description: string;
+  relevance_score: number | null;
+}
+
 export interface TravelApiResponse {
   success: boolean;
   thread_id: string;
@@ -72,8 +115,10 @@ export interface TravelApiResponse {
   travel_intent: TravelIntent | null;
   clarification_required: boolean;
   missing_fields: string[];
-  flight_results: string;
-  hotel_results: string;
+  flight_results: ProviderResult<FlightStatus> | null;
+  hotel_results: ProviderResult<HotelResearchResult> | null;
+  legacy_flight_results_text?: string | null;
+  legacy_hotel_results_text?: string | null;
   itinerary: TravelApiItinerary | null;
   llm_calls: number;
 }
@@ -275,8 +320,10 @@ export interface Trip {
   threadId?: string | null;
   travelIntent?: TravelIntent | null;
   rawAnswer?: string;
-  flightResultsText?: string;
-  hotelResultsText?: string;
+  flightResults?: ProviderResult<FlightStatus> | null;
+  hotelResults?: ProviderResult<HotelResearchResult> | null;
+  legacyFlightResultsText?: string | null;
+  legacyHotelResultsText?: string | null;
   itineraryCurrency?: string;
   apiEstimatedTotal?: number | null;
   recommendations?: RecommendationItem[];
@@ -342,6 +389,10 @@ export interface ChatMessage {
   isError?: boolean;
   isIncomplete?: boolean;
   clarificationFields?: string[];
+  flightResults?: ProviderResult<FlightStatus> | null;
+  hotelResults?: ProviderResult<HotelResearchResult> | null;
+  legacyFlightResultsText?: string | null;
+  legacyHotelResultsText?: string | null;
   draft?: ChatDraftSummary;
 }
 
@@ -352,6 +403,10 @@ export interface TravelConversation {
   travelIntent: TravelIntent | null;
   missingFields: string[];
   clarificationRequired: boolean;
+  flightResults?: ProviderResult<FlightStatus> | null;
+  hotelResults?: ProviderResult<HotelResearchResult> | null;
+  legacyFlightResultsText?: string | null;
+  legacyHotelResultsText?: string | null;
   status: PlanningStatus;
   activeTripId: string | null;
   error: string | null;

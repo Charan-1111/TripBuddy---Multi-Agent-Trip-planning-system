@@ -5,3 +5,4 @@ from .airport import Airport, AirportData
 from .flight import *
 from .travel_intent import *
 from .hotel import *
+from .provider import *

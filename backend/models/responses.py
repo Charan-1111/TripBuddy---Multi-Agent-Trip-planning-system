@@ -1,6 +1,9 @@
 from pydantic import BaseModel, Field
 from .travels import TripItinerary
 from .travel_intent import TravelIntent
+from .provider import ProviderResult, ProviderError
+from .flight import FlighStatus
+from .hotel import HotelSearchResult
 
 class TravelResponse(BaseModel):
     success : bool = True
@@ -15,8 +18,8 @@ class TravelResponse(BaseModel):
     )
     
 
-    flight_results : str = ""
-    hotel_results : str = ""
+    flight_results : ProviderResult[FlighStatus] | None
+    hotel_results : ProviderResult[HotelSearchResult] | None
     itinerary : TripItinerary | None = None
 
     llm_calls : int = Field(default=0, ge=0)

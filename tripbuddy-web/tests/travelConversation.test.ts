@@ -20,8 +20,6 @@ import {
   classifyTravelResponse,
   formatFlightTimestamp,
   hydrateTripFromBackend,
-  parseFlightStatusResults,
-  parseHotelSearchResults,
 } from "../src/utils/travelResponse";
 import {
   createEmptyConversation,
@@ -79,8 +77,25 @@ function makeCompletedResponse(
     travel_intent: makeBaseIntent(),
     clarification_required: false,
     missing_fields: [],
-    flight_results: "Flight status lookup only; fares not available.",
-    hotel_results: "Informational hotel results.",
+    flight_results: {
+      provider: "aviationstack",
+      status: "NO_RESULTS",
+      results: [],
+      errors: [],
+    },
+    hotel_results: {
+      provider: "tavily",
+      status: "SUCCESS",
+      results: [
+        {
+          title: "Informational hotel results",
+          url: "https://example.com/tokyo-hotels",
+          description: "Compare central Tokyo stays by neighborhood.",
+          relevance_score: 0.91,
+        },
+      ],
+      errors: [],
+    },
     itinerary: {
       destination: "Tokyo, Japan",
       duration_days: 6,
@@ -165,8 +180,8 @@ test("TC02: incomplete request enters awaiting_clarification without creating a 
     }),
     clarification_required: true,
     missing_fields: ["origin", "departure_date", "trip_type", "adults"],
-    flight_results: "",
-    hotel_results: "",
+    flight_results: null,
+    hotel_results: null,
     itinerary: null,
     llm_calls: 1,
   };
@@ -217,8 +232,8 @@ test("TC03 & TC04: multi-turn clarification reuses thread_id and preserves merge
       }),
       clarification_required: true,
       missing_fields: ["departure_date", "return_date", "adults"],
-      flight_results: "",
-      hotel_results: "",
+      flight_results: null,
+      hotel_results: null,
       itinerary: null,
       llm_calls: 1,
     },
@@ -254,8 +269,8 @@ test("TC03 & TC04: multi-turn clarification reuses thread_id and preserves merge
       }),
       clarification_required: true,
       missing_fields: ["return_date", "adults"],
-      flight_results: "",
-      hotel_results: "",
+      flight_results: null,
+      hotel_results: null,
       itinerary: null,
       llm_calls: 1,
     },
@@ -432,8 +447,8 @@ test("TC12: storage restores awaiting_clarification and threadId cleanly across 
       travel_intent: makeBaseIntent({ adults: null }),
       clarification_required: true,
       missing_fields: ["adults"],
-      flight_results: "",
-      hotel_results: "",
+      flight_results: null,
+      hotel_results: null,
       itinerary: null,
       llm_calls: 1,
     },
@@ -483,8 +498,8 @@ test("TC14: success=true with clarification_required=false and itinerary=null yi
     travel_intent: makeBaseIntent(),
     clarification_required: false,
     missing_fields: [],
-    flight_results: "",
-    hotel_results: "",
+    flight_results: null,
+    hotel_results: null,
     itinerary: null,
     llm_calls: 1,
   };
@@ -512,8 +527,8 @@ test("TC15: switching accounts isolates stored conversations and trips", () => {
       travel_intent: makeBaseIntent({ destination: "Japan" }),
       clarification_required: true,
       missing_fields: ["departure_date"],
-      flight_results: "",
-      hotel_results: "",
+      flight_results: null,
+      hotel_results: null,
       itinerary: null,
       llm_calls: 1,
     },
@@ -591,52 +606,15 @@ test("Date-only formatting, currency formatting, remaining budget, redaction, an
   assert.equal(emptyThreadRes.status, 400);
 });
 
-test("Parses AviationStack flight_results and Tavily hotel_results into structured cards", () => {
-  const flightText = `Live flights from BOM to FCO
-
-Airline: Air India
-Flight: AI193
-Status: scheduled
-
-Departure:
-- Airport: Chhatrapati Shivaji International (Sahar International)
-- IATA: BOM
-- Terminal: 2
-- Gate: N/A
-- Scheduled: 2026-12-20T00:25:00+00:00
-- Delay: 0 minutes
-
-Arrival:
-- Airport: Leonardo Da Vinci (Fiumicino)
-- IATA: FCO
-- Terminal: 3
-- Gate: N/A
-- Scheduled: 2026-12-20T05:05:00+00:00
-- Delay: N/A`;
-
-  const parsedFlights = parseFlightStatusResults(flightText);
-  assert.equal(parsedFlights.heading, "Live flights from BOM to FCO");
-  assert.equal(parsedFlights.flights.length, 1);
-  assert.equal(parsedFlights.flights[0].airline, "Air India");
-  assert.equal(parsedFlights.flights[0].flightNumber, "AI193");
-  assert.equal(parsedFlights.flights[0].departure.iata, "BOM");
-  assert.equal(parsedFlights.flights[0].arrival.iata, "FCO");
+test("Formats ISO flight timestamps preserving original timezone offsets", () => {
   assert.deepEqual(formatFlightTimestamp("2026-12-20T00:25:00+00:00"), {
     dateLabel: "20 Dec",
     timeLabel: "00:25",
+    timezoneLabel: "UTC",
   });
-
-  const hotelText = `1. **Best Budget Hotels in Rome**
- https://example.com/rome-hotels
- Great central stays near Termini Station.
-
-2. **Boutique Hotels near Colosseum**
- https://example.com/colosseum
- Quiet streets and walkable access.`;
-
-  const parsedHotels = parseHotelSearchResults(hotelText);
-  assert.equal(parsedHotels.length, 2);
-  assert.equal(parsedHotels[0].title, "Best Budget Hotels in Rome");
-  assert.equal(parsedHotels[0].url, "https://example.com/rome-hotels");
-  assert.match(parsedHotels[0].snippet, /Termini Station/);
+  assert.deepEqual(formatFlightTimestamp("2026-12-20T14:30:00+05:30"), {
+    dateLabel: "20 Dec",
+    timeLabel: "14:30",
+    timezoneLabel: "UTC+05:30",
+  });
 });

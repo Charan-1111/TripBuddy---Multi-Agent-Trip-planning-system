@@ -1,6 +1,9 @@
-import os, re, certifi, airportsdata, pycountry, requests
+import os, re, certifi
 import httpx, asyncio
 from dotenv import load_dotenv
+from pydantic import ValidationError
+
+from models import FlighStatus, FlightEndpoint, ProviderResult, ProviderError
 
 load_dotenv()
 
@@ -11,53 +14,36 @@ API_KEY= os.getenv('AVIATIONSTACK_API_KEY')
 
 BASE_URL = "https://api.apilayer.net/aviationstack/v1/flights"
 
-def format_flight(flight: dict):
-    airline = flight.get("airline", {}).get("name") or "Unknown airline"
-    flight_number = flight.get("flight", {}).get("iata") or "Unknown flight number"
-    status = flight.get("flight_status") or "Unknown"
 
-    dep = flight.get("departure", {}) or {}
-    arr = flight.get("arrival", {}) or {}
+def normalize_flight(flight : dict) -> FlighStatus:
+    airline = flight.get("airline") or {}
+    flight_info = flight.get("flight") or {}
+    departure = flight.get("departure") or {}
+    arrival = flight.get("arrival") or {}
 
-    dep_airport = dep.get("airport") or "Unknown departure airport"
-    dep_iata = dep.get("iata") or "Unknown"
-    dep_terminal = dep.get("terminal") or "N/A"
-    dep_gate = dep.get("gate") or "N/A"
-    dep_scheduled = dep.get("scheduled") or "Unknown"
-    dep_delay = dep.get("delay")
-    dep_delay_text = f"{dep_delay} minutes" if dep_delay is not None else "N/A"
+    return FlighStatus(
+        airline= airline.get("name"),
+        flight_number= flight_info.get("iata"),
+        status= flight_info.get("flight_status"),
 
-    arr_airport = arr.get("airport") or "Unknown arrival airport"
-    arr_iata = arr.get("iata") or "Unknown"
-    arr_terminal = arr.get("terminal") or "N/A"
-    arr_gate = arr.get("gate") or "N/A"
-    arr_scheduled = arr.get("scheduled") or "Unknown"
-    arr_delay = arr.get("delay")
-    arr_delay_text = f"{arr_delay} minutes" if arr_delay is not None else "N/A"
+        departure= FlightEndpoint(
+            airport= departure.get("airport"),
+            iata= departure.get("iata"),
+            terminal= departure.get("terminal"),
+            gate= departure.get("gate"),
+            scheduled_time= departure.get("scheduled"),
+            delay_minutes= departure.get("delay")
+        ),
 
-    return f"""
-Airline: {airline}
-Flight: {flight_number}
-Status: {status}
-
-Departure:
-- Airport: {dep_airport}
-- IATA: {dep_iata}
-- Terminal: {dep_terminal}
-- Gate: {dep_gate}
-- Scheduled: {dep_scheduled}
-- Delay: {dep_delay_text}
-
-Arrival:
-- Airport: {arr_airport}
-- IATA: {arr_iata}
-- Terminal: {arr_terminal}
-- Gate: {arr_gate}
-- Scheduled: {arr_scheduled}
-- Delay: {arr_delay_text}
-""".strip()
-
-
+        arrival=FlightEndpoint(
+            airport=arrival.get("airport"),
+            iata=arrival.get("iata"),
+            terminal=arrival.get("terminal"),
+            gate=arrival.get("gate"),
+            scheduled_time=arrival.get("scheduled"),
+            delay_minutes=arrival.get("delay")
+        )
+    )
 
 async def fetch_flights(origin: str, destination :str, limit : int, http_client, semaphore):
     params = {
@@ -106,15 +92,42 @@ async def search_flights(
         destination_iata: str,
         http_client: httpx.AsyncClient,
         limit : int = 10
-) -> str:
+) -> ProviderResult[FlighStatus]:
     if not API_KEY:
-        return "Flight API is not configured."
+        return ProviderResult[FlighStatus](
+            provider="aviationstack",
+            status="FAILED",
+            errors=[
+                ProviderError(
+                    code="API_NOT_CONFIGURED",
+                    message="Flight API is not configured.",
+                )
+            ],
+        )
 
     if not origin_iatas or not destination_iata:
-        return "Origin and destination airports are required."
+        return ProviderResult[FlighStatus](
+            provider="aviationstack",
+            status="FAILED",
+            errors=[
+                ProviderError(
+                    code="MISSING_AIRPORT_CODES",
+                    message="Origin and destination airports are required.",
+                )
+            ],
+        )
 
     if not 1 <= limit <= 100:
-        return "Flight search limit must be between 1 and 100"
+        return ProviderResult[FlighStatus](
+            provider="aviationstack",
+            status="FAILED",
+            errors=[
+                ProviderError(
+                    code="INVALID_LIMIT",
+                    message="Flight search limit must be between 1 and 100.",
+                )
+            ],
+        )
 
     # Normalize and remove duplicate aiport codes
     origins = list(
@@ -128,7 +141,16 @@ async def search_flights(
     destination = destination_iata.strip().upper()
 
     if not origins or not destination:
-        return "Invalid airport codes."
+        return ProviderResult[FlighStatus](
+            provider="aviationstack",
+            status="FAILED",
+            errors=[
+                ProviderError(
+                    code="INVALID_AIRPORT_CODES",
+                    message="Invalid airport codes.",
+                )
+            ],
+        )
 
     semaphore = asyncio.Semaphore(5)
 
@@ -147,17 +169,27 @@ async def search_flights(
     )
 
     flights_by_origin = {}
-    errors = []
+    provider_errors = []
 
     for origin, flights, error in results:
         if error:
-            errors.append(f"{origin}: {error}")
+            provider_errors.append(
+                ProviderError(
+                    code="SEARCH_FAILED",
+                    message=error,
+                    source=origin,
+                )
+            )
             continue
 
         flights_by_origin[origin]= flights
 
     if not flights_by_origin:
-        return "Flight searchs failed: \n" + "\n".join(errors)
+        return ProviderResult[FlighStatus](
+            provider="aviationstack",
+            status="FAILED",
+            errors=provider_errors,
+        )
 
 
     # Selecting flights using round-robin
@@ -181,21 +213,33 @@ async def search_flights(
         if len(selected_flights) >= limit:
             break
 
-    if not selected_flights:
-        result = "No live flight data found."
-    else:
-        result = "\n\n---\n\n".join(
-            format_flight(flight)
-            for flight in selected_flights
+    normalized_flights = []
+
+    for flight in search_flights:
+        try:
+            normalized_flights.append(normalize_flight(flight))
+        except ValidationError:
+            provider_errors.append(
+                ProviderError(
+                    code= "INVALID_FLIGHT_DATA",
+                    message= "Provider returned an invalid flight record."
+                )
+            )
+
+    if normalized_flights:
+        status  = (
+            "PARTIAL_SUCCESS"
+            if provider_errors
+            else "SUCCESS"
         )
+    elif provider_errors:
+        status = "FAILED"
+    else:
+        status = "NO_RESULTS"
 
-    if errors:
-        result += "\n\nPartial search failures:\n"
-        result += "\n".join(errors)
-
-    result += (
-        "\n\nNote: Flight status data does not represent "
-        "bookable flight offers or ticket prices."
+    return ProviderResult[FlighStatus](
+        provider = "aviationstack",
+        status = status,
+        results = normalized_flights,
+        errors = provider_errors
     )
-
-    return result
