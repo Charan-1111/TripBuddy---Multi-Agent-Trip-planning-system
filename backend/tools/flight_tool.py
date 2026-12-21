@@ -215,7 +215,7 @@ async def search_flights(
 
     normalized_flights = []
 
-    for flight in search_flights:
+    for flight in selected_flights:
         try:
             normalized_flights.append(normalize_flight(flight))
         except ValidationError:
