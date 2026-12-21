@@ -242,7 +242,7 @@ export function DiscoverView({
             >
               <div className="tb-builder-grid">
                 <div className="tb-col-4">
-                  <div className="flex items-center justify-between mb-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                     <label
                       className="tb-field-label"
                       htmlFor="tb-origin-input"
@@ -503,7 +503,7 @@ export function DiscoverView({
                   <label className="tb-field-label" htmlFor="tb-budget-input">
                     Total Budget (Optional)
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 min-w-0">
                     <select
                       aria-label="Budget currency"
                       value={builder.currency}
@@ -583,7 +583,7 @@ export function DiscoverView({
               )}
 
               <div className="tb-builder-footer">
-                <div className="flex-1">
+                <div className="flex-1 min-w-0">
                   {!builder.showNote ? (
                     <button
                       type="button"
