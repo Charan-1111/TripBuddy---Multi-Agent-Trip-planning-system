@@ -190,7 +190,16 @@ body {
   background-color: var(--bg-canvas);
   border: 1px solid var(--border-warm);
   color: var(--text-primary);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.tb-app input[type="date"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .input-tactile:focus {
@@ -255,6 +264,7 @@ body {
 .tb-app ::-webkit-scrollbar { width: 7px; height: 7px; }
 .tb-app ::-webkit-scrollbar-track { background: transparent; }
 .tb-app ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+.tb-app .no-scrollbar::-webkit-scrollbar { display: none; }
 
 /* =========================================================================
    HEADER
@@ -665,7 +675,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
   max-height: min(58vh, 520px);
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 10px;
@@ -688,6 +701,8 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .tb-chat-row.is-user {
@@ -722,7 +737,10 @@ body {
   border: 1px solid var(--border-warm);
   font-size: 13px;
   color: var(--text-primary);
+  min-width: 0;
   max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   line-height: 1.6;
 }
 
@@ -837,35 +855,34 @@ body {
 
 .tb-prompt-chips {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   gap: 8px;
   margin-top: 12px;
   padding-bottom: 2px;
 }
 
 .tb-prompt-chip {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
   text-align: left;
-  padding: 8px 14px;
-  border-radius: 999px;
+  padding: 8px 12px;
+  border-radius: 14px;
   background-color: var(--bg-canvas);
   border: 1px solid var(--border-warm);
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.4;
   transition: all 0.15s ease;
 }
 
 @media (min-width: 640px) {
-  .tb-prompt-chips {
-    flex-wrap: wrap;
-    overflow-x: visible;
-  }
   .tb-prompt-chip {
+    padding: 8px 14px;
     border-radius: 16px;
-    white-space: normal;
   }
 }
 
@@ -948,8 +965,18 @@ body {
 /* Visual Trip Builder Grid */
 .tb-builder-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tb-col-4,
+.tb-col-3,
+.tb-col-2,
+.tb-col-8 {
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (min-width: 768px) {
@@ -1018,8 +1045,9 @@ body {
 
 .tb-preset-pills {
   display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   gap: 6px;
   margin-top: 8px;
   padding-bottom: 2px;
@@ -1036,13 +1064,6 @@ body {
   background-color: var(--bg-subtle);
   color: var(--text-secondary);
   transition: all 0.15s ease;
-}
-
-@media (min-width: 640px) {
-  .tb-preset-pills {
-    flex-wrap: wrap;
-    overflow-x: visible;
-  }
 }
 
 .tb-preset-pill:hover {
@@ -1090,19 +1111,23 @@ body {
 
 .tb-mode-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   padding: 4px;
+  width: 100%;
+  min-width: 0;
   border-radius: 16px;
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-warm);
 }
 
 .tb-mode-btn {
-  padding: 4px 0;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 8px;
   border-radius: 12px;
   border: 0;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   background: transparent;
   color: var(--text-secondary);
@@ -1245,16 +1270,16 @@ body {
 
 .tb-starter-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 
 @media (min-width: 640px) {
-  .tb-starter-grid { grid-template-columns: repeat(2, 1fr); }
+  .tb-starter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (min-width: 1024px) {
-  .tb-starter-grid { grid-template-columns: repeat(4, 1fr); }
+  .tb-starter-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .tb-starter-card {
@@ -1334,16 +1359,16 @@ body {
 
 .tb-gems-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 @media (min-width: 640px) {
-  .tb-gems-grid { grid-template-columns: repeat(2, 1fr); }
+  .tb-gems-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (min-width: 1024px) {
-  .tb-gems-grid { grid-template-columns: repeat(4, 1fr); }
+  .tb-gems-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 .tb-gem-btn {
@@ -1557,7 +1582,7 @@ body {
 
 .tb-itinerary-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -1729,13 +1754,13 @@ body {
 /* Flights & Stays */
 .tb-flights-stays-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
 
 @media (min-width: 1024px) {
   .tb-flights-stays-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -1766,27 +1791,27 @@ body {
 /* Group Plan & Split Expenses */
 .tb-two-col {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
 
 @media (min-width: 768px) {
-  .tb-two-col { grid-template-columns: repeat(2, 1fr); }
+  .tb-two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .tb-kpi-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 @media (min-width: 640px) {
-  .tb-kpi-grid { grid-template-columns: repeat(3, 1fr); }
+  .tb-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 .tb-split-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
 
@@ -2295,6 +2320,7 @@ body {
 .tb-app .border-\[var\(--accent-teal\)\]\/30 { border-color: color-mix(in srgb, var(--accent-teal) 30%, transparent); }
 
 @media (min-width: 640px) {
+  .tb-app .sm\:hidden { display: none; }
   .tb-app .sm\:inline { display: inline; }
   .tb-app .sm\:inline-flex { display: inline-flex; }
   .tb-app .sm\:flex-row { flex-direction: row; }
@@ -2310,13 +2336,19 @@ body {
 }
 
 @media (min-width: 768px) {
+  .tb-app .md\:hidden { display: none; }
   .tb-app .md\:flex-row { flex-direction: row; }
   .tb-app .md\:items-center { align-items: center; }
   .tb-app .md\:w-72 { width: 288px; }
 }
 
 @media (min-width: 1024px) {
+  .tb-app .lg\:hidden { display: none; }
   .tb-app .lg\:inline { display: inline; }
+}
+
+@media (min-width: 1280px) {
+  .tb-app .xl\:inline { display: inline; }
 }
 
 /* =========================================================================
@@ -2463,16 +2495,16 @@ body {
 
 .tb-hotels-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 @media (min-width: 768px) {
-  .tb-hotels-grid { grid-template-columns: repeat(2, 1fr); }
+  .tb-hotels-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (min-width: 1024px) {
-  .tb-hotels-grid { grid-template-columns: repeat(3, 1fr); }
+  .tb-hotels-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 .tb-hotel-card {
@@ -2653,9 +2685,11 @@ body {
    ========================================================================= */
 .tb-conversation-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (min-width: 1024px) {
@@ -2733,7 +2767,7 @@ body {
 
 .tb-intent-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 0;
 }
@@ -2814,7 +2848,7 @@ body {
 
 .tb-clarify-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -2863,7 +2897,7 @@ body {
 
 .tb-flight-leg-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -2879,7 +2913,7 @@ body {
 /* Internal vertical sub-tabs (e.g. Flights | Stays, Group Plan | Split Expenses) */
 .tb-vertical-tab-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }

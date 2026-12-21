@@ -123,7 +123,7 @@ export function TravelConversation({
             <div className="tb-chat-avatar">
               <TripBuddyLogoSvg className="w-6 h-6" />
             </div>
-            <div className="flex-1 space-y-3">
+            <div className="flex-1 min-w-0 space-y-3">
               <div className="tb-chat-bubble">
                 Tell me where you want to go — even a short note like{" "}
                 <em>&ldquo;Plan a trip to Tokyo&rdquo;</em> works. I&apos;ll ask
