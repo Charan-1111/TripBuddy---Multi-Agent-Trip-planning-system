@@ -121,9 +121,80 @@ export function TripStudioView({
   const [collaborateSubTab, setCollaborateSubTab] =
     useState<CollaborateSubTab>("group");
 
+  const hasFlightSection = Boolean(
+    trip.flightOptions.length > 0 ||
+      trip.flightResults ||
+      trip.legacyFlightResultsText ||
+      isBusy,
+  );
+  const hasHotelSection = Boolean(
+    trip.stayOptions.length > 0 ||
+      trip.hotelResults ||
+      trip.legacyHotelResultsText ||
+      isBusy,
+  );
+  const hasBookingsSection = hasFlightSection || hasHotelSection;
+
+  const effectiveStudioTab: StudioTab =
+    studioTab === "bookings" && !hasBookingsSection ? "itinerary" : studioTab;
+
+  const effectiveBookingsSubTab: BookingsSubTab =
+    bookingsSubTab === "flights" && !hasFlightSection && hasHotelSection
+      ? "stays"
+      : bookingsSubTab === "stays" && !hasHotelSection && hasFlightSection
+        ? "flights"
+        : bookingsSubTab;
+
+  const bookingsTabs = [
+    ...(hasFlightSection
+      ? [
+          {
+            id: "flights" as const,
+            label: "Flights",
+            subtitle:
+              trip.flightResults?.status === "SUCCESS" ||
+              trip.flightResults?.status === "PARTIAL_SUCCESS"
+                ? `${trip.flightResults.results.length} flight status`
+                : trip.flightResults?.status === "FAILED"
+                  ? "Provider notice"
+                  : "Status & transit",
+            icon: <PlaneIcon className="w-4 h-4" />,
+          },
+        ]
+      : []),
+    ...(hasHotelSection
+      ? [
+          {
+            id: "stays" as const,
+            label: "Stays",
+            subtitle: trip.hotelResults
+              ? trip.hotelResults.status === "FAILED"
+                ? "Provider notice"
+                : `${trip.hotelResults.results.length} research results`
+              : trip.legacyHotelResultsText
+                ? "Hotel research"
+                : `${trip.stayOptions.length} stay options`,
+            icon: <StayIcon className="w-4 h-4" />,
+          },
+        ]
+      : []),
+  ];
+
   const tabs: { id: StudioTab; label: string; badge?: string }[] = [
     { id: "itinerary", label: "Itinerary & Map" },
-    { id: "bookings", label: "Flights & Stays" },
+    ...(hasBookingsSection
+      ? [
+          {
+            id: "bookings" as const,
+            label:
+              hasFlightSection && !hasHotelSection
+                ? "Flights"
+                : !hasFlightSection && hasHotelSection
+                  ? "Stays"
+                  : "Flights & Stays",
+          },
+        ]
+      : []),
     {
       id: "brief",
       label: "AI Full Brief",
@@ -252,9 +323,9 @@ export function TripStudioView({
             key={tab.id}
             type="button"
             role="tab"
-            aria-selected={studioTab === tab.id}
+            aria-selected={effectiveStudioTab === tab.id}
             onClick={() => onSwitchStudioTab(tab.id)}
-            className={`tb-studio-tab-btn ${studioTab === tab.id ? "is-active" : ""}`}
+            className={`tb-studio-tab-btn ${effectiveStudioTab === tab.id ? "is-active" : ""}`}
           >
             <span>{tab.label}</span>
             {tab.badge && (
@@ -268,7 +339,7 @@ export function TripStudioView({
 
       {/* Tab Content */}
       <div>
-        {studioTab === "itinerary" && (
+        {effectiveStudioTab === "itinerary" && (
           <ItineraryTab
             trip={trip}
             activeDayIndex={activeDayIndex}
@@ -287,32 +358,18 @@ export function TripStudioView({
           />
         )}
 
-        {studioTab === "bookings" && (
+        {effectiveStudioTab === "bookings" && hasBookingsSection && (
           <VerticalSectionTabs
             ariaLabel="Flights and Stays"
-            activeTab={bookingsSubTab}
+            activeTab={effectiveBookingsSubTab}
             onSelectTab={setBookingsSubTab}
-            tabs={[
-              {
-                id: "flights",
-                label: "Flights",
-                subtitle: "Status & transit",
-                icon: <PlaneIcon className="w-4 h-4" />,
-              },
-              {
-                id: "stays",
-                label: "Stays",
-                subtitle: trip.hotelResultsText
-                  ? "Hotel research"
-                  : `${trip.stayOptions.length} stay options`,
-                icon: <StayIcon className="w-4 h-4" />,
-              },
-            ]}
+            tabs={bookingsTabs}
           >
-            {bookingsSubTab === "flights" ? (
+            {effectiveBookingsSubTab === "flights" ? (
               <FlightsTab
                 trip={trip}
                 currency={currency}
+                isLoading={isBusy}
                 onOpenFlightDrawer={onOpenFlightDrawer}
                 onPhase2Notice={onPhase2Notice}
               />
@@ -320,6 +377,7 @@ export function TripStudioView({
               <StaysTab
                 trip={trip}
                 currency={currency}
+                isLoading={isBusy}
                 onOpenStayDrawer={onOpenStayDrawer}
                 onSelectStay={onSelectStay}
               />
@@ -327,11 +385,11 @@ export function TripStudioView({
           </VerticalSectionTabs>
         )}
 
-        {studioTab === "brief" && (
+        {effectiveStudioTab === "brief" && (
           <BriefTab trip={trip} onCopyMarkdown={onCopyMarkdown} />
         )}
 
-        {studioTab === "collaborate" && (
+        {effectiveStudioTab === "collaborate" && (
           <VerticalSectionTabs
             ariaLabel="Collaboration and Split Expenses"
             activeTab={collaborateSubTab}

@@ -37,8 +37,12 @@ class FlightAgent:
         )
     
         return {
-            "flight_results" : flights_data,
+            "flight_results" : flights_data.model_dump(
+                mode= "json"
+            ),
             "messages" : [
-                AIMessage(content="Flight data retrieved successfully."),
+                AIMessage(
+                    content=f"Flight search: {flights_data.status}"
+                    ),
             ]
         }

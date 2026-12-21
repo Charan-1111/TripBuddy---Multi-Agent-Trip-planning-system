@@ -3,6 +3,11 @@ import type {
   TravelConversation,
   Trip,
 } from "../components/studio/types";
+import {
+  normalizeProviderResult,
+  validateFlightStatusRecord,
+  validateHotelResearchRecord,
+} from "./travelResponse";
 
 const CONVERSATION_STORAGE_PREFIX = "tripbuddy_conv_v2:";
 const TRIPS_STORAGE_PREFIX = "tripbuddy_trips_v2:";
@@ -45,6 +50,10 @@ export function createEmptyConversation(): TravelConversation {
     travelIntent: null,
     missingFields: [],
     clarificationRequired: false,
+    flightResults: null,
+    hotelResults: null,
+    legacyFlightResultsText: null,
+    legacyHotelResultsText: null,
     status: "idle",
     activeTripId: null,
     error: null,
@@ -98,6 +107,24 @@ export function loadConversationForScope(
         ? parsed.missingFields.filter((x): x is string => typeof x === "string")
         : [],
       clarificationRequired: Boolean(parsed.clarificationRequired),
+      flightResults: normalizeProviderResult(
+        parsed.flightResults,
+        validateFlightStatusRecord,
+        "aviationstack",
+      ).structured,
+      hotelResults: normalizeProviderResult(
+        parsed.hotelResults,
+        validateHotelResearchRecord,
+        "tavily",
+      ).structured,
+      legacyFlightResultsText:
+        typeof parsed.legacyFlightResultsText === "string"
+          ? parsed.legacyFlightResultsText
+          : null,
+      legacyHotelResultsText:
+        typeof parsed.legacyHotelResultsText === "string"
+          ? parsed.legacyHotelResultsText
+          : null,
       status:
         typeof parsed.status === "string"
           ? (parsed.status as PlanningStatus)

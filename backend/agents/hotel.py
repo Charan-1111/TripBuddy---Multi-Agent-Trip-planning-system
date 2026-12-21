@@ -31,10 +31,12 @@ def hotel_agent(state: TravelState):
     hotels_data = tavily_search(query= query)
 
     return {
-        "hotel_results" : hotels_data,
+        "hotel_results" : hotels_data.model_dump(
+            mode = "json"
+        ),
         "messages" : [
             AIMessage(
-                content= "Hotel research completed."
+                content=f"Hotel search: {hotels_data.status}"
             )
         ]
     }

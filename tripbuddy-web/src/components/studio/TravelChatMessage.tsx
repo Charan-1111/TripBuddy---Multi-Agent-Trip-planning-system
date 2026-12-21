@@ -3,6 +3,8 @@
 import type { ChatMessage } from "./types";
 import { TripBuddyLogoSvg } from "./Artwork";
 import { SafeMarkdown } from "./SafeMarkdown";
+import { FlightResultsSection } from "./FlightResultsSection";
+import { HotelResultsSection } from "./HotelResultsSection";
 import { formatCurrencyAmount, formatMissingFieldLabel } from "../../utils/travelIntent";
 
 interface TravelChatMessageProps {
@@ -65,6 +67,25 @@ export function TravelChatMessage({
             details below or retry your request.
           </div>
         )}
+
+        {!message.draft &&
+          (message.flightResults ||
+            message.legacyFlightResultsText ||
+            message.hotelResults ||
+            message.legacyHotelResultsText) && (
+            <div className="space-y-4 pt-1">
+              <FlightResultsSection
+                flightResults={message.flightResults}
+                legacyText={message.legacyFlightResultsText}
+                compact
+              />
+              <HotelResultsSection
+                hotelResults={message.hotelResults}
+                legacyText={message.legacyHotelResultsText}
+                compact
+              />
+            </div>
+          )}
 
         {message.draft && (
           <div className="tb-chat-draft-card">

@@ -3,6 +3,7 @@
     "target": "ES2020",
     "module": "commonjs",
     "moduleResolution": "node",
+    "jsx": "react-jsx",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
@@ -11,10 +12,14 @@
   },
   "include": [
     "tests/**/*.ts",
+    "tests/**/*.tsx",
     "src/app/api/travel/route.ts",
     "src/services/travelApi.ts",
     "src/utils/**/*.ts",
     "src/hooks/useTravelConversation.ts",
-    "src/components/studio/types.ts"
+    "src/components/studio/types.ts",
+    "src/components/studio/Artwork.tsx",
+    "src/components/studio/FlightResultsSection.tsx",
+    "src/components/studio/HotelResultsSection.tsx"
   ]
 }
