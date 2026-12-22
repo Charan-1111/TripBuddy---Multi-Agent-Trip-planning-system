@@ -27,7 +27,7 @@ function getFlightStatusStyle(status: string | null): {
     return { label: "Status unknown", className: "bg-subtle text-secondary" };
   }
   if (normalized === "cancelled" || normalized === "canceled") {
-    return { label: status!.trim(), className: "tb-status-pill is-danger" };
+    return { label: status!.trim(), className: "tb-danger-badge" };
   }
   if (
     normalized === "delayed" ||
@@ -75,7 +75,7 @@ export function FlightStatusCard({
   const arrMeta = renderEndpointMeta(flight.arrival);
 
   return (
-    <article className="card-tactile rounded-3xl p-5 flex flex-col justify-between gap-4">
+    <article className="card-tactile card-hover-lift rounded-3xl p-5 flex flex-col justify-between gap-4">
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -126,7 +126,7 @@ export function FlightStatusCard({
             </div>
             <div className="w-full flex items-center gap-1 my-1" aria-hidden="true">
               <div className="flex-1 border-t border-dashed border-strong" />
-              <span className="text-accent flex items-center">
+              <span className="text-accent flight-cruise">
                 <PlaneIcon className="w-3.5 h-3.5" />
               </span>
               <div className="flex-1 border-t border-dashed border-strong" />
@@ -304,7 +304,7 @@ export function FlightResultsSection({
             <h4 className="font-bold text-sm text-primary m-0">
               Flight status lookup could not be completed
             </h4>
-            <span className="tb-status-pill is-danger px-2.5 py-0.5 rounded-full text-10 font-mono-num font-bold uppercase">
+            <span className="tb-danger-badge px-2.5 py-0.5 rounded-full text-10 font-mono-num font-bold uppercase shrink-0">
               Provider Error
             </span>
           </div>

@@ -213,6 +213,53 @@ export function validateSafeHttpUrl(
   }
 }
 
+export function cleanHotelResearchSnippet(
+  raw: string | null | undefined,
+  title?: string | null,
+): string {
+  if (!raw || typeof raw !== "string") return "";
+  let text = raw
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/gi, "$1")
+    .replace(/\[\.\.\.\]/g, " ")
+    .replace(/(?:^|\s)#{1,6}\s+/g, " ")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/(?:^|\s)\*\s+/g, " · ")
+    .replace(/[`*_~]+/g, "")
+    .replace(/\bImage\s+\d+\s*:(?:\s*[^.\n#]{0,40}?\b(?:Banner|Logo|Hero|Thumbnail|Avatar)\b)?/gi, " ")
+    .replace(/\b(?:Create account|Sign in|Log in|Skip to main content|SEARCH)\b/gi, " ")
+    .replace(/\b(?:Check-in\s*[–-]?\s*Check-out(?:\s*date)?(?:\(\d+\s*nights?\))?)\b/gi, " ")
+    .replace(/\b\d+\s+adults?\s+\d+\s+rooms?\b/gi, " ")
+    .replace(/\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\s+Mo\s+Tu[\s\S]*$/i, " ")
+    .replace(/\s*·\s*·\s*/g, " · ")
+    .replace(/^\s*·\s*/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (title) {
+    const cleanTitle = title.split("|")[0].replace(/\s+/g, " ").trim();
+    if (
+      cleanTitle.length >= 8 &&
+      text.toLowerCase().startsWith(cleanTitle.toLowerCase())
+    ) {
+      text = text.slice(cleanTitle.length).replace(/^[\s·:–-]+/, "").trim();
+    }
+  }
+
+  if (text.length > 140) {
+    const sliced = text.slice(0, 138);
+    const lastBreak = Math.max(
+      sliced.lastIndexOf(". "),
+      sliced.lastIndexOf(" · "),
+      sliced.lastIndexOf(" "),
+    );
+    text = (lastBreak > 70 ? sliced.slice(0, lastBreak) : sliced)
+      .replace(/[.,;:\s·-]+$/, "")
+      .concat("…");
+  }
+
+  return text;
+}
+
 export function sanitizeProviderErrorMessage(
   err: Pick<ProviderError, "code" | "message">,
   serviceLabel: "flight" | "hotel",

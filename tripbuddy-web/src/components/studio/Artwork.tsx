@@ -58,18 +58,27 @@ export function HeroBackdropSvg() {
         d="M-40 90 Q320 20 680 110 T1480 60"
         fill="none"
         stroke="#F6F2EB"
-        strokeOpacity="0.08"
-        strokeWidth="1.5"
+        strokeOpacity="0.16"
+        strokeWidth="1.8"
+        className="hero-arc-flow"
       />
       <path
         d="M-40 145 Q380 80 760 165 T1480 120"
         fill="none"
-        stroke="#F6F2EB"
-        strokeOpacity="0.06"
-        strokeWidth="1.5"
+        stroke="#F48361"
+        strokeOpacity="0.22"
+        strokeWidth="1.6"
+        className="hero-arc-flow"
+        style={{ animationDuration: "4.6s" }}
       />
-      <circle cx="1180" cy="115" r="78" fill="#EA6542" opacity="0.28" />
+      <circle cx="1180" cy="115" r="78" fill="#EA6542" className="sun-breathe" />
       <circle cx="1180" cy="115" r="46" fill="#F48361" opacity="0.34" />
+      <circle cx="980" cy="145" r="3.5" fill="#F48361" opacity="0.65" />
+      <circle cx="680" cy="172" r="3" fill="#F6F2EB" opacity="0.5" />
+      <g className="sky-plane-drift" transform="translate(880, 120)">
+        <path d="M26 2L0 12L9 16L10 25L15 20L22 25L26 2Z" fill="#F6F2EB" opacity="0.72" />
+        <path d="M0 12L9 16L14 12L0 12Z" fill="#EA6542" opacity="0.9" />
+      </g>
       <path
         d="M0 290 Q240 210 520 265 T1040 230 T1440 260 L1440 360 L0 360 Z"
         fill="#194B3A"

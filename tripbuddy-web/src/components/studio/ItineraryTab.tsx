@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { CurrencyCode, StopItem, Trip } from "./types";
 import { formatMoney } from "./data";
 import { InteractiveRouteMap, SparkleIcon, TrashIcon } from "./Artwork";
@@ -40,10 +40,20 @@ export function ItineraryTab({
 }: ItineraryTabProps) {
   const [refineInput, setRefineInput] = useState("");
   const [mobileView, setMobileView] = useState<"timeline" | "map">("timeline");
+  const dayPillRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const currentDay = trip.days[activeDayIndex] ?? trip.days[0];
   const stops: StopItem[] = currentDay?.stops ?? [];
   const recs = trip.recommendations ?? [];
   const readyCount = recs.filter((r) => r.done).length;
+
+  function handleDayClick(idx: number) {
+    onSelectDay(idx);
+    dayPillRefs.current[idx]?.scrollIntoView?.({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  }
 
   function submitRefine() {
     const trimmed = refineInput.trim();
@@ -60,9 +70,12 @@ export function ItineraryTab({
           {trip.days.map((d, idx) => (
             <button
               key={d.day}
+              ref={(el) => {
+                dayPillRefs.current[idx] = el;
+              }}
               type="button"
-              onClick={() => onSelectDay(idx)}
-              className={`tb-day-pill font-mono-num ${idx === activeDayIndex ? "is-active" : ""}`}
+              onClick={() => handleDayClick(idx)}
+              className={`tb-day-pill chip-press font-mono-num ${idx === activeDayIndex ? "is-active" : ""}`}
             >
               Day {d.day}
             </button>
@@ -133,7 +146,7 @@ export function ItineraryTab({
         <div
           className={`tb-itin-timeline-col space-y-4 ${mobileView !== "timeline" ? "is-mobile-hidden" : ""}`}
         >
-          <div className="space-y-3">
+          <div key={activeDayIndex} className="space-y-3 tb-day-enter">
             {stops.length === 0 ? (
               <div className="card-tactile rounded-2xl p-6 text-center text-sm text-secondary">
                 No stops scheduled for Day {currentDay?.day}. Use{" "}

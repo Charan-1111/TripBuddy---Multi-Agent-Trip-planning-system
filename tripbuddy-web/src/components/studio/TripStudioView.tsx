@@ -1,6 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type {
   BookingsSubTab,
   CollaborateSubTab,
@@ -120,6 +126,29 @@ export function TripStudioView({
   const [bookingsSubTab, setBookingsSubTab] = useState<BookingsSubTab>("flights");
   const [collaborateSubTab, setCollaborateSubTab] =
     useState<CollaborateSubTab>("group");
+  const [tabDir, setTabDir] = useState<1 | -1>(1);
+  const tabListRef = useRef<HTMLDivElement | null>(null);
+  const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const hasInitializedTabBarRef = useRef(false);
+  const [tabIndicator, setTabIndicator] = useState<{
+    left: number;
+    width: number;
+    visible: boolean;
+    ready: boolean;
+  }>({ left: 0, width: 0, visible: false, ready: false });
+
+  const tabOrder: StudioTab[] = ["itinerary", "bookings", "brief", "collaborate"];
+  const handleStudioTabClick = (nextTab: StudioTab) => {
+    const prevIdx = tabOrder.indexOf(effectiveStudioTab);
+    const nextIdx = tabOrder.indexOf(nextTab);
+    setTabDir(nextIdx >= prevIdx ? 1 : -1);
+    onSwitchStudioTab(nextTab);
+    tabBtnRefs.current[nextTab]?.scrollIntoView?.({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  };
 
   const hasFlightSection = Boolean(
     trip.flightOptions.length > 0 ||
@@ -203,8 +232,43 @@ export function TripStudioView({
     { id: "collaborate", label: "Collaborate & Split" },
   ];
 
+  const syncTabIndicator = useCallback(() => {
+    const activeBtn = tabBtnRefs.current[effectiveStudioTab];
+    if (!activeBtn || activeBtn.offsetWidth === 0) return;
+    const isAlreadyInitialized = hasInitializedTabBarRef.current;
+    setTabIndicator({
+      left: activeBtn.offsetLeft,
+      width: activeBtn.offsetWidth,
+      visible: true,
+      ready: isAlreadyInitialized,
+    });
+    if (!isAlreadyInitialized) {
+      hasInitializedTabBarRef.current = true;
+      requestAnimationFrame(() => {
+        setTabIndicator((prev) =>
+          prev.ready ? prev : { ...prev, ready: true },
+        );
+      });
+    }
+  }, [effectiveStudioTab]);
+
+  useLayoutEffect(() => {
+    syncTabIndicator();
+  }, [syncTabIndicator, tabs.length, hasFlightSection, hasHotelSection]);
+
+  useEffect(() => {
+    const listEl = tabListRef.current;
+    if (!listEl || typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", syncTabIndicator);
+      return () => window.removeEventListener("resize", syncTabIndicator);
+    }
+    const ro = new ResizeObserver(syncTabIndicator);
+    ro.observe(listEl);
+    return () => ro.disconnect();
+  }, [syncTabIndicator]);
+
   return (
-    <div className="tb-container tb-studio-page animate-in">
+    <div className="tb-container tb-studio-page">
       {/* Trip Hero Card */}
       <section className="card-tactile rounded-3xl overflow-hidden">
         <div className="tb-studio-banner-art">
@@ -314,18 +378,31 @@ export function TripStudioView({
 
       {/* Studio Sub-tabs */}
       <div
+        ref={tabListRef}
         className="tb-studio-tabs no-scrollbar"
         role="tablist"
         aria-label="Trip Studio Sections"
       >
+        <div
+          aria-hidden="true"
+          className={`tb-studio-tab-indicator ${tabIndicator.ready ? "is-ready" : ""}`}
+          style={{
+            width: tabIndicator.width,
+            transform: `translate3d(${tabIndicator.left}px, 0, 0)`,
+            opacity: tabIndicator.visible ? 1 : 0,
+          }}
+        />
         {tabs.map((tab) => (
           <button
             key={tab.id}
+            ref={(el) => {
+              tabBtnRefs.current[tab.id] = el;
+            }}
             type="button"
             role="tab"
             aria-selected={effectiveStudioTab === tab.id}
-            onClick={() => onSwitchStudioTab(tab.id)}
-            className={`tb-studio-tab-btn ${effectiveStudioTab === tab.id ? "is-active" : ""}`}
+            onClick={() => handleStudioTabClick(tab.id)}
+            className={`tb-studio-tab-btn chip-press ${effectiveStudioTab === tab.id ? "is-active" : ""}`}
           >
             <span>{tab.label}</span>
             {tab.badge && (
@@ -338,7 +415,11 @@ export function TripStudioView({
       </div>
 
       {/* Tab Content */}
-      <div>
+      <div className="tb-tab-stage">
+        <div
+          key={effectiveStudioTab}
+          className={tabDir > 0 ? "subtab-enter-right" : "subtab-enter-left"}
+        >
         {effectiveStudioTab === "itinerary" && (
           <ItineraryTab
             trip={trip}
@@ -431,6 +512,7 @@ export function TripStudioView({
             )}
           </VerticalSectionTabs>
         )}
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type RefObject } from "react";
+import { useSyncExternalStore, type CSSProperties, type RefObject } from "react";
 import type {
   CabinClass,
   CommunityGem,
@@ -142,22 +142,22 @@ export function DiscoverView({
     (Boolean(builder.destination.trim()) || Boolean(builder.origin.trim()));
 
   return (
-    <div className="animate-in pb-8">
+    <div className="pb-8">
       {/* Hero */}
       <section className="tb-hero-section">
         <HeroBackdropSvg />
         <div className="tb-hero-container tb-hero-centered">
           <div className="tb-hero-inner-centered">
-            <span className="tb-hero-badge">
+            <span className="tb-hero-badge hero-enter-1">
               <span className="tb-hero-badge-dot" />
               <span>TripBuddy Multi-Agent Travel Studio</span>
             </span>
-            <h1 className="tb-hero-title">
+            <h1 className="tb-hero-title hero-enter-2">
               Craft journeys that feel like{" "}
               <span style={{ color: "#F48361" }}>postcards</span>, not
               spreadsheets.
             </h1>
-            <p className="tb-hero-subtitle">
+            <p className="tb-hero-subtitle hero-enter-3">
               Start with a short idea or build every detail visually — TripBuddy
               clarifies missing dates, travelers, and origin cities before
               assembling your itinerary.
@@ -171,10 +171,20 @@ export function DiscoverView({
         <div className="card-tactile tb-planner-card">
           <div className="tb-planner-header">
             <div className="tb-planner-tab-group">
+              <div
+                aria-hidden="true"
+                className="tb-planner-slider"
+                style={{
+                  transform:
+                    plannerTab === "builder"
+                      ? "translate3d(calc(100% + 4px), 0, 0)"
+                      : "translate3d(0, 0, 0)",
+                }}
+              />
               <button
                 type="button"
                 onClick={() => onSwitchPlannerTab("chat")}
-                className={`tb-planner-tab-btn ${plannerTab === "chat" ? "is-active" : ""}`}
+                className={`tb-planner-tab-btn chip-press ${plannerTab === "chat" ? "is-active" : ""}`}
               >
                 <span className="text-accent flex items-center">
                   <SparkleIcon className="w-4 h-4" />
@@ -185,7 +195,7 @@ export function DiscoverView({
               <button
                 type="button"
                 onClick={() => onSwitchPlannerTab("builder")}
-                className={`tb-planner-tab-btn ${plannerTab === "builder" ? "is-active" : ""}`}
+                className={`tb-planner-tab-btn chip-press ${plannerTab === "builder" ? "is-active" : ""}`}
               >
                 <span className="text-teal flex items-center">
                   <PinIcon className="w-4 h-4" />
@@ -206,8 +216,9 @@ export function DiscoverView({
             </div>
           </div>
 
+          <div className="tb-tab-stage">
           {plannerTab === "chat" ? (
-            <div className="tb-planner-body">
+            <div key="chat-tab" className="tb-planner-body subtab-enter-left">
               <TravelConversation
                 conversation={conversation}
                 chatInput={chatInput}
@@ -234,11 +245,12 @@ export function DiscoverView({
             </div>
           ) : (
             <form
+              key="builder-tab"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (canSubmitBuilder) onRunBuildTrip();
               }}
-              className="tb-planner-body space-y-5"
+              className="tb-planner-body space-y-5 subtab-enter-right"
             >
               <div className="tb-builder-grid">
                 <div className="tb-col-4">
@@ -325,7 +337,7 @@ export function DiscoverView({
                         key={preset}
                         type="button"
                         onClick={() => onUpdateBuilder({ destination: preset })}
-                        className={`tb-preset-pill ${builder.destination.toLowerCase() === preset.toLowerCase() ? "is-active" : ""}`}
+                        className={`tb-preset-pill chip-press ${builder.destination.toLowerCase() === preset.toLowerCase() ? "is-active" : ""}`}
                       >
                         {preset}
                       </button>
@@ -608,13 +620,14 @@ export function DiscoverView({
                 <button
                   type="submit"
                   disabled={!canSubmitBuilder}
-                  className="btn-primary tb-plan-cta"
+                  className="btn-primary btn-sheen btn-arrow-nudge tb-plan-cta"
                 >
-                  <span>Plan My Trip →</span>
+                  <span>Plan My Trip <span className="arrow-glyph">→</span></span>
                 </button>
               </div>
             </form>
           )}
+          </div>
         </div>
       </section>
 
@@ -635,10 +648,14 @@ export function DiscoverView({
         </div>
 
         <div className="tb-starter-grid">
-          {CURATED_STARTER_TRIPS.map((trip) => (
-            <article key={trip.destination} className="card-tactile tb-starter-card">
+          {CURATED_STARTER_TRIPS.map((trip, idx) => (
+            <article
+              key={trip.destination}
+              style={{ "--i": idx } as CSSProperties}
+              className="card-tactile card-hover-lift stagger-item tb-starter-card"
+            >
               <div>
-                <div className="tb-starter-art">
+                <div className="tb-starter-art art-zoom">
                   <DestinationBannerSvg variant={trip.artwork} />
                   <span className="tb-days-pill font-mono-num">
                     {trip.days} Days
@@ -700,10 +717,11 @@ export function DiscoverView({
         </div>
 
         <div className="tb-gems-grid">
-          {TRENDING_GEMS.map((gem) => (
+          {TRENDING_GEMS.map((gem, idx) => (
             <div
               key={gem.name}
-              className="card-tactile rounded-2xl p-4 flex flex-col justify-between gap-3"
+              style={{ "--i": idx } as CSSProperties}
+              className="card-tactile card-hover-lift stagger-item rounded-2xl p-4 flex flex-col justify-between gap-3"
             >
               <div>
                 <span className="text-10 font-mono-num font-bold uppercase text-teal">

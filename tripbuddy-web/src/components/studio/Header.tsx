@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CurrencyCode, ThemeMode, Trip, ViewMode } from "./types";
 import {
   BriefcaseIcon,
@@ -39,6 +40,50 @@ export function Header({
   onOpenReportIssue,
 }: HeaderProps) {
   const studioBadge = `${activeTrip.destination} · ${activeTrip.days.length}D`;
+  const navRef = useRef<HTMLElement | null>(null);
+  const pillRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const hasInitializedSliderRef = useRef(false);
+  const [sliderStyle, setSliderStyle] = useState<{
+    left: number;
+    width: number;
+    visible: boolean;
+    ready: boolean;
+  }>({ left: 0, width: 0, visible: false, ready: false });
+
+  const syncSlider = useCallback(() => {
+    const activeBtn = pillRefs.current[activeView];
+    if (!activeBtn || activeBtn.offsetWidth === 0) return;
+    const isAlreadyInitialized = hasInitializedSliderRef.current;
+    setSliderStyle({
+      left: activeBtn.offsetLeft,
+      width: activeBtn.offsetWidth,
+      visible: true,
+      ready: isAlreadyInitialized,
+    });
+    if (!isAlreadyInitialized) {
+      hasInitializedSliderRef.current = true;
+      requestAnimationFrame(() => {
+        setSliderStyle((prev) =>
+          prev.ready ? prev : { ...prev, ready: true },
+        );
+      });
+    }
+  }, [activeView]);
+
+  useLayoutEffect(() => {
+    syncSlider();
+  }, [syncSlider, studioBadge]);
+
+  useEffect(() => {
+    const navEl = navRef.current;
+    if (!navEl || typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", syncSlider);
+      return () => window.removeEventListener("resize", syncSlider);
+    }
+    const ro = new ResizeObserver(syncSlider);
+    ro.observe(navEl);
+    return () => ro.disconnect();
+  }, [syncSlider]);
 
   const navItems: { id: ViewMode; label: string; badge?: string }[] = [
     { id: "discover", label: "Discover & Plan" },
@@ -53,11 +98,11 @@ export function Header({
         <button
           type="button"
           onClick={() => onSwitchView("discover")}
-          className="tb-brand-btn"
+          className="tb-brand-btn brand-logo-btn"
           aria-label="TripBuddy Discover & Plan"
         >
           <div className="tb-brand-icon-box">
-            <TripBuddyLogoSvg className="w-8 h-8" />
+            <TripBuddyLogoSvg className="brand-plane-svg w-8 h-8" />
           </div>
           <div>
             <div className="tb-brand-wordmark">
@@ -68,10 +113,22 @@ export function Header({
           </div>
         </button>
 
-        <nav className="tb-nav" aria-label="Main Navigation">
+        <nav ref={navRef} className="tb-nav" aria-label="Main Navigation">
+          <div
+            aria-hidden="true"
+            className={`tb-nav-slider ${sliderStyle.ready ? "is-ready" : ""}`}
+            style={{
+              width: sliderStyle.width,
+              transform: `translate3d(${sliderStyle.left}px, 0, 0)`,
+              opacity: sliderStyle.visible ? 1 : 0,
+            }}
+          />
           {navItems.map((item) => (
             <button
               key={item.id}
+              ref={(el) => {
+                pillRefs.current[item.id] = el;
+              }}
               type="button"
               onClick={() => onSwitchView(item.id)}
               className={`nav-pill ${activeView === item.id ? "is-active" : ""}`}
@@ -152,7 +209,7 @@ export function Header({
           <button
             type="button"
             onClick={onNewTrip}
-            className="btn-primary tb-new-trip-btn"
+            className="btn-primary btn-sheen tb-new-trip-btn"
           >
             <span className="sm:hidden">+ New</span>
             <span className="hidden sm:inline">+ New Trip</span>
@@ -177,8 +234,20 @@ export function MobileBottomNav({
     { id: "community", label: "Community", icon: <UsersIcon className="w-5 h-5" /> },
   ];
 
+  const activeIndex = Math.max(
+    0,
+    items.findIndex((i) => i.id === activeView),
+  );
+
   return (
     <nav className="tb-mobile-bottom-nav" aria-label="Mobile Navigation">
+      <div
+        aria-hidden="true"
+        className="tb-mobile-nav-slider"
+        style={{ transform: `translate3d(${activeIndex * 100}%, 0, 0)` }}
+      >
+        <span className="tb-mobile-nav-slider-bar" />
+      </div>
       {items.map((item) => {
         const isActive = activeView === item.id;
         return (
@@ -186,7 +255,7 @@ export function MobileBottomNav({
             key={item.id}
             type="button"
             onClick={() => onSwitchView(item.id)}
-            className={`tb-mnav-btn ${isActive ? "is-active" : ""}`}
+            className={`tb-mnav-btn chip-press ${isActive ? "is-active" : ""}`}
             aria-current={isActive ? "page" : undefined}
           >
             <span className="tb-mnav-icon-wrap" aria-hidden="true">

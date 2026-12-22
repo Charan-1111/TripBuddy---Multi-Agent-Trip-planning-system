@@ -36,17 +36,21 @@ export function BuildingTripModal({
 
   return (
     <div
-      className="tb-backdrop tb-backdrop-dark"
+      className="tb-backdrop tb-backdrop-dark backdrop-fade"
       role="dialog"
       aria-modal="true"
       aria-label="Planning your trip"
     >
       <div
-        className="card-tactile rounded-3xl p-6 sm:p-8 text-center space-y-4"
+        className="card-tactile rounded-3xl p-6 sm:p-8 text-center space-y-4 animate-in"
         style={{ maxWidth: 480, width: "100%" }}
       >
-        <div className="mx-auto w-14 h-14 rounded-2xl bg-subtle border border-warm flex items-center justify-center">
-          <TripBuddyLogoSvg className="w-10 h-10 emblem-glide" />
+        <div className="tb-radar-wrap">
+          <span className="radar-ring" aria-hidden="true" />
+          <span className="radar-ring-delay" aria-hidden="true" />
+          <div className="relative w-14 h-14 rounded-2xl bg-subtle border border-warm flex items-center justify-center shadow-md">
+            <TripBuddyLogoSvg className="w-10 h-10 emblem-glide" />
+          </div>
         </div>
 
         <div>
@@ -63,7 +67,7 @@ export function BuildingTripModal({
         </div>
 
         <div className="tb-progress-track" style={{ height: 6 }}>
-          <div className="tb-progress-indeterminate" />
+          <div className="tb-progress-indeterminate progress-shimmer" />
         </div>
 
         {showColdStart && (

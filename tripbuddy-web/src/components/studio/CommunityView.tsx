@@ -42,7 +42,7 @@ export function CommunityView({
   });
 
   return (
-    <div className="tb-container py-8 space-y-7 animate-in">
+    <div className="tb-container py-8 space-y-7">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="tb-eyebrow text-teal">Traveler Dispatches</p>
@@ -64,7 +64,7 @@ export function CommunityView({
               key={cat}
               type="button"
               onClick={() => onFilterChange(cat)}
-              className={`px-4 py-1.5 rounded-full text-xs font-bold border transition ${
+              className={`chip-press px-4 py-1.5 rounded-full text-xs font-bold border transition ${
                 filter === cat
                   ? "btn-primary border-transparent"
                   : "bg-surface border-warm text-secondary hover:text-primary"
@@ -98,7 +98,7 @@ export function CommunityView({
           {visibleReviews.map((rev) => (
             <article
               key={rev.id}
-              className="card-tactile rounded-3xl p-5 flex flex-col justify-between gap-4"
+              className="card-tactile card-hover-lift rounded-3xl p-5 flex flex-col justify-between gap-4"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
