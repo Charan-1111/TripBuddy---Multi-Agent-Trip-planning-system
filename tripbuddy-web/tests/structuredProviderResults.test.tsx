@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   classifyTravelResponse,
+  cleanHotelResearchSnippet,
   formatFlightTimestamp,
   validateSafeHttpUrl,
   validateTravelApiResponse,
@@ -577,4 +578,33 @@ test("16: renders loading skeletons and responsive grid classes with accessible 
   assert.match(populatedFlightHtml, /tb-flights-stays-grid/);
   assert.match(populatedFlightHtml, /tb-flight-leg-grid/);
   assert.match(populatedFlightHtml, /aria-label="Flight Status Research"/);
+});
+
+test("17: cleans scraped Markdown/UI noise and summarizes hotel excerpts concisely", () => {
+  const dirty =
+    "# HOTELS DAFFODILS ## Create account Image 5: Agoda Hero Banner Free cancellation on refundable rooms * Near [Connaught Place](https://example.com/cp) and central transit stations. November 2026 Mo Tu We Th Fr Sa Su 1 2 3 4";
+  const cleaned = cleanHotelResearchSnippet(dirty, "HOTELS DAFFODILS | udChalo");
+  assert.doesNotMatch(cleaned, /##|###|Create account|Image 5|Mo Tu We|https:\/\/example\.com/);
+  assert.match(cleaned, /Free cancellation on refundable rooms/);
+  assert.ok(cleaned.length <= 145);
+
+  const html = renderToStaticMarkup(
+    createElement(HotelResultsSection, {
+      hotelResults: {
+        provider: "tavily",
+        status: "SUCCESS",
+        results: [
+          {
+            title: "HOTELS DAFFODILS | udChalo",
+            url: "https://www.udchalo.com/hotels/daffodils",
+            description: dirty,
+            relevance_score: null,
+          },
+        ],
+        errors: [],
+      },
+    }),
+  );
+  assert.match(html, /tb-clamp-2/);
+  assert.doesNotMatch(html, /Read full excerpt/);
 });

@@ -32,13 +32,13 @@ export function MyTripsView({
   );
 
   return (
-    <div className="tb-container py-8 space-y-7 animate-in">
+    <div className="tb-container py-8 space-y-7">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="tb-eyebrow text-accent">Travel Passport</p>
           <h1 className="tb-h1-page">My Trips</h1>
         </div>
-        <div className="tb-planner-tab-group self-start">
+        <div className="tb-filter-pills no-scrollbar self-start">
           <button
             type="button"
             onClick={() => onFilterChange("all")}
@@ -81,10 +81,10 @@ export function MyTripsView({
           return (
             <article
               key={trip.id}
-              className="card-tactile rounded-3xl overflow-hidden flex flex-col justify-between"
+              className="card-tactile card-hover-lift rounded-3xl overflow-hidden flex flex-col justify-between"
             >
               <div>
-                <div className="relative overflow-hidden" style={{ height: 160 }}>
+                <div className="relative overflow-hidden art-zoom" style={{ height: 160 }}>
                   <DestinationBannerSvg variant={trip.artwork} />
                   <div className="tb-trip-card-scrim" />
                   <span
@@ -95,7 +95,7 @@ export function MyTripsView({
                     {trip.status}
                   </span>
                   {trip.status === "past" && (
-                    <span className="tb-passport-badge passport-stamp font-mono-num">
+                    <span className="tb-passport-badge passport-stamp stamp-slam font-mono-num">
                       {trip.completedBadge ?? "COMPLETED"}
                     </span>
                   )}

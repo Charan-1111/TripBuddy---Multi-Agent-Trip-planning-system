@@ -139,7 +139,7 @@ export function TravelConversation({
                       type="button"
                       onClick={() => onSendMessage(chip)}
                       disabled={isBusy}
-                      className="tb-prompt-chip"
+                      className="tb-prompt-chip chip-press"
                     >
                       ✦ {chip}
                     </button>
@@ -159,14 +159,21 @@ export function TravelConversation({
           ))}
 
           {isBusy && (
-            <div className="tb-chat-row animate-in">
+            <div className="tb-chat-row msg-in-ai">
               <div className="tb-chat-avatar">
                 <span className="tb-ping-dot" />
               </div>
-              <div className="tb-chat-bubble font-mono-num text-xs text-secondary">
-                {conversation.status === "updating"
-                  ? "Updating your travel plan..."
-                  : "Planning your journey..."}
+              <div className="tb-chat-bubble is-assistant font-mono-num text-xs text-secondary flex items-center gap-2.5">
+                <span>
+                  {conversation.status === "updating"
+                    ? "Updating your travel plan"
+                    : "Charting your route"}
+                </span>
+                <span className="tb-typing-dots" aria-hidden="true">
+                  <span className="typing-dot" />
+                  <span className="typing-dot" />
+                  <span className="typing-dot" />
+                </span>
               </div>
             </div>
           )}

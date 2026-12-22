@@ -20,7 +20,7 @@ export function TravelChatMessage({
 }: TravelChatMessageProps) {
   if (message.role === "user") {
     return (
-      <div className="tb-chat-row is-user">
+      <div className="tb-chat-row is-user msg-in-user">
         <div className="tb-chat-bubble is-user">{message.text}</div>
       </div>
     );
@@ -31,7 +31,7 @@ export function TravelChatMessage({
     : null;
 
   return (
-    <div className="tb-chat-row">
+    <div className="tb-chat-row msg-in-ai">
       <div className="tb-chat-avatar">
         <TripBuddyLogoSvg className="w-6 h-6" />
       </div>
@@ -123,9 +123,9 @@ export function TravelChatMessage({
               <button
                 type="button"
                 onClick={() => onOpenTrip(message.draft!.tripId)}
-                className="btn-primary px-4 py-2 rounded-xl text-xs"
+                className="btn-primary btn-sheen btn-arrow-nudge px-4 py-2 rounded-xl text-xs"
               >
-                Open in Trip Studio →
+                Open in Trip Studio <span className="arrow-glyph">→</span>
               </button>
               {onSwitchToBuilder && (
                 <button

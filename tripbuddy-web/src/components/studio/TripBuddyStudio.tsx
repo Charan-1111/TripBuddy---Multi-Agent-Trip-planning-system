@@ -157,6 +157,77 @@ function TripBuddyStudioWorkspace({
   const [activeTripId, setActiveTripId] = useState<string>("trip-goa-up");
   const tripsHydratedRef = useRef(false);
   const [activeView, setActiveView] = useState<ViewMode>("discover");
+  const [navIndicatorView, setNavIndicatorView] = useState<ViewMode>("discover");
+  const [viewStage, setViewStage] = useState<"idle" | "exiting" | "entering">(
+    "idle",
+  );
+  const [viewDir, setViewDir] = useState<1 | -1>(1);
+  const viewExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const viewEnterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navIndicatorViewRef = useRef<ViewMode>("discover");
+
+  useEffect(() => {
+    return () => {
+      if (viewExitTimerRef.current) clearTimeout(viewExitTimerRef.current);
+      if (viewEnterTimerRef.current) clearTimeout(viewEnterTimerRef.current);
+    };
+  }, []);
+
+  const switchViewSmooth = useCallback((nextView: ViewMode) => {
+    const order: ViewMode[] = ["discover", "studio", "trips", "community"];
+    const currentNav = navIndicatorViewRef.current;
+
+    if (
+      currentNav === nextView &&
+      !viewExitTimerRef.current &&
+      !viewEnterTimerRef.current
+    ) {
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return;
+    }
+
+    if (viewExitTimerRef.current) {
+      clearTimeout(viewExitTimerRef.current);
+      viewExitTimerRef.current = null;
+    }
+    if (viewEnterTimerRef.current) {
+      clearTimeout(viewEnterTimerRef.current);
+      viewEnterTimerRef.current = null;
+    }
+
+    const dir: 1 | -1 =
+      order.indexOf(nextView) >= order.indexOf(currentNav) ? 1 : -1;
+    navIndicatorViewRef.current = nextView;
+    setNavIndicatorView(nextView);
+    setViewDir(dir);
+
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+    if (reducedMotion || typeof window === "undefined") {
+      setActiveView(nextView);
+      setViewStage("idle");
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "auto" });
+      }
+      return;
+    }
+
+    setViewStage("exiting");
+    viewExitTimerRef.current = setTimeout(() => {
+      viewExitTimerRef.current = null;
+      window.scrollTo({ top: 0, behavior: "auto" });
+      setActiveView(nextView);
+      setViewStage("entering");
+      viewEnterTimerRef.current = setTimeout(() => {
+        viewEnterTimerRef.current = null;
+        setViewStage("idle");
+      }, 270);
+    }, 145);
+  }, []);
   const [studioTab, setStudioTab] = useState<StudioTab>("itinerary");
   const [plannerTab, setPlannerTab] = useState<PlannerTab>("chat");
   const [activeDayIndex, setActiveDayIndex] = useState(0);
@@ -235,10 +306,9 @@ function TripBuddyStudioWorkspace({
 
     if (openStudio) {
       setStudioTab("itinerary");
-      setActiveView("studio");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      switchViewSmooth("studio");
     }
-  }, []);
+  }, [switchViewSmooth]);
 
   const {
     conversation,
@@ -337,12 +407,11 @@ function TripBuddyStudioWorkspace({
     setLocationNotice("");
     setShowBuilderOverlay(false);
     setShowErrorModal(false);
-    setActiveView("discover");
+    switchViewSmooth("discover");
     setPlannerTab("chat");
-    window.scrollTo({ top: 0, behavior: "smooth" });
     setTimeout(() => {
       chatInputRef.current?.focus();
-    }, 120);
+    }, 180);
     addToast("Started a fresh trip conversation");
   }
 
@@ -401,7 +470,7 @@ function TripBuddyStudioWorkspace({
   ) {
     const res = await modifyIntentField(field, value, editCurrency);
     if (res && res.kind === "clarification") {
-      setActiveView("discover");
+      switchViewSmooth("discover");
       setPlannerTab("chat");
     }
   }
@@ -439,7 +508,7 @@ function TripBuddyStudioWorkspace({
     if (!res) return;
     if (res.kind === "clarification" || res.kind === "incomplete") {
       setPlannerTab("chat");
-      setActiveView("discover");
+      switchViewSmooth("discover");
     } else if (res.kind === "error" && !res.aborted) {
       setShowErrorModal(true);
     }
@@ -462,8 +531,7 @@ function TripBuddyStudioWorkspace({
     setActiveDayIndex(0);
     setSelectedStopId(sample.days[0]?.stops[0]?.id ?? "");
     setStudioTab("itinerary");
-    setActiveView("studio");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    switchViewSmooth("studio");
     addToast("Loaded explicit 7-Day Delhi Sample Demo");
   }
 
@@ -479,8 +547,7 @@ function TripBuddyStudioWorkspace({
       setActiveDayIndex(0);
       setSelectedStopId(existing.days[0]?.stops[0]?.id ?? "");
       setStudioTab("itinerary");
-      setActiveView("studio");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      switchViewSmooth("studio");
       return;
     }
 
@@ -498,8 +565,7 @@ function TripBuddyStudioWorkspace({
     setActiveDayIndex(0);
     setSelectedStopId(built.days[0]?.stops[0]?.id ?? "");
     setStudioTab("itinerary");
-    setActiveView("studio");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    switchViewSmooth("studio");
     addToast(`Opened ${destination} (${days}D) demo blueprint`);
   }
 
@@ -511,8 +577,7 @@ function TripBuddyStudioWorkspace({
     setActiveDayIndex(0);
     setSelectedStopId(target.days[0]?.stops[0]?.id ?? "");
     setStudioTab("itinerary");
-    setActiveView("studio");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    switchViewSmooth("studio");
   }
 
   function handleAddGemToActiveTrip(gem: CommunityGem) {
@@ -637,7 +702,7 @@ function TripBuddyStudioWorkspace({
     if (!res) return;
     if (res.kind === "clarification" || res.kind === "incomplete") {
       setPlannerTab("chat");
-      setActiveView("discover");
+      switchViewSmooth("discover");
     } else if (res.kind === "error" && !res.aborted) {
       setShowErrorModal(true);
     }
@@ -920,8 +985,7 @@ function TripBuddyStudioWorkspace({
     setActiveTripId(copy.id);
     setActiveDayIndex(0);
     setStudioTab("itinerary");
-    setActiveView("studio");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    switchViewSmooth("studio");
     addToast(`Cloned "${source.title}" into Trip Studio`);
   }
 
@@ -1013,7 +1077,7 @@ function TripBuddyStudioWorkspace({
     };
     setReviews((prev) => [newRev, ...prev]);
     setReviewModalDest(null);
-    setActiveView("community");
+    switchViewSmooth("community");
     addToast("Review published to Community!");
   }
 
@@ -1022,17 +1086,25 @@ function TripBuddyStudioWorkspace({
     ? trips.find((t) => t.id === conversation.activeTripId)
     : undefined;
 
+  const viewportTransitionClass =
+    viewStage === "exiting"
+      ? viewDir > 0
+        ? "tb-main tb-view-exit-left"
+        : "tb-main tb-view-exit-right"
+      : viewStage === "entering"
+        ? viewDir > 0
+          ? "tb-main tb-view-enter-right"
+          : "tb-main tb-view-enter-left"
+        : "tb-main";
+
   return (
     <div className="tb-app">
       <Header
-        activeView={activeView}
+        activeView={navIndicatorView}
         activeTrip={activeTrip}
         currency={currency}
         theme={theme}
-        onSwitchView={(view) => {
-          setActiveView(view);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
+        onSwitchView={switchViewSmooth}
         onToggleCurrency={handleToggleCurrency}
         onToggleTheme={handleToggleTheme}
         onNewTrip={handleStartNewTrip}
@@ -1040,7 +1112,7 @@ function TripBuddyStudioWorkspace({
         onOpenReportIssue={() => setSupportModalMode("issue")}
       />
 
-      <main id="app-viewport" className="tb-main">
+      <main id="app-viewport" className={viewportTransitionClass}>
         {activeView === "discover" && (
           <DiscoverView
             plannerTab={plannerTab}
@@ -1071,20 +1143,14 @@ function TripBuddyStudioWorkspace({
             onPreviewSampleDelhi={handlePreviewSampleDelhi}
             onOpenStarterTrip={handleOpenStarterTrip}
             onOpenTripById={handleOpenTripById}
-            onJumpToActiveStudio={() => {
-              setActiveView("studio");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
+            onJumpToActiveStudio={() => switchViewSmooth("studio")}
             onAddGemToActiveTrip={handleAddGemToActiveTrip}
             activeDestinationName={activeTrip.destination}
             activeDayNumber={activeDayNumber}
             currency={currency}
             estimatedTotalCost={activeConversationTrip?.apiEstimatedTotal}
             itineraryCurrency={activeConversationTrip?.itineraryCurrency}
-            onGoToCommunity={() => {
-              setActiveView("community");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
+            onGoToCommunity={() => switchViewSmooth("community")}
           />
         )}
 
@@ -1300,11 +1366,8 @@ function TripBuddyStudioWorkspace({
       )}
 
       <MobileBottomNav
-        activeView={activeView}
-        onSwitchView={(view) => {
-          setActiveView(view);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
+        activeView={navIndicatorView}
+        onSwitchView={switchViewSmooth}
       />
 
       <ToastStack toasts={toasts} />

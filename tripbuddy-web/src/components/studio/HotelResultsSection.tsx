@@ -3,6 +3,7 @@
 import type { HotelResearchResult, ProviderResult } from "./types";
 import { StayIcon } from "./Artwork";
 import {
+  cleanHotelResearchSnippet,
   sanitizeProviderErrorMessage,
   validateSafeHttpUrl,
 } from "../../utils/travelResponse";
@@ -22,29 +23,30 @@ export function HotelResearchCard({
   index: number;
 }) {
   const safeUrl = validateSafeHttpUrl(hotel.url);
+  const summary = cleanHotelResearchSnippet(hotel.description, hotel.title);
 
   return (
-    <article className="card-tactile rounded-2xl p-4 flex flex-col justify-between gap-3">
-      <div className="space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <span className="px-2 py-0.5 rounded-full bg-teal-soft text-10 font-mono-num font-bold truncate max-w-[180px]">
+    <article className="card-tactile card-hover-lift rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0">
+      <div className="space-y-2 min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <span className="px-2.5 py-0.5 rounded-full bg-teal-soft text-10 font-mono-num font-bold truncate max-w-[200px]">
             {safeUrl ? safeUrl.hostname : `Source #${index + 1}`}
           </span>
           <span className="text-10 font-mono-num text-muted shrink-0">
             Web research
           </span>
         </div>
-        <h4 className="font-bold text-sm text-primary m-0 leading-snug">
+        <h4 className="font-bold text-sm sm:text-base text-primary m-0 leading-snug tb-clamp-2">
           {hotel.title}
         </h4>
-        {hotel.description && (
-          <p className="text-xs text-secondary m-0 leading-relaxed">
-            {hotel.description}
+        {summary && (
+          <p className="text-xs text-secondary m-0 leading-relaxed tb-clamp-2">
+            {summary}
           </p>
         )}
       </div>
 
-      <div className="pt-2.5 border-t border-warm flex items-center justify-between text-xs">
+      <div className="pt-2.5 border-t border-warm flex items-center justify-between gap-2 text-xs">
         {safeUrl ? (
           <a
             href={safeUrl.href}
@@ -57,7 +59,7 @@ export function HotelResearchCard({
         ) : (
           <span className="text-muted">External source link unavailable</span>
         )}
-        <span className="text-10 font-mono-num text-muted">
+        <span className="text-10 font-mono-num text-muted shrink-0">
           Rates unverified
         </span>
       </div>
@@ -171,7 +173,7 @@ export function HotelResultsSection({
             <h4 className="font-bold text-sm text-primary m-0">
               Hotel research could not be completed
             </h4>
-            <span className="tb-status-pill is-danger px-2.5 py-0.5 rounded-full text-10 font-mono-num font-bold uppercase">
+            <span className="tb-danger-badge px-2.5 py-0.5 rounded-full text-10 font-mono-num font-bold uppercase shrink-0">
               Provider Error
             </span>
           </div>

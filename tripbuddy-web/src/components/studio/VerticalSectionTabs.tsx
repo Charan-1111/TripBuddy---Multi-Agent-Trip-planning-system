@@ -67,7 +67,7 @@ export function VerticalSectionTabs<T extends string>({
                 aria-controls={`vpanel-${tab.id}`}
                 onClick={() => onSelectTab(tab.id)}
                 onKeyDown={(e) => handleKeyDown(e, idx)}
-                className={`tb-vertical-tab-btn ${isActive ? "is-active" : ""}`}
+                className={`tb-vertical-tab-btn chip-press ${isActive ? "is-active" : ""}`}
               >
                 <span className="tb-vertical-tab-icon" aria-hidden="true">
                   {tab.icon}
@@ -96,10 +96,11 @@ export function VerticalSectionTabs<T extends string>({
       </aside>
 
       <div
+        key={activeTab}
         id={`vpanel-${activeTab}`}
         role="tabpanel"
         aria-labelledby={`vtab-${activeTab}`}
-        className="tb-vertical-tab-content"
+        className="tb-vertical-tab-content tb-vpanel-enter"
       >
         {children}
       </div>

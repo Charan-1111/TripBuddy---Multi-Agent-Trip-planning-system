@@ -77,7 +77,7 @@ export function FlightsTab({
                 </div>
                 <div className="w-full flex items-center gap-1 my-1">
                   <div className="flex-1 border-t border-dashed border-strong" />
-                  <span className="text-accent flex items-center">
+                  <span className="text-accent flight-cruise">
                     <PlaneIcon className="w-3.5 h-3.5" />
                   </span>
                   <div className="flex-1 border-t border-dashed border-strong" />
@@ -190,9 +190,9 @@ export function StaysTab({
       )}
 
       {stay && (
-        <article className="card-tactile rounded-3xl overflow-hidden flex flex-col justify-between">
+        <article className="card-tactile card-hover-lift rounded-3xl overflow-hidden flex flex-col justify-between">
           <div>
-            <div className="relative overflow-hidden" style={{ height: 150 }}>
+            <div className="relative overflow-hidden art-zoom" style={{ height: 150 }}>
               <DestinationBannerSvg variant={trip.artwork} />
               <div className="tb-trip-card-scrim" />
               {stay.rating !== null && (
