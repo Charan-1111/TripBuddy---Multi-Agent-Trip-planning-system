@@ -377,7 +377,7 @@ body {
   right: 0;
   z-index: 40;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   padding: 6px 8px max(8px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--border-warm);
@@ -410,7 +410,7 @@ body {
   position: absolute;
   top: 0;
   left: 8px;
-  width: calc((100% - 16px) / 4);
+  width: calc((100% - 16px) / 5);
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -523,6 +523,48 @@ body {
 
 .tb-chip-btn:hover {
   border-color: var(--border-strong);
+}
+
+.tb-account-btn {
+  padding: 4px 10px 4px 4px;
+  border-radius: 999px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-warm);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.tb-account-btn:hover {
+  border-color: var(--border-strong);
+}
+
+.tb-account-btn.is-active {
+  background-color: var(--bg-surface);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 3px var(--accent-primary-soft);
+}
+
+.tb-header-avatar-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #11382B 0%, #194B3A 100%);
+  color: #FFFDF9;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .tb-header-avatar-badge {
+  background: linear-gradient(135deg, var(--accent-primary) 0%, #D45230 100%);
 }
 
 .tb-new-trip-btn {
@@ -928,8 +970,10 @@ body {
   max-width: min(85%, 560px);
   border-top-left-radius: 18px;
   border-top-right-radius: 4px;
-  background-color: var(--accent-primary-soft);
-  border-color: color-mix(in srgb, var(--accent-primary) 30%, transparent);
+  background: linear-gradient(135deg, #11382B 0%, #194B3A 100%);
+  color: #FFFDF9;
+  border-color: rgba(17, 56, 43, 0.35);
+  box-shadow: 0 6px 18px -6px rgba(17, 56, 43, 0.35);
 }
 
 .tb-prompt-chips {
@@ -2432,6 +2476,7 @@ body {
   .tb-app .sm\:text-2xl { font-size: 24px; line-height: 1.25; }
   .tb-app .sm\:text-3xl { font-size: 30px; line-height: 1.2; }
   .tb-app .sm\:p-5 { padding: 20px; }
+  .tb-app .sm\:p-6 { padding: 24px; }
   .tb-app .sm\:p-8 { padding: 32px; }
 }
 
@@ -3455,6 +3500,91 @@ body {
 }
 
 .backdrop-fade { animation: tbBackdropFade 0.2s ease-out both; }
+
+/* Currency Selector Modal & Account View */
+.tb-currency-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 8px;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+@media (min-width: 480px) {
+  .tb-currency-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.tb-currency-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border-warm);
+  background-color: var(--bg-canvas);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.tb-currency-option:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-surface);
+}
+
+.tb-currency-option.is-active {
+  border-color: var(--accent-primary);
+  background-color: var(--bg-surface);
+  box-shadow: 0 0 0 3px var(--accent-primary-soft);
+}
+
+.tb-currency-symbol {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tb-currency-option.is-active .tb-currency-symbol {
+  background-color: var(--accent-primary-soft);
+  color: var(--accent-primary);
+}
+
+.tb-account-avatar {
+  width: 58px;
+  height: 58px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #11382B 0%, #194B3A 100%);
+  color: #FFFDF9;
+  font-size: 18px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px -6px rgba(17, 56, 43, 0.35);
+}
+
+.tb-account-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .tb-account-stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .tb-app *,

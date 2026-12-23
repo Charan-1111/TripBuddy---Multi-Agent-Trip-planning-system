@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 class TravelRequest(BaseModel):
     message : str = Field(
@@ -31,6 +31,15 @@ class TravelRequest(BaseModel):
             raise ValueError("Message cannot be empty")
 
         return value
+
+    @model_validator(mode="after")
+    def validate_coordinates(self):
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError(
+                "Latitude and longitude must be provided together"
+            )
+
+        return self
 
     """
         Add validator requiring both coordinates together
