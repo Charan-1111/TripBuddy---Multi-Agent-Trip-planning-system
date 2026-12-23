@@ -1,10 +1,40 @@
-export type ViewMode = "discover" | "studio" | "trips" | "community";
+export type ViewMode = "discover" | "studio" | "trips" | "community" | "account";
 export type StudioTab = "itinerary" | "bookings" | "brief" | "collaborate";
 export type BookingsSubTab = "flights" | "stays";
 export type CollaborateSubTab = "group" | "split";
 export type PlannerTab = "chat" | "builder";
 export type ThemeMode = "light" | "dark";
-export type CurrencyCode = "INR" | "USD";
+export type CurrencyCode =
+  | "INR"
+  | "USD"
+  | "EUR"
+  | "GBP"
+  | "JPY"
+  | "AED"
+  | "SGD"
+  | "AUD"
+  | "THB"
+  | "CAD";
+
+export interface AccountTravelPreferences {
+  interests?: string[];
+  dietary_preference?: string | null;
+  sightseeing_pace?: string | null;
+  stay_type?: string | null;
+  usual_travel_group?: string | null;
+  notification_preferences?: {
+    email_updates?: boolean;
+    whatsapp_updates?: boolean;
+  };
+}
+
+export interface AccountUserProfile {
+  authenticated: boolean;
+  name: string;
+  email: string;
+  mobileNumber?: string;
+  travelPreferences?: AccountTravelPreferences | null;
+}
 export type TripsFilter = "all" | "upcoming" | "past";
 export type CommunityFilter = "All" | "Beaches" | "Culture" | "Mountains";
 

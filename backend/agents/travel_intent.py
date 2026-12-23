@@ -12,6 +12,8 @@ structured_llm = llm.with_structured_output(
     TravelIntent
 )
 
+# This will use an LLM call for every change that the user do
+# TODO: Try not to make an LLM call for every change that the user do
 async def extract_travel_intent(
         user_message : str,
         current_date : date

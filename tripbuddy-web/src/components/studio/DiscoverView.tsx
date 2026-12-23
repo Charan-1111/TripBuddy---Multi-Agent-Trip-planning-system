@@ -11,6 +11,7 @@ import type {
   TripType,
 } from "./types";
 import {
+  CURRENCY_OPTIONS,
   CURATED_STARTER_TRIPS,
   DESTINATION_PRESETS,
   TRENDING_GEMS,
@@ -524,11 +525,11 @@ export function DiscoverView({
                       }
                       className="input-tactile rounded-2xl px-3 py-2 text-xs font-mono-num"
                     >
-                      <option value="INR">INR</option>
-                      <option value="USD">USD</option>
-                      <option value="EUR">EUR</option>
-                      <option value="GBP">GBP</option>
-                      <option value="JPY">JPY</option>
+                      {CURRENCY_OPTIONS.map((opt) => (
+                        <option key={opt.code} value={opt.code}>
+                          {opt.code}
+                        </option>
+                      ))}
                     </select>
                     <input
                       id="tb-budget-input"

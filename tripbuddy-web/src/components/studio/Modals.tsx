@@ -11,7 +11,12 @@ import type {
   ToastItem,
   TravelApiRequest,
 } from "./types";
-import { INR_PER_USD, formatMoney } from "./data";
+import {
+  CURRENCY_OPTIONS,
+  convertCurrencyToInr,
+  formatMoney,
+  getCurrencySymbol,
+} from "./data";
 import { redactSensitiveData } from "../../utils/conversationStorage";
 import { CheckIcon, CloseIcon, TripBuddyLogoSvg } from "./Artwork";
 
@@ -126,7 +131,7 @@ export function AddStopModal({
     e.preventDefault();
     if (!title.trim()) return;
     const raw = Math.max(0, Number(amount) || 0);
-    const costInr = currency === "USD" ? raw * INR_PER_USD : raw;
+    const costInr = convertCurrencyToInr(raw, currency);
     onSubmit({
       title: title.trim(),
       category,
@@ -208,7 +213,7 @@ export function AddStopModal({
             </div>
             <div>
               <label className="block text-xs font-bold mb-1">
-                Est. Cost ({currency === "INR" ? "₹ INR" : "$ USD"})
+                Est. Cost ({getCurrencySymbol(currency)} {currency})
               </label>
               <input
                 type="number"
@@ -366,7 +371,7 @@ export function LogExpenseModal({
     e.preventDefault();
     if (!title.trim()) return;
     const raw = Math.max(1, Number(amount) || 0);
-    const amountInr = currency === "USD" ? raw * INR_PER_USD : raw;
+    const amountInr = convertCurrencyToInr(raw, currency);
     onSubmit({
       title: title.trim(),
       amountInr,
@@ -410,7 +415,7 @@ export function LogExpenseModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold mb-1">
-                Amount ({currency === "INR" ? "₹ INR" : "$ USD"})
+                Amount ({getCurrencySymbol(currency)} {currency})
               </label>
               <input
                 type="number"
@@ -906,6 +911,90 @@ export function ApiErrorModal({
               Retry Live API
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CurrencyModal({
+  currency,
+  onSelect,
+  onClose,
+}: {
+  currency: CurrencyCode;
+  onSelect: (code: CurrencyCode) => void;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="tb-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Select display currency"
+      onClick={onClose}
+    >
+      <div
+        className="card-tactile tb-modal-card p-6 space-y-4"
+        style={{ maxWidth: 520 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between pb-3 border-b border-warm">
+          <div>
+            <p className="text-10 font-mono-num font-bold uppercase tracking-wider text-accent m-0">
+              Display Currency
+            </p>
+            <h3 className="font-serif-display font-bold text-xl m-0 mt-0.5">
+              Choose Trip Currency
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg bg-transparent border-0 text-muted hover:text-primary"
+            aria-label="Close currency selector"
+          >
+            <CloseIcon className="w-4 h-4" />
+          </button>
+        </div>
+
+        <p className="text-xs text-secondary m-0">
+          Estimated budgets, itinerary costs, and expense splits convert live across 10 supported currencies.
+        </p>
+
+        <div className="tb-currency-grid">
+          {CURRENCY_OPTIONS.map((opt) => {
+            const isActive = opt.code === currency;
+            return (
+              <button
+                key={opt.code}
+                type="button"
+                onClick={() => {
+                  onSelect(opt.code);
+                  onClose();
+                }}
+                className={`tb-currency-option chip-press ${isActive ? "is-active" : ""}`}
+                aria-pressed={isActive}
+              >
+                <span className="tb-currency-symbol font-mono-num">
+                  {opt.symbol}
+                </span>
+                <span className="flex-1 min-w-0 text-left">
+                  <span className="block text-xs font-extrabold text-primary">
+                    {opt.code}
+                  </span>
+                  <span className="block text-11 text-muted truncate">
+                    {opt.name}
+                  </span>
+                </span>
+                {isActive && (
+                  <span className="text-accent flex items-center shrink-0">
+                    <CheckIcon className="w-4 h-4" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>

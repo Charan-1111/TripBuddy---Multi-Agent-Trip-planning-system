@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
+  AccountTravelPreferences,
+  AccountUserProfile,
   CommunityFilter,
   CommunityGem,
   CommunityReview,
@@ -42,12 +44,14 @@ import { DiscoverView, type VisualBuilderState } from "./DiscoverView";
 import { TripStudioView } from "./TripStudioView";
 import { MyTripsView } from "./MyTripsView";
 import { CommunityView } from "./CommunityView";
+import { AccountView } from "./AccountView";
 import { FeedbackModal, type SupportModalMode } from "./FeedbackModal";
 import {
   AddStopModal,
   ApiErrorModal,
   BuildingTripModal,
   CreatePollModal,
+  CurrencyModal,
   FlightCompareDrawer,
   LogExpenseModal,
   PublishReviewModal,
@@ -86,85 +90,126 @@ function getInitialFeedbackCategory(
   return "Overall Flow";
 }
 
+interface FetchedAccountProfile {
+  scope: string;
+  name?: string;
+  email?: string;
+  mobileNumber?: string;
+  travelPreferences?: AccountTravelPreferences | null;
+}
+
+async function fetchAccountProfile(): Promise<FetchedAccountProfile | null> {
+  try {
+    const res = await fetch("/api/account/user/details", {
+      method: "GET",
+      credentials: "same-origin",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      name?: string;
+      email?: string;
+      mobile_number?: string;
+      travel_preferences?: AccountTravelPreferences | null;
+    };
+    if (data && (data.email || data.name)) {
+      const identity = data.email ?? data.name ?? "guest";
+      return {
+        scope: normalizeAccountScope(identity),
+        name: data.name,
+        email: data.email,
+        mobileNumber: data.mobile_number,
+        travelPreferences: data.travel_preferences ?? null,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function TripBuddyStudio({
   accountUser,
 }: {
   accountUser?: string;
 }) {
-  const [fetchedProfile, setFetchedProfile] = useState<{
-    scope: string;
-    name?: string;
-    email?: string;
-  } | null>(null);
-  const accountScope =
-    accountUser && accountUser !== "Traveler"
-      ? normalizeAccountScope(accountUser)
-      : (fetchedProfile?.scope ?? "guest");
+  const [fetchedProfile, setFetchedProfile] =
+    useState<FetchedAccountProfile | null>(null);
+  const [reentryView, setReentryView] = useState<ViewMode>("discover");
 
   // Detect authenticated user scope if not explicitly passed
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/account/user/details", {
-      method: "GET",
-      credentials: "same-origin",
-    })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const data = (await res.json()) as { name?: string; email?: string };
-        return data;
-      })
-      .then((data) => {
-        if (!cancelled && data && (data.email || data.name)) {
-          const identity = data.email ?? data.name ?? "guest";
-          setFetchedProfile({
-            scope: normalizeAccountScope(identity),
-            name: data.name,
-            email: data.email,
-          });
-        }
-      })
-      .catch(() => {
-        // Stay in guest scope silently
-      });
+    void fetchAccountProfile().then((profile) => {
+      if (!cancelled && profile) {
+        setFetchedProfile(profile);
+      }
+    });
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  const isPropAuthenticated = Boolean(accountUser && accountUser !== "Traveler");
+  const accountScope = isPropAuthenticated
+    ? normalizeAccountScope(accountUser as string)
+    : (fetchedProfile?.scope ?? "guest");
+
+  const resolvedName =
+    fetchedProfile?.name ??
+    (isPropAuthenticated ? (accountUser as string) : "");
+  const resolvedEmail = fetchedProfile?.email ?? "";
+  const accountProfile: AccountUserProfile = {
+    authenticated: Boolean(fetchedProfile || isPropAuthenticated),
+    name: resolvedName,
+    email: resolvedEmail,
+    mobileNumber: fetchedProfile?.mobileNumber,
+    travelPreferences: fetchedProfile?.travelPreferences ?? null,
+  };
+
+  const handleProfileRefresh = useCallback(async () => {
+    setReentryView("account");
+    const profile = await fetchAccountProfile();
+    if (profile) {
+      setFetchedProfile(profile);
+    }
   }, []);
 
   return (
     <TripBuddyStudioWorkspace
       key={accountScope}
       accountScope={accountScope}
-      defaultUserName={
-        fetchedProfile?.name ??
-        (accountUser && accountUser !== "Traveler" ? accountUser : "")
-      }
-      defaultUserEmail={fetchedProfile?.email ?? ""}
+      initialView={reentryView}
+      accountProfile={accountProfile}
+      onProfileRefresh={handleProfileRefresh}
     />
   );
 }
 
 function TripBuddyStudioWorkspace({
   accountScope,
-  defaultUserName,
-  defaultUserEmail,
+  initialView = "discover",
+  accountProfile,
+  onProfileRefresh,
 }: {
   accountScope: string;
-  defaultUserName: string;
-  defaultUserEmail: string;
+  initialView?: ViewMode;
+  accountProfile: AccountUserProfile;
+  onProfileRefresh: () => Promise<void>;
 }) {
+  const defaultUserName = accountProfile.name;
+  const defaultUserEmail = accountProfile.email;
   const [trips, setTrips] = useState<Trip[]>(() => createInitialTrips());
   const [activeTripId, setActiveTripId] = useState<string>("trip-goa-up");
   const tripsHydratedRef = useRef(false);
-  const [activeView, setActiveView] = useState<ViewMode>("discover");
-  const [navIndicatorView, setNavIndicatorView] = useState<ViewMode>("discover");
+  const [activeView, setActiveView] = useState<ViewMode>(initialView);
+  const [navIndicatorView, setNavIndicatorView] = useState<ViewMode>(initialView);
   const [viewStage, setViewStage] = useState<"idle" | "exiting" | "entering">(
     "idle",
   );
   const [viewDir, setViewDir] = useState<1 | -1>(1);
   const viewExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewEnterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const navIndicatorViewRef = useRef<ViewMode>("discover");
+  const navIndicatorViewRef = useRef<ViewMode>(initialView);
 
   useEffect(() => {
     return () => {
@@ -174,7 +219,13 @@ function TripBuddyStudioWorkspace({
   }, []);
 
   const switchViewSmooth = useCallback((nextView: ViewMode) => {
-    const order: ViewMode[] = ["discover", "studio", "trips", "community"];
+    const order: ViewMode[] = [
+      "discover",
+      "studio",
+      "trips",
+      "community",
+      "account",
+    ];
     const currentNav = navIndicatorViewRef.current;
 
     if (
@@ -268,6 +319,7 @@ function TripBuddyStudioWorkspace({
   const [reviewModalDest, setReviewModalDest] = useState<string | null>(null);
   const [showFlightDrawer, setShowFlightDrawer] = useState(false);
   const [showStayDrawer, setShowStayDrawer] = useState(false);
+  const [showCurrencyModal, setShowCurrencyModal] = useState(false);
   const [supportModalMode, setSupportModalMode] =
     useState<SupportModalMode | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -394,8 +446,7 @@ function TripBuddyStudioWorkspace({
     );
   }
 
-  function handleToggleCurrency() {
-    const next: CurrencyCode = currency === "INR" ? "USD" : "INR";
+  function handleSelectCurrency(next: CurrencyCode) {
     setCurrency(next);
     addToast(`Currency switched to ${next}`);
   }
@@ -1104,8 +1155,9 @@ function TripBuddyStudioWorkspace({
         activeTrip={activeTrip}
         currency={currency}
         theme={theme}
+        accountProfile={accountProfile}
         onSwitchView={switchViewSmooth}
-        onToggleCurrency={handleToggleCurrency}
+        onOpenCurrencyModal={() => setShowCurrencyModal(true)}
         onToggleTheme={handleToggleTheme}
         onNewTrip={handleStartNewTrip}
         onOpenFeedback={() => setSupportModalMode("feedback")}
@@ -1224,6 +1276,21 @@ function TripBuddyStudioWorkspace({
             onCloneItinerary={handleCloneCommunityReview}
           />
         )}
+
+        {activeView === "account" && (
+          <AccountView
+            profile={accountProfile}
+            trips={trips}
+            currency={currency}
+            theme={theme}
+            onOpenCurrencyModal={() => setShowCurrencyModal(true)}
+            onToggleTheme={handleToggleTheme}
+            onOpenTrip={handleOpenTripById}
+            onOpenFeedback={() => setSupportModalMode("feedback")}
+            onOpenReportIssue={() => setSupportModalMode("issue")}
+            onProfileRefresh={onProfileRefresh}
+          />
+        )}
       </main>
 
       <footer className="tb-footer">
@@ -1336,6 +1403,14 @@ function TripBuddyStudioWorkspace({
           currency={currency}
           onSelect={handleSelectStay}
           onClose={() => setShowStayDrawer(false)}
+        />
+      )}
+
+      {showCurrencyModal && (
+        <CurrencyModal
+          currency={currency}
+          onSelect={handleSelectCurrency}
+          onClose={() => setShowCurrencyModal(false)}
         />
       )}
 

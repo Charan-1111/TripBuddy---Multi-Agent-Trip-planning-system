@@ -19,13 +19,55 @@ export const TRAVEL_API_ENDPOINT = "/api/travel";
 export const BACKEND_TRAVEL_URL =
   "https://tripbuddy-backend-09i5.onrender.com/api/travel";
 
+export interface CurrencyConfig {
+  code: CurrencyCode;
+  symbol: string;
+  name: string;
+  locale: string;
+  inrPerUnit: number;
+  spaceAfterSymbol?: boolean;
+}
+
+export const CURRENCY_OPTIONS: readonly CurrencyConfig[] = [
+  { code: "INR", symbol: "₹", name: "Indian Rupee", locale: "en-IN", inrPerUnit: 1 },
+  { code: "USD", symbol: "$", name: "US Dollar", locale: "en-US", inrPerUnit: INR_PER_USD },
+  { code: "EUR", symbol: "€", name: "Euro", locale: "en-IE", inrPerUnit: 91 },
+  { code: "GBP", symbol: "£", name: "British Pound", locale: "en-GB", inrPerUnit: 106 },
+  { code: "JPY", symbol: "¥", name: "Japanese Yen", locale: "ja-JP", inrPerUnit: 0.56 },
+  { code: "AED", symbol: "AED", name: "UAE Dirham", locale: "en-AE", inrPerUnit: 22.87, spaceAfterSymbol: true },
+  { code: "SGD", symbol: "S$", name: "Singapore Dollar", locale: "en-SG", inrPerUnit: 62.5 },
+  { code: "AUD", symbol: "A$", name: "Australian Dollar", locale: "en-AU", inrPerUnit: 55 },
+  { code: "THB", symbol: "฿", name: "Thai Baht", locale: "th-TH", inrPerUnit: 2.4 },
+  { code: "CAD", symbol: "C$", name: "Canadian Dollar", locale: "en-CA", inrPerUnit: 61 },
+] as const;
+
+const CURRENCY_CONFIG_MAP: Record<CurrencyCode, CurrencyConfig> = Object.fromEntries(
+  CURRENCY_OPTIONS.map((cfg) => [cfg.code, cfg]),
+) as Record<CurrencyCode, CurrencyConfig>;
+
+export function getCurrencyConfig(currency: CurrencyCode): CurrencyConfig {
+  return CURRENCY_CONFIG_MAP[currency] ?? CURRENCY_CONFIG_MAP.INR;
+}
+
+export function getCurrencySymbol(currency: CurrencyCode): string {
+  return getCurrencyConfig(currency).symbol;
+}
+
+export function convertCurrencyToInr(
+  rawAmount: number,
+  currency: CurrencyCode,
+): number {
+  const cfg = getCurrencyConfig(currency);
+  return Math.round(rawAmount * cfg.inrPerUnit);
+}
+
 export function formatMoney(amountInr: number, currency: CurrencyCode): string {
-  const rounded = Math.round(amountInr);
-  if (currency === "USD") {
-    const usd = Math.round(rounded / INR_PER_USD);
-    return `$${usd.toLocaleString("en-US")}`;
-  }
-  return `₹${rounded.toLocaleString("en-IN")}`;
+  const cfg = getCurrencyConfig(currency);
+  const converted = Math.round(amountInr / cfg.inrPerUnit);
+  const formatted = converted.toLocaleString(cfg.locale);
+  return cfg.spaceAfterSymbol
+    ? `${cfg.symbol} ${formatted}`
+    : `${cfg.symbol}${formatted}`;
 }
 
 export const CITY_MAP = [

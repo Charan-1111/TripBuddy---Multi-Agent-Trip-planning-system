@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { CurrencyCode, ThemeMode, Trip, ViewMode } from "./types";
+import type {
+  AccountUserProfile,
+  CurrencyCode,
+  ThemeMode,
+  Trip,
+  ViewMode,
+} from "./types";
+import { getCurrencyConfig } from "./data";
+import { getInitials } from "./AccountView";
 import {
   BriefcaseIcon,
   CompassIcon,
@@ -11,6 +19,7 @@ import {
   MoonIcon,
   SunIcon,
   TripBuddyLogoSvg,
+  UserIcon,
   UsersIcon,
 } from "./Artwork";
 
@@ -19,8 +28,9 @@ interface HeaderProps {
   activeTrip: Trip;
   currency: CurrencyCode;
   theme: ThemeMode;
+  accountProfile: AccountUserProfile;
   onSwitchView: (view: ViewMode) => void;
-  onToggleCurrency: () => void;
+  onOpenCurrencyModal: () => void;
   onToggleTheme: () => void;
   onNewTrip: () => void;
   onOpenFeedback: () => void;
@@ -32,14 +42,17 @@ export function Header({
   activeTrip,
   currency,
   theme,
+  accountProfile,
   onSwitchView,
-  onToggleCurrency,
+  onOpenCurrencyModal,
   onToggleTheme,
   onNewTrip,
   onOpenFeedback,
   onOpenReportIssue,
 }: HeaderProps) {
   const studioBadge = `${activeTrip.destination} · ${activeTrip.days.length}D`;
+  const currencyConfig = getCurrencyConfig(currency);
+  const firstName = accountProfile.name.trim().split(/\s+/)[0] || "Account";
   const navRef = useRef<HTMLElement | null>(null);
   const pillRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const hasInitializedSliderRef = useRef(false);
@@ -52,7 +65,12 @@ export function Header({
 
   const syncSlider = useCallback(() => {
     const activeBtn = pillRefs.current[activeView];
-    if (!activeBtn || activeBtn.offsetWidth === 0) return;
+    if (!activeBtn || activeBtn.offsetWidth === 0) {
+      setSliderStyle((prev) =>
+        prev.visible ? { ...prev, visible: false } : prev,
+      );
+      return;
+    }
     const isAlreadyInitialized = hasInitializedSliderRef.current;
     setSliderStyle({
       left: activeBtn.offsetLeft,
@@ -175,11 +193,12 @@ export function Header({
           <button
             type="button"
             id="currency-btn"
-            onClick={onToggleCurrency}
+            onClick={onOpenCurrencyModal}
             className="tb-chip-btn font-mono-num"
-            title="Switch Currency"
+            title="Select Display Currency"
+            aria-label={`Select display currency (current: ${currencyConfig.code})`}
           >
-            {currency === "INR" ? "₹ INR" : "$ USD"}
+            {currencyConfig.symbol} {currencyConfig.code}
           </button>
 
           <button
@@ -203,6 +222,33 @@ export function Header({
             </span>
             <span className="hidden lg:inline">
               {theme === "dark" ? "Midnight Pine" : "Warm Linen"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            id="account-btn"
+            onClick={() => onSwitchView("account")}
+            className={`tb-account-btn chip-press ${
+              activeView === "account" ? "is-active" : ""
+            }`}
+            title={
+              accountProfile.authenticated
+                ? `Account: ${accountProfile.name}`
+                : "Sign In & Account Settings"
+            }
+            aria-label="Open Account & Profile"
+            aria-current={activeView === "account" ? "page" : undefined}
+          >
+            <span className="tb-header-avatar-badge font-mono-num" aria-hidden="true">
+              {accountProfile.authenticated ? (
+                getInitials(accountProfile.name || accountProfile.email)
+              ) : (
+                <UserIcon className="w-3.5 h-3.5" />
+              )}
+            </span>
+            <span className="hidden xl:inline">
+              {accountProfile.authenticated ? firstName : "Sign In"}
             </span>
           </button>
 
@@ -232,6 +278,7 @@ export function MobileBottomNav({
     { id: "studio", label: "Studio", icon: <MapIcon className="w-5 h-5" /> },
     { id: "trips", label: "My Trips", icon: <BriefcaseIcon className="w-5 h-5" /> },
     { id: "community", label: "Community", icon: <UsersIcon className="w-5 h-5" /> },
+    { id: "account", label: "Account", icon: <UserIcon className="w-5 h-5" /> },
   ];
 
   const activeIndex = Math.max(
