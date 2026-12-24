@@ -3,10 +3,6 @@
 import Link from "next/link";
 import {
   FormEvent,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
   type CSSProperties,
 } from "react";
@@ -124,19 +120,7 @@ export function AccountView({
   const [editingProfile, setEditingProfile] = useState(false);
   const [friendSearch, setFriendSearch] = useState("");
   const [collapsingIds, setCollapsingIds] = useState<Record<string, boolean>>({});
-  const [tabTransitionClass, setTabTransitionClass] = useState("");
-  const tabExitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const tabEnterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Segmented pill indicator
-  const tabBarRef = useRef<HTMLDivElement | null>(null);
-  const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const pillInitRef = useRef(false);
-  const [pillStyle, setPillStyle] = useState<{
-    left: number;
-    width: number;
-    ready: boolean;
-  }>({ left: 0, width: 0, ready: false });
+  const [tabDir, setTabDir] = useState<1 | -1>(1);
 
   // Draft Edit Profile state
   const extras = workspace.profile;
@@ -163,79 +147,15 @@ export function AccountView({
   const [authBusy, setAuthBusy] = useState(false);
   const [authNotice, setAuthNotice] = useState("");
 
-  useEffect(() => {
-    return () => {
-      if (tabExitTimerRef.current) clearTimeout(tabExitTimerRef.current);
-      if (tabEnterTimerRef.current) clearTimeout(tabEnterTimerRef.current);
-    };
-  }, []);
-
-  const syncTabPill = useCallback(() => {
-    const activeBtn = tabBtnRefs.current[activeTab];
-    if (!activeBtn || activeBtn.offsetWidth === 0) return;
-    const isInit = pillInitRef.current;
-    setPillStyle({
-      left: activeBtn.offsetLeft,
-      width: activeBtn.offsetWidth,
-      ready: isInit,
-    });
-    if (!isInit) {
-      pillInitRef.current = true;
-      requestAnimationFrame(() => {
-        setPillStyle((prev) => (prev.ready ? prev : { ...prev, ready: true }));
-      });
-    }
-  }, [activeTab]);
-
-  useLayoutEffect(() => {
-    syncTabPill();
-  }, [syncTabPill, workspace.friendRequests.length, workspace.friends.length]);
-
-  useEffect(() => {
-    const el = tabBarRef.current;
-    if (!el || typeof ResizeObserver === "undefined") {
-      window.addEventListener("resize", syncTabPill);
-      return () => window.removeEventListener("resize", syncTabPill);
-    }
-    const ro = new ResizeObserver(syncTabPill);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [syncTabPill]);
-
-  function runTabBodyTransition(dir: 1 | -1, applyNext: () => void) {
-    const reduced =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) {
-      applyNext();
-      return;
-    }
-
-    if (tabExitTimerRef.current) clearTimeout(tabExitTimerRef.current);
-    if (tabEnterTimerRef.current) clearTimeout(tabEnterTimerRef.current);
-
-    setTabTransitionClass(dir >= 0 ? "subtab-exit-left" : "subtab-exit-right");
-    tabExitTimerRef.current = setTimeout(() => {
-      applyNext();
-      setTabTransitionClass(
-        dir >= 0 ? "subtab-enter-right" : "subtab-enter-left",
-      );
-      tabEnterTimerRef.current = setTimeout(() => {
-        setTabTransitionClass("");
-      }, 360);
-    }, 155);
-  }
-
   function handleSwitchTab(nextTab: AccountTab) {
     if (activeTab === nextTab && !editingProfile) return;
     const dir: 1 | -1 =
       ACCOUNT_TAB_ORDER.indexOf(nextTab) >= ACCOUNT_TAB_ORDER.indexOf(activeTab)
         ? 1
         : -1;
-    runTabBodyTransition(dir, () => {
-      setActiveTab(nextTab);
-      setEditingProfile(false);
-    });
+    setTabDir(dir);
+    setActiveTab(nextTab);
+    setEditingProfile(false);
   }
 
   function handleOpenEditProfile(open: boolean) {
@@ -250,10 +170,9 @@ export function AccountView({
       setDraftColor(extras.avatarColor);
     }
     const dir: 1 | -1 = activeTab !== "profile" ? -1 : open ? 1 : -1;
-    runTabBodyTransition(dir, () => {
-      setActiveTab("profile");
-      setEditingProfile(open);
-    });
+    setTabDir(dir);
+    setActiveTab("profile");
+    setEditingProfile(open);
   }
 
   function handleSaveProfileChanges(e: FormEvent<HTMLFormElement>) {
@@ -800,19 +719,15 @@ export function AccountView({
         {/* 3-Tab Segmented Switcher with Physically Sliding Pill Indicator */}
         <div className="tb-acc-tabbar-wrap bg-surface border-t border-warm">
           <div
-            ref={tabBarRef}
             role="tablist"
             aria-label="Account sections"
             className="tb-acc-tabbar bg-subtle border border-warm"
           >
             <div
               aria-hidden="true"
-              className={`tab-pill-indicator tb-acc-tab-pill bg-surface border border-warm shadow-xs ${
-                pillStyle.ready ? "is-ready" : ""
-              }`}
+              className="tab-pill-indicator tb-acc-tab-pill bg-surface border border-warm shadow-xs"
               style={{
-                width: pillStyle.width,
-                transform: `translate3d(${pillStyle.left}px, 0, 0)`,
+                transform: `translate3d(calc(${Math.max(0, ACCOUNT_TAB_ORDER.indexOf(activeTab))} * (100% + 4px)), 0, 0)`,
               }}
             />
             {tabs.map((t) => {
@@ -820,9 +735,6 @@ export function AccountView({
               return (
                 <button
                   key={t.id}
-                  ref={(el) => {
-                    tabBtnRefs.current[t.id] = el;
-                  }}
                   type="button"
                   role="tab"
                   aria-selected={isActive}
@@ -833,7 +745,7 @@ export function AccountView({
                   <span>{t.label}</span>
                   {t.count !== undefined && (
                     <span
-                      className={`text-10 font-mono-num px-1.5 py-0.5 rounded-full tb-acc-count-pill ${
+                      className={`text-10 font-mono-num tb-acc-count-pill ${
                         t.alert ? "tb-acc-badge-alert" : "bg-subtle text-secondary"
                       }`}
                     >
@@ -848,7 +760,12 @@ export function AccountView({
       </section>
 
       {/* Swappable Tab Body (keeps Header & SVG alive) */}
-      <div className={`tb-acc-tab-body ${tabTransitionClass}`}>
+      <div
+        key={`${activeTab}-${editingProfile ? "edit" : "view"}`}
+        className={`tb-acc-tab-body ${
+          tabDir >= 0 ? "subtab-enter-right" : "subtab-enter-left"
+        }`}
+      >
         {activeTab === "profile" && editingProfile && (
           <form
             onSubmit={handleSaveProfileChanges}
@@ -1281,7 +1198,7 @@ export function AccountView({
                   <span className="text-xs font-bold text-primary">
                     Friend Requests
                   </span>
-                  <span className="text-10 font-mono-num font-bold px-2 py-0.5 rounded-full tb-acc-badge-alert">
+                  <span className="text-10 font-mono-num font-bold tb-acc-count-pill tb-acc-badge-alert">
                     {workspace.friendRequests.length}
                   </span>
                 </div>
@@ -1392,10 +1309,10 @@ export function AccountView({
                         <button
                           type="button"
                           onClick={() => onAddFriendToActiveTrip(fr)}
-                          className={`chip-press shrink-0 tb-acc-trip-pill text-11 font-bold flex items-center gap-1 ${
+                          className={`chip-press shrink-0 tb-acc-trip-pill text-11 font-bold ${
                             inTrip
-                              ? "bg-teal-soft text-teal"
-                              : "bg-subtle border border-warm text-primary hover:border-strong hover:text-accent"
+                              ? "bg-teal-soft text-teal is-in-trip"
+                              : "bg-subtle border-warm text-primary hover:border-strong hover:text-accent"
                           }`}
                         >
                           {inTrip ? (

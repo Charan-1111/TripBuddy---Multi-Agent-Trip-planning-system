@@ -166,14 +166,14 @@ export function Header({
             type="button"
             id="feedback-btn"
             onClick={onOpenFeedback}
-            className="tb-chip-btn"
+            className="tb-chip-btn hidden sm:inline-flex"
             title="Share experience feedback"
             aria-label="Share experience feedback"
           >
             <span className="text-accent flex items-center">
               <FeedbackIcon className="w-4 h-4" />
             </span>
-            <span className="hidden xl:inline">Feedback</span>
+            <span className="hidden 2xl:inline">Feedback</span>
           </button>
 
           <button
@@ -187,7 +187,7 @@ export function Header({
             <span className="text-accent flex items-center">
               <IssueBugIcon className="w-4 h-4" />
             </span>
-            <span className="hidden xl:inline">Report Issue</span>
+            <span className="hidden 2xl:inline">Report Issue</span>
           </button>
 
           <button
@@ -221,7 +221,7 @@ export function Header({
                 <MoonIcon className="w-4 h-4" />
               )}
             </span>
-            <span className="hidden lg:inline">
+            <span className="hidden 2xl:inline">
               {theme === "dark" ? "Midnight Pine" : "Warm Linen"}
             </span>
           </button>
@@ -230,7 +230,7 @@ export function Header({
             type="button"
             id="account-btn"
             onClick={() => onSwitchView("account")}
-            className={`tb-account-btn chip-press ${
+            className={`tb-account-btn hidden md:inline-flex chip-press ${
               activeView === "account" ? "is-active" : ""
             }`}
             title={

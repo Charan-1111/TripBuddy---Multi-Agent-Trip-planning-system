@@ -468,6 +468,38 @@ function TripBuddyStudioWorkspace({
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
+  // Allow Escape key to dismiss active modals or drawers cleanly
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (showCurrencyModal) setShowCurrencyModal(false);
+      else if (showAddFriendModal) setShowAddFriendModal(false);
+      else if (showLogoutModal) setShowLogoutModal(false);
+      else if (supportModalMode) setSupportModalMode(null);
+      else if (showFlightDrawer) setShowFlightDrawer(false);
+      else if (showStayDrawer) setShowStayDrawer(false);
+      else if (showAddStopModal) setShowAddStopModal(false);
+      else if (showCreatePollModal) setShowCreatePollModal(false);
+      else if (showLogExpenseModal) setShowLogExpenseModal(false);
+      else if (reviewModalDest !== null) setReviewModalDest(null);
+      else if (showErrorModal) setShowErrorModal(false);
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    showCurrencyModal,
+    showAddFriendModal,
+    showLogoutModal,
+    supportModalMode,
+    showFlightDrawer,
+    showStayDrawer,
+    showAddStopModal,
+    showCreatePollModal,
+    showLogExpenseModal,
+    reviewModalDest,
+    showErrorModal,
+  ]);
+
   function copyToClipboard(text: string, toastLabel?: string) {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(text).catch(() => {});
