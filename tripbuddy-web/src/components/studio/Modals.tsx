@@ -18,7 +18,7 @@ import {
   getCurrencySymbol,
 } from "./data";
 import { redactSensitiveData } from "../../utils/conversationStorage";
-import { CheckIcon, CloseIcon, TripBuddyLogoSvg } from "./Artwork";
+import { CheckIcon, CloseIcon, LogOutIcon, TripBuddyLogoSvg } from "./Artwork";
 
 export function BuildingTripModal({
   prompt,
@@ -977,11 +977,11 @@ export function CurrencyModal({
                 aria-pressed={isActive}
               >
                 <span className="tb-currency-symbol font-mono-num">
-                  {opt.symbol}
+                  {opt.flag}
                 </span>
                 <span className="flex-1 min-w-0 text-left">
                   <span className="block text-xs font-extrabold text-primary">
-                    {opt.code}
+                    {opt.code} · {opt.symbol}
                   </span>
                   <span className="block text-11 text-muted truncate">
                     {opt.name}
@@ -995,6 +995,196 @@ export function CurrencyModal({
               </button>
             );
           })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AddFriendModal({
+  onClose,
+  onSubmit,
+}: {
+  onClose: () => void;
+  onSubmit: (data: { name: string; handle: string; homeCity: string }) => void;
+}) {
+  const [name, setName] = useState("");
+  const [handle, setHandle] = useState("");
+  const [homeCity, setHomeCity] = useState("");
+
+  function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!name.trim() || !handle.trim()) return;
+    onSubmit({
+      name: name.trim(),
+      handle: handle.trim(),
+      homeCity: homeCity.trim() || "India",
+    });
+  }
+
+  return (
+    <div
+      className="tb-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Add Travel Buddy"
+      onClick={onClose}
+    >
+      <div
+        className="card-tactile tb-modal-card p-6 space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between pb-3 border-b border-warm">
+          <h3 className="font-serif-display font-bold text-xl m-0">
+            Add Travel Buddy
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg bg-transparent border-0 text-muted hover:text-primary"
+            aria-label="Close"
+          >
+            <CloseIcon className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label htmlFor="tb-af-name" className="block text-xs font-bold mb-1">
+              Full Name
+            </label>
+            <input
+              id="tb-af-name"
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g., Siddharth Nair"
+              className="input-tactile w-full rounded-xl px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="tb-af-handle" className="block text-xs font-bold mb-1">
+                Handle or Email
+              </label>
+              <input
+                id="tb-af-handle"
+                type="text"
+                required
+                value={handle}
+                onChange={(e) => setHandle(e.target.value)}
+                placeholder="@siddharth.n"
+                className="input-tactile w-full rounded-xl px-3.5 py-2.5 text-sm font-mono-num"
+              />
+            </div>
+            <div>
+              <label htmlFor="tb-af-city" className="block text-xs font-bold mb-1">
+                City
+              </label>
+              <input
+                id="tb-af-city"
+                type="text"
+                value={homeCity}
+                onChange={(e) => setHomeCity(e.target.value)}
+                placeholder="Mumbai"
+                className="input-tactile w-full rounded-xl px-3.5 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="chip-press px-4 py-2.5 rounded-xl bg-subtle border border-warm text-xs font-bold text-primary"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="btn-primary btn-sheen px-5 py-2.5 rounded-xl text-xs font-bold"
+            >
+              Send Invite
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export function LogoutModal({
+  userName,
+  onClose,
+  onConfirm,
+}: {
+  userName: string;
+  onClose: () => void;
+  onConfirm: (clearLocal: boolean) => void;
+}) {
+  const [clearLocal, setClearLocal] = useState(false);
+
+  return (
+    <div
+      className="tb-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Log out confirmation"
+      onClick={onClose}
+    >
+      <div
+        className="card-tactile tb-modal-card p-6 space-y-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between pb-3 border-b border-warm">
+          <h3 className="font-serif-display font-bold text-xl m-0">
+            Log out?
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg bg-transparent border-0 text-muted hover:text-primary"
+            aria-label="Close"
+          >
+            <CloseIcon className="w-4 h-4" />
+          </button>
+        </div>
+
+        <p className="text-sm text-secondary m-0 leading-relaxed">
+          You&apos;ll be signed out of{" "}
+          <strong className="text-primary">{userName}</strong> on this device.
+          Your saved trips will stay right where you left them.
+        </p>
+
+        <label className="p-3.5 rounded-2xl bg-canvas border border-warm flex items-start gap-2.5 text-xs cursor-pointer">
+          <input
+            type="checkbox"
+            checked={clearLocal}
+            onChange={(e) => setClearLocal(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span className="text-secondary">
+            Also clear my AI chat history and saved currency choice
+          </span>
+        </label>
+
+        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="chip-press px-5 py-2.5 rounded-full bg-subtle border border-warm text-xs font-bold text-primary"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => onConfirm(clearLocal)}
+            className="tb-danger-solid chip-press px-5 py-2.5 rounded-full text-xs font-bold inline-flex items-center justify-center gap-1.5"
+          >
+            <LogOutIcon className="w-4 h-4" />
+            <span>Log Out</span>
+          </button>
         </div>
       </div>
     </div>

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
+  AccountFriend,
   AccountTravelPreferences,
   AccountUserProfile,
+  AccountWorkspaceState,
   CommunityFilter,
   CommunityGem,
   CommunityReview,
@@ -19,17 +21,25 @@ import type {
   ViewMode,
 } from "./types";
 import {
+  ACCOUNT_AVATAR_SWATCHES,
   INITIAL_COMMUNITY_REVIEWS,
   SAMPLE_DELHI_API_RESPONSE,
   buildTripForDestination,
+  createInitialAccountWorkspace,
   createInitialTrips,
   createRefinedStop,
   createSampleDelhiTrip,
   createSquadMember,
+  getCurrencyConfig,
 } from "./data";
 import {
+  clearCurrencyPreference,
+  loadAccountWorkspace,
+  loadCurrencyPreference,
   loadTripsForScope,
   normalizeAccountScope,
+  saveAccountWorkspace,
+  saveCurrencyPreference,
   saveTripsForScope,
 } from "../../utils/conversationStorage";
 import {
@@ -44,9 +54,10 @@ import { DiscoverView, type VisualBuilderState } from "./DiscoverView";
 import { TripStudioView } from "./TripStudioView";
 import { MyTripsView } from "./MyTripsView";
 import { CommunityView } from "./CommunityView";
-import { AccountView } from "./AccountView";
+import { AccountView, getInitials } from "./AccountView";
 import { FeedbackModal, type SupportModalMode } from "./FeedbackModal";
 import {
+  AddFriendModal,
   AddStopModal,
   ApiErrorModal,
   BuildingTripModal,
@@ -54,6 +65,7 @@ import {
   CurrencyModal,
   FlightCompareDrawer,
   LogExpenseModal,
+  LogoutModal,
   PublishReviewModal,
   StayCompareDrawer,
   ToastStack,
@@ -320,6 +332,16 @@ function TripBuddyStudioWorkspace({
   const [showFlightDrawer, setShowFlightDrawer] = useState(false);
   const [showStayDrawer, setShowStayDrawer] = useState(false);
   const [showCurrencyModal, setShowCurrencyModal] = useState(false);
+  const [showAddFriendModal, setShowAddFriendModal] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [currencyLocationLabel, setCurrencyLocationLabel] = useState(
+    "Auto-detected from India (Asia/Kolkata)",
+  );
+  const [accountWorkspace, setAccountWorkspace] =
+    useState<AccountWorkspaceState>(() =>
+      createInitialAccountWorkspace(accountProfile),
+    );
+  const accountHydratedRef = useRef(false);
   const [supportModalMode, setSupportModalMode] =
     useState<SupportModalMode | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -394,11 +416,47 @@ function TripBuddyStudioWorkspace({
         setTrips(stored);
         setActiveTripId(stored[0].id);
       }
+
+      const savedCurrency = loadCurrencyPreference();
+      if (savedCurrency) {
+        setCurrency(savedCurrency);
+        setCurrencyLocationLabel(
+          `Saved preference (${getCurrencyConfig(savedCurrency).name})`,
+        );
+      }
+
+      const storedWorkspace = loadAccountWorkspace(accountScope);
+      accountHydratedRef.current = true;
+      if (storedWorkspace) {
+        setAccountWorkspace((prev) => ({
+          profile: {
+            ...prev.profile,
+            ...(storedWorkspace.profile ?? {}),
+            prefs: {
+              ...prev.profile.prefs,
+              ...(storedWorkspace.profile?.prefs ?? {}),
+            },
+          },
+          friends: Array.isArray(storedWorkspace.friends)
+            ? storedWorkspace.friends
+            : prev.friends,
+          friendRequests: Array.isArray(storedWorkspace.friendRequests)
+            ? storedWorkspace.friendRequests
+            : prev.friendRequests,
+          loggedOutLocally: Boolean(storedWorkspace.loggedOutLocally),
+        }));
+      }
     });
     return () => {
       cancelled = true;
     };
   }, [accountScope]);
+
+  // Persist account workspace for active account scope after initial hydration
+  useEffect(() => {
+    if (!accountHydratedRef.current) return;
+    saveAccountWorkspace(accountScope, accountWorkspace);
+  }, [accountScope, accountWorkspace]);
 
   // Persist trips for active account scope after initial hydration
   useEffect(() => {
@@ -446,9 +504,100 @@ function TripBuddyStudioWorkspace({
     );
   }
 
+  function handleSelectTheme(target: ThemeMode) {
+    if (theme === target) return;
+    setTheme(target);
+    addToast(
+      target === "dark"
+        ? "Midnight Pine dark theme"
+        : "Warm Linen light theme",
+    );
+  }
+
   function handleSelectCurrency(next: CurrencyCode) {
     setCurrency(next);
-    addToast(`Currency switched to ${next}`);
+    setCurrencyLocationLabel(
+      `Saved preference (${getCurrencyConfig(next).name})`,
+    );
+    saveCurrencyPreference(next);
+    addToast(`Currency set to ${next}`);
+  }
+
+  function handleAddFriendSubmit(data: {
+    name: string;
+    handle: string;
+    homeCity: string;
+  }) {
+    const cleanHandle = data.handle.includes("@")
+      ? data.handle
+      : `@${data.handle}`;
+    setAccountWorkspace((prev) => ({
+      ...prev,
+      friends: [
+        {
+          id: `fr-${Date.now()}`,
+          name: data.name,
+          handle: cleanHandle,
+          initials: getInitials(data.name),
+          color:
+            ACCOUNT_AVATAR_SWATCHES[
+              prev.friends.length % ACCOUNT_AVATAR_SWATCHES.length
+            ],
+          homeCity: data.homeCity,
+          sharedTrips: 0,
+          status: "pending",
+          lastTrip: "",
+        },
+        ...prev.friends,
+      ],
+    }));
+    setShowAddFriendModal(false);
+    addToast(`Invite sent to ${data.name}`);
+  }
+
+  function handleAddFriendToActiveTrip(friend: AccountFriend) {
+    const first = friend.name.split(" ")[0] ?? friend.name;
+    const tripShort = activeTrip.destination.split(",")[0] || "Trip";
+    const alreadyInTrip = activeTrip.squad.some(
+      (m) =>
+        m.name.toLowerCase() === first.toLowerCase() ||
+        m.name.toLowerCase() === friend.name.toLowerCase(),
+    );
+    if (alreadyInTrip) {
+      addToast(`${first} is already in ${tripShort}`);
+      return;
+    }
+    const member = createSquadMember(first, activeTrip.squad.length);
+    updateActiveTrip((trip) => ({
+      ...trip,
+      squad: [...trip.squad, member],
+    }));
+    addToast(`Added ${first} to ${tripShort}`);
+  }
+
+  function handleResetChatSession() {
+    startNewConversation();
+    setBuilder(INITIAL_BUILDER_STATE);
+    setChatInput("");
+    setLocationNotice("");
+    addToast("Started a fresh AI chat session");
+  }
+
+  function handleConfirmLogout(clearLocal: boolean) {
+    setAccountWorkspace((prev) => ({
+      ...prev,
+      loggedOutLocally: true,
+    }));
+    if (clearLocal) {
+      startNewConversation();
+      setBuilder(INITIAL_BUILDER_STATE);
+      setChatInput("");
+      clearCurrencyPreference();
+      setCurrency("INR");
+      setCurrencyLocationLabel("Auto-detected from India (Asia/Kolkata)");
+    }
+    setShowLogoutModal(false);
+    addToast("Logged out of TripBuddy");
   }
 
   function handleStartNewTrip() {
@@ -1280,15 +1429,28 @@ function TripBuddyStudioWorkspace({
         {activeView === "account" && (
           <AccountView
             profile={accountProfile}
+            workspace={accountWorkspace}
             trips={trips}
+            activeTrip={activeTrip}
+            reviews={reviews}
             currency={currency}
+            currencyLocationLabel={currencyLocationLabel}
             theme={theme}
+            threadId={conversation.threadId}
+            onUpdateWorkspace={setAccountWorkspace}
             onOpenCurrencyModal={() => setShowCurrencyModal(true)}
-            onToggleTheme={handleToggleTheme}
-            onOpenTrip={handleOpenTripById}
+            onOpenAddFriendModal={() => setShowAddFriendModal(true)}
+            onOpenLogoutModal={() => setShowLogoutModal(true)}
+            onSelectTheme={handleSelectTheme}
+            onSwitchToTrips={() => switchViewSmooth("trips")}
+            onSwitchToCommunity={() => switchViewSmooth("community")}
+            onAddFriendToActiveTrip={handleAddFriendToActiveTrip}
+            onResetThread={handleResetChatSession}
+            onCopyThreadId={(txt) => copyToClipboard(txt, "Chat ID")}
+            onProfileRefresh={onProfileRefresh}
+            onToast={addToast}
             onOpenFeedback={() => setSupportModalMode("feedback")}
             onOpenReportIssue={() => setSupportModalMode("issue")}
-            onProfileRefresh={onProfileRefresh}
           />
         )}
       </main>
@@ -1411,6 +1573,25 @@ function TripBuddyStudioWorkspace({
           currency={currency}
           onSelect={handleSelectCurrency}
           onClose={() => setShowCurrencyModal(false)}
+        />
+      )}
+
+      {showAddFriendModal && (
+        <AddFriendModal
+          onClose={() => setShowAddFriendModal(false)}
+          onSubmit={handleAddFriendSubmit}
+        />
+      )}
+
+      {showLogoutModal && (
+        <LogoutModal
+          userName={
+            accountWorkspace.profile.name ||
+            accountProfile.name ||
+            "Explorer"
+          }
+          onClose={() => setShowLogoutModal(false)}
+          onConfirm={handleConfirmLogout}
         />
       )}
 

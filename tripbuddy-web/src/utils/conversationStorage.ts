@@ -1,4 +1,6 @@
 import type {
+  AccountWorkspaceState,
+  CurrencyCode,
   PlanningStatus,
   TravelConversation,
   Trip,
@@ -11,6 +13,8 @@ import {
 
 const CONVERSATION_STORAGE_PREFIX = "tripbuddy_conv_v2:";
 const TRIPS_STORAGE_PREFIX = "tripbuddy_trips_v2:";
+const ACCOUNT_WORKSPACE_PREFIX = "tripbuddy_account_v2:";
+const CURRENCY_PREF_KEY = "tripbuddy_currency_v1";
 const ACTIVE_SCOPE_KEY = "tripbuddy_active_account_scope";
 
 export interface StorageLike {
@@ -241,4 +245,93 @@ export function redactSensitiveData<T>(input: T): T {
     }
   }
   return out as T;
+}
+
+export function loadAccountWorkspace(
+  accountScope: string,
+  storage?: StorageLike,
+): Partial<AccountWorkspaceState> | null {
+  const store = getSafeStorage(storage);
+  if (!store) return null;
+
+  try {
+    const raw = store.getItem(`${ACCOUNT_WORKSPACE_PREFIX}${accountScope}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    return parsed && typeof parsed === "object"
+      ? (parsed as Partial<AccountWorkspaceState>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAccountWorkspace(
+  accountScope: string,
+  state: AccountWorkspaceState,
+  storage?: StorageLike,
+): void {
+  const store = getSafeStorage(storage);
+  if (!store) return;
+
+  try {
+    store.setItem(
+      `${ACCOUNT_WORKSPACE_PREFIX}${accountScope}`,
+      JSON.stringify(state),
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export function loadCurrencyPreference(
+  storage?: StorageLike,
+): CurrencyCode | null {
+  const store = getSafeStorage(storage);
+  if (!store) return null;
+
+  try {
+    const raw = store.getItem(CURRENCY_PREF_KEY);
+    if (!raw) return null;
+    const allowed: CurrencyCode[] = [
+      "INR",
+      "USD",
+      "EUR",
+      "GBP",
+      "JPY",
+      "AED",
+      "SGD",
+      "AUD",
+      "THB",
+      "CAD",
+    ];
+    return allowed.includes(raw as CurrencyCode) ? (raw as CurrencyCode) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCurrencyPreference(
+  currency: CurrencyCode,
+  storage?: StorageLike,
+): void {
+  const store = getSafeStorage(storage);
+  if (!store) return;
+
+  try {
+    store.setItem(CURRENCY_PREF_KEY, currency);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearCurrencyPreference(storage?: StorageLike): void {
+  const store = getSafeStorage(storage);
+  if (!store) return;
+
+  try {
+    store.removeItem(CURRENCY_PREF_KEY);
+  } catch {
+    // ignore
+  }
 }

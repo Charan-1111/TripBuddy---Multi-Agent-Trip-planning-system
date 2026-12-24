@@ -1,4 +1,8 @@
 import type {
+  AccountFriend,
+  AccountFriendRequest,
+  AccountUserProfile,
+  AccountWorkspaceState,
   ArtworkVariant,
   CommunityGem,
   CommunityReview,
@@ -22,6 +26,7 @@ export const BACKEND_TRAVEL_URL =
 export interface CurrencyConfig {
   code: CurrencyCode;
   symbol: string;
+  flag: string;
   name: string;
   locale: string;
   inrPerUnit: number;
@@ -29,17 +34,91 @@ export interface CurrencyConfig {
 }
 
 export const CURRENCY_OPTIONS: readonly CurrencyConfig[] = [
-  { code: "INR", symbol: "₹", name: "Indian Rupee", locale: "en-IN", inrPerUnit: 1 },
-  { code: "USD", symbol: "$", name: "US Dollar", locale: "en-US", inrPerUnit: INR_PER_USD },
-  { code: "EUR", symbol: "€", name: "Euro", locale: "en-IE", inrPerUnit: 91 },
-  { code: "GBP", symbol: "£", name: "British Pound", locale: "en-GB", inrPerUnit: 106 },
-  { code: "JPY", symbol: "¥", name: "Japanese Yen", locale: "ja-JP", inrPerUnit: 0.56 },
-  { code: "AED", symbol: "AED", name: "UAE Dirham", locale: "en-AE", inrPerUnit: 22.87, spaceAfterSymbol: true },
-  { code: "SGD", symbol: "S$", name: "Singapore Dollar", locale: "en-SG", inrPerUnit: 62.5 },
-  { code: "AUD", symbol: "A$", name: "Australian Dollar", locale: "en-AU", inrPerUnit: 55 },
-  { code: "THB", symbol: "฿", name: "Thai Baht", locale: "th-TH", inrPerUnit: 2.4 },
-  { code: "CAD", symbol: "C$", name: "Canadian Dollar", locale: "en-CA", inrPerUnit: 61 },
+  { code: "INR", symbol: "₹", flag: "🇮🇳", name: "Indian Rupee", locale: "en-IN", inrPerUnit: 1 },
+  { code: "USD", symbol: "$", flag: "🇺🇸", name: "US Dollar", locale: "en-US", inrPerUnit: INR_PER_USD },
+  { code: "EUR", symbol: "€", flag: "🇪🇺", name: "Euro", locale: "en-IE", inrPerUnit: 91 },
+  { code: "GBP", symbol: "£", flag: "🇬🇧", name: "British Pound", locale: "en-GB", inrPerUnit: 106 },
+  { code: "JPY", symbol: "¥", flag: "🇯🇵", name: "Japanese Yen", locale: "ja-JP", inrPerUnit: 0.56 },
+  { code: "AED", symbol: "AED", flag: "🇦🇪", name: "UAE Dirham", locale: "en-AE", inrPerUnit: 22.87, spaceAfterSymbol: true },
+  { code: "SGD", symbol: "S$", flag: "🇸🇬", name: "Singapore Dollar", locale: "en-SG", inrPerUnit: 62.5 },
+  { code: "AUD", symbol: "A$", flag: "🇦🇺", name: "Australian Dollar", locale: "en-AU", inrPerUnit: 55 },
+  { code: "THB", symbol: "฿", flag: "🇹🇭", name: "Thai Baht", locale: "th-TH", inrPerUnit: 2.4 },
+  { code: "CAD", symbol: "C$", flag: "🇨🇦", name: "Canadian Dollar", locale: "en-CA", inrPerUnit: 61 },
 ] as const;
+
+export const ACCOUNT_AVATAR_SWATCHES = [
+  "#EA6542",
+  "#11382B",
+  "#0F766E",
+  "#1D4ED8",
+  "#9333EA",
+  "#C2410C",
+] as const;
+
+export const ACCOUNT_HOME_CITIES = [
+  { code: "BOM", label: "Mumbai (BOM)" },
+  { code: "DEL", label: "New Delhi (DEL)" },
+  { code: "BLR", label: "Bengaluru (BLR)" },
+  { code: "HYD", label: "Hyderabad (HYD)" },
+  { code: "MAA", label: "Chennai (MAA)" },
+  { code: "CCU", label: "Kolkata (CCU)" },
+  { code: "PNQ", label: "Pune (PNQ)" },
+  { code: "JFK", label: "New York (JFK)" },
+  { code: "LHR", label: "London (LHR)" },
+  { code: "DXB", label: "Dubai (DXB)" },
+  { code: "SIN", label: "Singapore (SIN)" },
+] as const;
+
+export function createInitialAccountWorkspace(
+  accountProfile?: AccountUserProfile,
+): AccountWorkspaceState {
+  const realInterests =
+    accountProfile?.travelPreferences?.interests &&
+    accountProfile.travelPreferences.interests.length > 0
+      ? accountProfile.travelPreferences.interests.join(", ")
+      : "Beaches, Local Food, Boutique Stays";
+  const displayName =
+    accountProfile?.name?.trim() || "Kabir Mehta";
+  const handleBase = displayName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.+|\.+$/g, "");
+
+  const friends: AccountFriend[] = [
+    { id: "fr-1", name: "Aarav Sharma", handle: "@aarav.s", initials: "AS", color: "#0F766E", homeCity: "Mumbai", sharedTrips: 3, status: "friend", lastTrip: "Goa" },
+    { id: "fr-2", name: "Priya Nair", handle: "@priya.n", initials: "PN", color: "#1D4ED8", homeCity: "Bengaluru", sharedTrips: 2, status: "friend", lastTrip: "Kyoto" },
+    { id: "fr-3", name: "Rohan Desai", handle: "@rohan.d", initials: "RD", color: "#C2410C", homeCity: "Pune", sharedTrips: 1, status: "friend", lastTrip: "Manali" },
+    { id: "fr-4", name: "Meera Krishnan", handle: "@meera.k", initials: "MK", color: "#9333EA", homeCity: "Chennai", sharedTrips: 0, status: "pending", lastTrip: "" },
+  ];
+
+  const friendRequests: AccountFriendRequest[] = [
+    { id: "rq-1", name: "Ananya Verma", handle: "@ananya.v", initials: "AV", color: "#11382B", homeCity: "New Delhi", mutualFriends: 2 },
+  ];
+
+  return {
+    profile: {
+      name: accountProfile?.authenticated ? displayName : "Guest Explorer",
+      email: accountProfile?.email || "",
+      handle: accountProfile?.authenticated
+        ? `@${handleBase || "explorer"}`
+        : "@guest.explorer",
+      phone: accountProfile?.mobileNumber || "",
+      homeCity: "BOM",
+      travelStyle: realInterests,
+      bio: "Always chasing quiet coastal sunsets, great espresso spots, and smooth weekend getaways.",
+      avatarColor: "#EA6542",
+      memberSince: accountProfile?.authenticated ? "Jan 2026" : "Guest",
+      prefs: {
+        emailNotifs: true,
+        splitReminders: true,
+        publicProfile: true,
+      },
+    },
+    friends,
+    friendRequests,
+    loggedOutLocally: false,
+  };
+}
 
 const CURRENCY_CONFIG_MAP: Record<CurrencyCode, CurrencyConfig> = Object.fromEntries(
   CURRENCY_OPTIONS.map((cfg) => [cfg.code, cfg]),
