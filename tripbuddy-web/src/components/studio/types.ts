@@ -448,3 +448,51 @@ export interface ToastItem {
   id: string;
   message: string;
 }
+
+export interface AccountNotificationPrefs {
+  emailNotifs: boolean;
+  splitReminders: boolean;
+  publicProfile: boolean;
+}
+
+export interface AccountFriend {
+  id: string;
+  name: string;
+  handle: string;
+  initials: string;
+  color: string;
+  homeCity: string;
+  sharedTrips: number;
+  status: "friend" | "pending";
+  lastTrip: string;
+}
+
+export interface AccountFriendRequest {
+  id: string;
+  name: string;
+  handle: string;
+  initials: string;
+  color: string;
+  homeCity: string;
+  mutualFriends: number;
+}
+
+export interface AccountProfileExtras {
+  name?: string;
+  email?: string;
+  handle: string;
+  phone: string;
+  homeCity: string;
+  travelStyle: string;
+  bio: string;
+  avatarColor: string;
+  memberSince: string;
+  prefs: AccountNotificationPrefs;
+}
+
+export interface AccountWorkspaceState {
+  profile: AccountProfileExtras;
+  friends: AccountFriend[];
+  friendRequests: AccountFriendRequest[];
+  loggedOutLocally: boolean;
+}

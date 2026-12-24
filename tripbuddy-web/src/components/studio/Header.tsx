@@ -198,7 +198,8 @@ export function Header({
             title="Select Display Currency"
             aria-label={`Select display currency (current: ${currencyConfig.code})`}
           >
-            {currencyConfig.symbol} {currencyConfig.code}
+            <span>{currencyConfig.flag}</span>
+            <span>{currencyConfig.code}</span>
           </button>
 
           <button
