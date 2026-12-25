@@ -2,7 +2,9 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from graph import TravelState
-from models import TravelIntent
+from models import TravelIntent 
+
+from .budget_validator import budget_validator
 
 def validate_travel_intent(state : TravelState) -> dict:
     intent = TravelIntent.model_validate(
@@ -11,6 +13,13 @@ def validate_travel_intent(state : TravelState) -> dict:
 
     services = set(intent.requested_services or [])
     missing_fields = []
+
+    budget_issues = budget_validator(intent)
+    if budget_issues:
+        return {
+            "missing_fields" : budget_issues,
+            "clarification_required" : True
+        }
 
     if not services:
         missing_fields.append("requested_services")
@@ -23,6 +32,7 @@ def validate_travel_intent(state : TravelState) -> dict:
 
     if intent.adults is None:
         missing_fields.append("adults")
+
 
     # Flight Specific validations
     if "flight" in services:
@@ -55,19 +65,6 @@ def validate_travel_intent(state : TravelState) -> dict:
         if not intent.return_date:
             missing_fields.append("return_date")
 
-    if (
-        any(
-            budget is not None
-            for budget in (
-                intent.total_budget,
-                intent.flight_budget,
-                intent.hotel_budget
-            )
-        )
-        and not intent.currency
-    ):
-        missing_fields.append("currency")
-    
 
     today = datetime.now(
         ZoneInfo("Asia/Kolkata")
