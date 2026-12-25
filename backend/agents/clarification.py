@@ -23,6 +23,36 @@ QUESTIONS = {
         "Please provide a checkout date after "
         "your check-in date."
         ),
+    "invalid_currency" : (
+        "Please provide a valid currency code, "
+        "such as INR, USD, EUR or JPY"
+    ),
+    "total_budget_scope" : (
+        "Is your total budget per person "
+        "or for the entire group?"
+    ),
+    "flight_budget_scope" : (
+        "Is your flight budget per person "
+        "or for the entire group?"
+    ),
+    "hotel_budget_scope" : (
+        "Is your hotel budget per person "
+        "or for the entire group?"
+    ),
+    "flight_budget_exceeds_total" : (
+        "Your flight budget exceeds your total trip "
+        "budget. Which budget would you like to revise?"
+    ),
+    "hotel_budget_exceeds_total" : (
+        "Your hotel budget exceeds your total trip "
+        "budget. Which budget would you like to revise?"
+    ),
+    "allocated_budget_exceeds_total": (
+        "Your combined flight and hotel budgets "
+        "exceed your total trip budget. Would you "
+        "like to increase your total budget or "
+        "revise the individual budgets?"
+    )
 }
 
 def clarification_agent(
@@ -37,9 +67,9 @@ def clarification_agent(
     ]
 
     message = (
-        "I need a few more details to plan you trip.\n\n"
+        "I need a few more details to plan your trip.\n\n"
         + "\n".join(
-            f"{index}.{question}"
+            f"{index}. {question}"
             for index, question in enumerate(
                 questions,
                 start=1

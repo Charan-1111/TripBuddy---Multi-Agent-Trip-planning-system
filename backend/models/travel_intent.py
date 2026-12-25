@@ -1,13 +1,16 @@
 from datetime import date
 from decimal import Decimal
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 """
     Most of the fields are optional
     Because the user may rarely provide all the information at once
     So the supervisor needs to check all these and get the clarification
 """
+
+Budget_Scope = Literal["PER_PERSON", "PER_GROUP"]
+
 class TravelIntent(BaseModel):
     origin: str | None = None
     destination: str | None = None
@@ -22,10 +25,7 @@ class TravelIntent(BaseModel):
     adults : int | None = Field(default= None, ge= 1)
     children: int | None = Field(default= 0, ge= 0)
     infants: int | None = Field(default= 0, ge= 0)
-    total_budget: Decimal | None = Field(
-        default= None,
-        ge= 0
-    )
+    
     currency : str | None = None
 
     cabin_class : Literal[
@@ -43,6 +43,11 @@ class TravelIntent(BaseModel):
 
     non_stop : bool | None = None
 
+    total_budget: Decimal | None = Field(
+        default= None,
+        ge= 0
+    )
+
     flight_budget : Decimal | None = Field(
         default= None,
         ge= 0
@@ -53,6 +58,19 @@ class TravelIntent(BaseModel):
         ge= 0
     )
 
+    total_budget_scope : Budget_Scope | None = None
+    flight_budget_scope : Budget_Scope | None = None
+    hotel_budget_scope : Budget_Scope | None = None
+
     requested_services : list[
         Literal["flight", "hotel", "itinerary"]
     ] | None = None
+
+
+    @field_validator("currency")
+    @classmethod
+    def normalize_currency(cls, value: str | None):
+        if value is None:
+            return None
+
+        return value.strip().upper()

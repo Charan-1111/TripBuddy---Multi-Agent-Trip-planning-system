@@ -50,6 +50,25 @@ Rules:
   leave requested_services null.
 - If the requested services cannot be determined,
   leave requested_services null.
+
+Budget extraction rules:
+
+- Preserve all explicitly provided budget amounts.
+- Do not calculate or allocate missing budgets.
+- Do not resolve budget conflicts automatically.
+- Extract currencies using ISO 4217 codes.
+- Extract the scope of each budget independently.
+- Use PER_PERSON when the user explicitly specifies
+  a budget per traveller.
+- Use PER_GROUP when the user explicitly specifies
+  a budget for the entire group.
+- Leave the budget scope null when it is unknown.
+- Hotel budgets represent the entire stay, not
+  a nightly rate.
+- Do not overwrite previously provided budgets
+  unless the user explicitly requests a change.
+- Do not treat amounts in different currencies
+  as directly comparable.
 """
 
     return await structured_llm.ainvoke([
