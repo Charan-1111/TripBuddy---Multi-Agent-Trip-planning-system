@@ -1,10 +1,9 @@
-from datetime import datetime
-from zoneinfo import ZoneInfo
-
 from graph import TravelState
 from models import TravelIntent 
 
 from .budget_validator import budget_validator
+from .date_validator import date_validator
+
 
 def validate_travel_intent(state : TravelState) -> dict:
     intent = TravelIntent.model_validate(
@@ -27,8 +26,7 @@ def validate_travel_intent(state : TravelState) -> dict:
     if not intent.destination:
         missing_fields.append("destination")
 
-    if not intent.departure_date:
-        missing_fields.append("departure_date")
+    missing_fields.extend(date_validator(intent))
 
     if intent.adults is None:
         missing_fields.append("adults")
@@ -44,51 +42,8 @@ def validate_travel_intent(state : TravelState) -> dict:
         if not intent.origin and not has_coordinates:
             missing_fields.append("origin")
 
-        if (
-            intent.trip_type == "ROUND_TRIP"
-            and not intent.return_date
-        ):
-            missing_fields.append("return_date")
-
         if not intent.trip_type and not intent.return_date:
             missing_fields.append("trip_type")
-
-        if (
-            intent.trip_type == "ONE_WAY"
-            and intent.return_date
-        ):
-            missing_fields.append("conflicting_trip_type")
-
-
-    # Hotel and itinerary specific validation
-    if services.intersection({"hotel", "itinerary"}):
-        if not intent.return_date:
-            missing_fields.append("return_date")
-
-
-    today = datetime.now(
-        ZoneInfo("Asia/Kolkata")
-    ).date()
-
-    if (
-        intent.departure_date
-        and intent.departure_date < today
-    ):
-        missing_fields.append("invalid_departure_date")
-
-    if (
-        intent.departure_date
-        and intent.return_date
-        and intent.return_date < intent.departure_date
-    ):
-        missing_fields.append("invalid_return_date")
-
-    if (
-        "hotel" in services
-        and intent.departure_date
-        and intent.return_date == intent.departure_date
-    ):
-        missing_fields.append("invalid_hotel_dates")
 
     missing_fields = list(dict.fromkeys(missing_fields))
 

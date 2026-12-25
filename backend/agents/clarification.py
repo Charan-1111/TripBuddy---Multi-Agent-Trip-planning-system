@@ -1,6 +1,7 @@
 from langchain_core.messages import AIMessage
 
 from graph import TravelState
+from gaurdrails.date_validator import MAX_ITINERARY_DAYS
 
 QUESTIONS = {
     "origin" : "Which city will you be travelling from?",
@@ -52,7 +53,11 @@ QUESTIONS = {
         "exceed your total trip budget. Would you "
         "like to increase your total budget or "
         "revise the individual budgets?"
-    )
+    ),
+    "itinerary_duration_exceeded": (
+        f"I can plan up to {MAX_ITINERARY_DAYS} days at a time. "
+        "Which date range would you like me to plan first?"
+    ),
 }
 
 def clarification_agent(
@@ -66,16 +71,19 @@ def clarification_agent(
         if field in QUESTIONS
     ]
 
-    message = (
-        "I need a few more details to plan your trip.\n\n"
-        + "\n".join(
-            f"{index}. {question}"
-            for index, question in enumerate(
-                questions,
-                start=1
+    if len(questions) == 1:
+        message = questions[0]
+    else:
+        message = (
+            "I need a few more details to plan your trip.\n\n"
+            + "\n".join(
+                f"{index}. {question}"
+                for index, question in enumerate(
+                    questions,
+                    start=1
+                )
             )
         )
-    )
 
     return {
         "messages" : [
