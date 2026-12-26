@@ -56,7 +56,7 @@ PORT=8000
 | `GROQ_API_KEY` | Required at import time. [The LLM client](llm/groq.py) uses `openai/gpt-oss-120b`. |
 | `TAVILY_API_KEY` | Required for hotel research. A missing key returns `API_NOT_CONFIGURED` for that search. |
 | `AVIATIONSTACK_API_KEY` | Authenticates flight lookups. |
-| `LOCATION_API` | Nominatim-compatible search URL. Receives `q`, `format=jsonv2` and `limit=1`. The first result must contain `lat` and `lon`. Recognized IATA codes bypass geocoding. |
+| `LOCATION_API` | Nominatim-compatible search URL. Receives `q`, `format=jsonv2`, `addressdetails=1`, `limit=5` and an optional `countrycodes` filter. Candidates need valid coordinates and a display name. Recognized IATA codes bypass geocoding. |
 | `MAX_ITINERARY_DAYS` | Positive integer, default `30`. Counts both the first and last day. |
 | `PORT` | Listening port for `python main.py`, default `8000`. |
 
@@ -206,6 +206,9 @@ When both searches are requested, flight and hotel agents run in parallel after 
 
 ### Airport selection
 
+For named flight endpoints, the resolver checks explicit country and region qualifiers. It asks for a choice when matches are ambiguous, weak or incomplete. Reply with an option number or a unique region or country using the same `thread_id`. Provider importance only orders the options. A failed geocoder returns a failed flight result while requested hotel and itinerary work can continue.
+
+
 At startup, [the application](server/application.py) loads [airports.csv](airports.csv), keeping medium and large airports with scheduled service and three-letter IATA codes. [The resolver](services/location_resolver.py) checks for an exact code before geocoding a place name. It considers up to three nearby origin airports for a named place, one for supplied coordinates and one for the destination, within 150 km. An explicit origin takes precedence over coordinates.
 
 ## Development and troubleshooting
@@ -213,7 +216,7 @@ At startup, [the application](server/application.py) loads [airports.csv](airpor
 Run the focused validation suite from `backend/` with the configured environment active.
 
 ```bash
-python -m unittest -v test_date_validator
+python -m unittest -v test_date_validator test_geocoding test_flight_tool test_tavily_tool
 ```
 
 The tests exercise validation and clarification logic without starting the server. Imports still initialize provider clients. To check the running integration, try the itinerary request above, then a combined request and inspect both provider statuses. Live requests may consume provider quotas.

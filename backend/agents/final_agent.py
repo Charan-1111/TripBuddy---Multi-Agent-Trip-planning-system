@@ -72,6 +72,8 @@ Rules:
 - Do not treat flight status as bookable inventory.
 - Do not treat hotel research as verified availability.
 - Explain partial failures and unavailable services.
+- For a failed geocoding lookup, explain that the location could not be verified.
+  Suggest retrying or giving airport codes. Do not claim that no flights exist.
 """
 
     response = llm.invoke([

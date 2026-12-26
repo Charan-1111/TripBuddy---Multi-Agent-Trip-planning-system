@@ -6,3 +6,4 @@ from .flight import *
 from .travel_intent import *
 from .hotel import *
 from .provider import *
+from .geocoding import *

@@ -30,6 +30,9 @@ def route_after_location(state : TravelState) -> list[str]:
 
     services = get_requested_services(state)
 
+    if (state.get("flight_results") or {}).get("status") == "FAILED":
+        return ["hotel_agent"] if "hotel" in services else ["search_complete"]
+
     agents = []
 
     if "flight" in services:

@@ -1,4 +1,6 @@
 QUESTIONS = {
+    "origin_not_found": "I couldn't match your origin. Please provide the city and region, or departure airport code.",
+    "destination_not_found": "I couldn't match your destination. Please provide the city and region, or arrival airport code.",
     "origin" : "Which city will you be travelling from?",
     "destination" : "Where would you like to travel?",
     "departure_date" : "When are you planning to depart?",

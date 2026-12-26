@@ -1,59 +1,66 @@
-import asyncio
-import logging
 import os
+
 import httpx
 from dotenv import load_dotenv
+from pydantic import ValidationError
 
+from models import GeocodingResult, ProviderError, ProviderResult
 
 load_dotenv()
 LOCATION_API = os.getenv("LOCATION_API")
-logger = logging.getLogger(__name__)
+
+
+def _failed(code: str, message: str) -> ProviderResult[GeocodingResult]:
+    return ProviderResult[GeocodingResult](
+        provider="nominatim", status="FAILED",
+        errors=[ProviderError(code=code, message=message, source="geocoding")],
+    )
 
 
 async def get_geolocation_for_provided_place(
-    client: httpx.AsyncClient,
-    place: str,
-) -> tuple[float, float] | None:
+    client: httpx.AsyncClient, place: str, country_code: str | None = None,
+) -> ProviderResult[GeocodingResult]:
     if not LOCATION_API:
-        raise ValueError("LOCATION_API environment variable is not set.")
+        return _failed("API_NOT_CONFIGURED", "Location lookup is not configured.")
+    if not isinstance(place, str) or not 1 <= len(place.strip()) <= 300:
+        return _failed("INVALID_LOCATION_QUERY", "Enter a place name of up to 300 characters.")
 
-    response = await client.get(
-        LOCATION_API,
-        params={"q": place, "format": "jsonv2", "limit": 1},
-    )
-    response.raise_for_status()
+    params = {"q": place.strip(), "format": "jsonv2", "limit": 5, "addressdetails": 1}
+    if country_code:
+        params["countrycodes"] = country_code.lower()
+    try:
+        response = await client.get(LOCATION_API, params=params)
+        response.raise_for_status()
+        payload = response.json()
+    except httpx.TimeoutException:
+        return _failed("PROVIDER_TIMEOUT", "Location lookup timed out.")
+    except httpx.HTTPStatusError as exc:
+        status = exc.response.status_code
+        if status == 429:
+            return _failed("RATE_LIMITED", "Location lookup rate limit reached.")
+        if status in (401, 403):
+            return _failed("PROVIDER_ACCESS_DENIED", "Location lookup access denied.")
+        return _failed("PROVIDER_UNAVAILABLE", "Location service unavailable.")
+    except (httpx.RequestError, httpx.InvalidURL):
+        return _failed("NETWORK_ERROR", "Could not reach the location service.")
+    except ValueError:
+        return _failed("INVALID_RESPONSE", "Invalid location response.")
 
-    results = response.json()
-    if not results:
-        return None
+    if not isinstance(payload, list):
+        return _failed("INVALID_RESPONSE", "Expected a list of locations.")
 
-    return float(results[0]["lat"]), float(results[0]["lon"])
-
-
-async def main() -> None:
-    async with httpx.AsyncClient(
-        timeout=httpx.Timeout(15.0, connect=5.0),
-        headers={"User-Agent": "TripBuddy/0.1 (contact: charanavvaru11@gmail.com)"},
-    ) as client:
+    results, errors = [], []
+    for item in payload[:5]:
         try:
-            coordinates = await get_geolocation_for_provided_place(client, "Srisailam")
-        except httpx.ConnectTimeout:
-            logger.error("Timed out while establishing a connection to Nominatim.")
-        except httpx.ReadTimeout:
-            logger.error("Timed out while waiting for data from Nominatim.")
-        except httpx.HTTPStatusError as exc:
-            logger.error("Nominatim returned HTTP %s.", exc.response.status_code)
-        except httpx.RequestError as exc:
-            logger.error("Request failed: %s", exc)
-        else:
-            if coordinates is None:
-                logger.info("No matching location found.")
-                return
-
-            latitude, longitude = coordinates
-            logger.info("Latitude: %s, Longitude: %s", latitude, longitude)
-
-
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
-    asyncio.run(main())
+            results.append(GeocodingResult.model_validate(item))
+        except ValidationError:
+            errors.append(ProviderError(
+                code="INVALID_GEOCODING_RESULT", message="Invalid location record.", source="geocoding"
+            ))
+    if results:
+        status = "PARTIAL_SUCCESS" if errors else "SUCCESS"
+    else:
+        status = "FAILED" if errors else "NO_RESULTS"
+    return ProviderResult[GeocodingResult](
+        provider="nominatim", status=status, results=results, errors=errors
+    )

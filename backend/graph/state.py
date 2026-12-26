@@ -25,6 +25,10 @@ class TravelState(TypedDict):
     clarification_required : bool
     clarification_message : str | None
 
+    # Persist the displayed choices and explicit selections across turns.
+    pending_location: dict | None
+    confirmed_locations: dict[str, dict]
+
     # Airport resolution
     origin_iatas : list[str]
     destination_iata : str | None

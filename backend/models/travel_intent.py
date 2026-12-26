@@ -1,3 +1,4 @@
+import pycountry
 from datetime import date
 from decimal import Decimal
 from typing import Literal
@@ -14,6 +15,13 @@ Budget_Scope = Literal["PER_PERSON", "PER_GROUP"]
 class TravelIntent(BaseModel):
     origin: str | None = None
     destination: str | None = None
+
+    origin_country_code : str | None = None
+    origin_region : str | None = None
+
+    destination_country_code : str | None = None
+    destination_region : str | None = None
+
     departure_date: date | None = None
     return_date: date | None = None
 
@@ -69,6 +77,16 @@ class TravelIntent(BaseModel):
         Literal["flight", "hotel", "itinerary"]
     ] | None = None
 
+
+    @field_validator("origin_country_code", "destination_country_code")
+    @classmethod
+    def normalize_country(cls, value: str | None):
+        if value is None:
+            return None
+        code = value.strip().upper()
+        if not pycountry.countries.get(alpha_2=code):
+            raise ValueError("Expected an ISO two-letter country code")
+        return code
 
     @field_validator("currency")
     @classmethod
