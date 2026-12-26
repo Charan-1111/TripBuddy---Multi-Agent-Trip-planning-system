@@ -7,9 +7,9 @@ import { VerificationCard } from "@/components/verification/VerificationCard";
 import { VerificationSidebar } from "@/components/verification/VerificationSidebar";
 
 export const metadata: Metadata = {
-  title: "Verify your phone | TripBuddy",
+  title: "Verify your phone | Vihaarii",
   description:
-    "Enter a one-time passcode to continue setting up your TripBuddy travel profile.",
+    "Enter a one-time passcode to continue setting up your Vihaarii travel profile.",
 };
 
 export default function VerifyOtpPage() {

@@ -23,7 +23,7 @@ const recoveryQuestions = [
   {
     question: "How long is a reset link valid?",
     answer:
-      "TripBuddy reset links expire after 15 minutes and can only be used once.",
+      "Vihaarii reset links expire after 15 minutes and can only be used once.",
   },
   {
     question: "What if I no longer have access to my email or phone?",
@@ -80,10 +80,10 @@ export function RecoveryGuidance() {
             Need help?
           </span>
           <p>
-            Contact the TripBuddy team if you need help recovering your account.
+            Contact the Vihaarii team if you need help recovering your account.
           </p>
           <Link href="mailto:hello@tripbuddy.ai?subject=Password%20recovery%20help">
-            Contact TripBuddy
+            Contact Vihaarii
             <Icon name="arrow-right" />
           </Link>
         </div>

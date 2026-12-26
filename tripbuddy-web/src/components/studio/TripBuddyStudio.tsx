@@ -629,7 +629,7 @@ function TripBuddyStudioWorkspace({
       setCurrencyLocationLabel("Auto-detected from India (Asia/Kolkata)");
     }
     setShowLogoutModal(false);
-    addToast("Logged out of TripBuddy");
+    addToast("Logged out of Vihaarii");
   }
 
   function handleStartNewTrip() {
@@ -913,7 +913,7 @@ function TripBuddyStudioWorkspace({
     if (instruction === "+ Sunset Spot") {
       addToast(`Added "${newStop.title}" to Day ${currentDay.day}`);
     } else {
-      addToast(`TripBuddy refined Day ${currentDay.day}`);
+      addToast(`Vihaarii refined Day ${currentDay.day}`);
     }
   }
 
@@ -1417,7 +1417,7 @@ function TripBuddyStudioWorkspace({
             onOpenStayDrawer={() => setShowStayDrawer(true)}
             onSelectStay={handleSelectStay}
             onPhase2Notice={(label) =>
-              addToast(`${label} routing is coming in TripBuddy Phase 2!`)
+              addToast(`${label} routing is coming in Vihaarii Phase 2!`)
             }
             onCopyMarkdown={(md) => copyToClipboard(md, "Markdown brief")}
             onInviteFriend={handleInviteFriend}
@@ -1489,17 +1489,19 @@ function TripBuddyStudioWorkspace({
 
       <footer className="tb-footer">
         <div className="tb-footer-inner">
-          <div className="flex items-center gap-2.5">
-            <TripBuddyLogoSvg className="w-6 h-6 shrink-0" />
+          <div className="flex items-center gap-2.5 logo-wrap">
+            <span className="tb-footer-emblem-box">
+              <TripBuddyLogoSvg className="w-6 h-6 shrink-0" planeMotion="static" />
+            </span>
             <span className="font-extrabold text-sm tracking-tight">
-              <span className="wordmark-trip">Trip</span>
-              <span className="wordmark-buddy">Buddy</span>
+              <span className="wordmark-trip">Vihaa</span>
+              <span className="wordmark-buddy">rii</span>
             </span>
             <span>·</span>
             <span>Plan together, travel calmer.</span>
           </div>
           <div className="flex flex-wrap items-center gap-3 font-mono-num">
-            <span>Flights Research Active · Trains/Cabs Phase 2</span>
+            <span>Flight Status Research · Trains/Cabs Phase 2</span>
             <span>·</span>
             <button
               type="button"

@@ -359,8 +359,8 @@ export function AccountView({
         <div className="card-tactile rounded-3xl overflow-hidden shadow-lg">
           <div className="relative bg-hero tb-signed-out-hero text-center text-[#F6F2EB] overflow-hidden">
             <div className="relative">
-              <div className="tb-signed-out-logo shadow-md">
-                <TripBuddyLogoSvg className="w-9 h-9" />
+              <div className="tb-signed-out-logo logo-wrap shadow-md">
+                <TripBuddyLogoSvg className="w-12 h-12" planeMotion="hover" />
               </div>
               <h1 className="font-serif-display text-2xl sm:text-3xl font-bold m-0">
                 Welcome back
@@ -452,7 +452,7 @@ export function AccountView({
                 href="/signup"
                 className="chip-press w-full tb-acc-secondary-btn rounded-full bg-canvas border border-warm hover:border-strong text-xs font-bold text-secondary flex items-center justify-center"
               >
-                Create New TripBuddy Account
+                Create New Vihaarii Account
               </Link>
             </div>
           </div>
@@ -635,7 +635,7 @@ export function AccountView({
                 {profile.authenticated && (
                   <span
                     className="tb-acc-verified-dot"
-                    title="Verified TripBuddy Account"
+                    title="Verified Vihaarii Account"
                     aria-hidden="true"
                   >
                     <CheckIcon className="w-3 h-3" />
@@ -1405,7 +1405,7 @@ export function AccountView({
                       Theme
                     </div>
                     <div className="text-xs text-muted mt-0.5">
-                      Choose your reading palette across TripBuddy.
+                      Choose your reading palette across Vihaarii.
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">

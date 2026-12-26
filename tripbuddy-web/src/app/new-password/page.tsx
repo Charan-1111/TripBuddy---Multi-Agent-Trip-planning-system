@@ -7,8 +7,8 @@ import { NewPasswordForm } from "@/components/recovery/NewPasswordForm";
 import { PasswordSecurityGuidance } from "@/components/recovery/PasswordSecurityGuidance";
 
 export const metadata: Metadata = {
-  title: "Create a new password | TripBuddy",
-  description: "Choose a new password to complete your TripBuddy account recovery.",
+  title: "Create a new password | Vihaarii",
+  description: "Choose a new password to complete your Vihaarii account recovery.",
 };
 
 export default function NewPasswordPage() {

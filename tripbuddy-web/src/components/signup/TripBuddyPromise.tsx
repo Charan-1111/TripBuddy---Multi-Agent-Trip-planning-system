@@ -10,7 +10,7 @@ const promises = [
 export function TripBuddyPromise() {
   return (
     <section className="promise-card" aria-labelledby="promise-title">
-      <h2 id="promise-title">The TripBuddy approach</h2>
+      <h2 id="promise-title">The Vihaarii approach</h2>
       <ul>
         {promises.map((promise) => (
           <li key={promise.label}>

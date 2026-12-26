@@ -6,6 +6,7 @@ import { SafeMarkdown } from "./SafeMarkdown";
 import { FlightResultsSection } from "./FlightResultsSection";
 import { HotelResultsSection } from "./HotelResultsSection";
 import { formatCurrencyAmount, formatMissingFieldLabel } from "../../utils/travelIntent";
+import { getFlightDisclaimers } from "../../utils/flightCapabilities";
 
 interface TravelChatMessageProps {
   message: ChatMessage;
@@ -33,7 +34,7 @@ export function TravelChatMessage({
   return (
     <div className="tb-chat-row msg-in-ai">
       <div className="tb-chat-avatar">
-        <TripBuddyLogoSvg className="w-6 h-6" />
+        <TripBuddyLogoSvg className="w-6 h-6" planeMotion="static" />
       </div>
 
       <div className="flex-1 min-w-0 space-y-2.5">
@@ -118,6 +119,16 @@ export function TravelChatMessage({
                 ))}
               </div>
             )}
+
+            {message.flightResults &&
+              (message.flightResults.status === "SUCCESS" ||
+                message.flightResults.status === "PARTIAL_SUCCESS") &&
+              message.flightResults.results.length > 0 && (
+                <div className="text-11 text-muted">
+                  <strong className="text-secondary">Flight status:</strong>{" "}
+                  {getFlightDisclaimers(message.flightResults).summaryBanner}
+                </div>
+              )}
 
             <div className="pt-2 border-t border-warm flex flex-wrap items-center gap-2">
               <button

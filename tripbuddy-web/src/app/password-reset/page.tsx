@@ -7,8 +7,8 @@ import { PasswordResetCard } from "@/components/recovery/PasswordResetCard";
 import { RecoveryGuidance } from "@/components/recovery/RecoveryGuidance";
 
 export const metadata: Metadata = {
-  title: "Reset your password | TripBuddy",
-  description: "Request a secure password reset link for your TripBuddy account.",
+  title: "Reset your password | Vihaarii",
+  description: "Request a secure password reset link for your Vihaarii account.",
 };
 
 export default function PasswordResetPage() {

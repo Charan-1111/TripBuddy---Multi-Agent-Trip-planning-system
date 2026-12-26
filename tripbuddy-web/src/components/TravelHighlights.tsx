@@ -21,7 +21,7 @@ const accountFeatures = [
 
 export function TravelHighlights() {
   return (
-    <aside className="highlights-column" id="explore" aria-label="TripBuddy travel planning">
+    <aside className="highlights-column" id="explore" aria-label="Vihaarii travel planning">
       <section className="travel-panel">
         <div className="panel-heading-row">
           <span className="live-badge">
@@ -51,7 +51,7 @@ export function TravelHighlights() {
           <div className="preview-author">
             <span className="author-avatar">TB</span>
             <span>
-              <strong>TripBuddy AI</strong>
+              <strong>Vihaarii AI</strong>
               <small>Your planning companion</small>
             </span>
             <Icon name="sparkles" />

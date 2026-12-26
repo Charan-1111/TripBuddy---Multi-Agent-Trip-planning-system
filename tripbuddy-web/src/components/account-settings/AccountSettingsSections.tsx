@@ -181,7 +181,7 @@ function SecuritySettings({
 function ActiveSessions({ onPreviewAction }: { onPreviewAction: (message: string) => void }) {
   const sessions = [
     { device: "MacBook Pro · Chrome", location: "Bengaluru, India · This device", lastActive: "Active now", current: true },
-    { device: "iPhone 15 Pro · TripBuddy app", location: "Mumbai, India", lastActive: "2 hours ago", current: false },
+    { device: "iPhone 15 Pro · Vihaarii app", location: "Mumbai, India", lastActive: "2 hours ago", current: false },
     { device: "Windows laptop · Safari", location: "Bengaluru, India", lastActive: "Yesterday", current: false },
   ];
   return (

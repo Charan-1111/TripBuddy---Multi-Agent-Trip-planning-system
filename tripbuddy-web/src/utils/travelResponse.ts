@@ -2,7 +2,9 @@ import type {
   ArtworkVariant,
   CabinClass,
   DayPlan,
+  FlightCapabilities,
   FlightEndpoint,
+  FlightProviderResult,
   FlightStatus,
   HotelResearchResult,
   ProviderError,
@@ -19,6 +21,7 @@ import type {
   Trip,
   TripType,
 } from "../components/studio/types";
+import { DEFAULT_FLIGHT_CAPABILITIES } from "./flightCapabilities";
 import { formatDateOnly, parseDecimalValue } from "./travelIntent";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -551,6 +554,84 @@ export function normalizeProviderResult<T>(
   };
 }
 
+export function normalizeFlightCapabilities(raw: unknown): FlightCapabilities {
+  if (!isRecord(raw)) {
+    return { ...DEFAULT_FLIGHT_CAPABILITIES };
+  }
+
+  return {
+    live_fares: raw.live_fares === true,
+    bookable_inventory: raw.bookable_inventory === true,
+    requested_date_verified: raw.requested_date_verified === true,
+    passenger_count_verified: raw.passenger_count_verified === true,
+    cabin_class_verified: raw.cabin_class_verified === true,
+    non_stop_verified: raw.non_stop_verified === true,
+    budget_verified: raw.budget_verified === true,
+  };
+}
+
+export function normalizeFlightProviderResult(
+  raw: unknown,
+  fallbackProvider = "aviationstack",
+): { structured: FlightProviderResult | null; legacyText: string | null } {
+  const base = normalizeProviderResult(
+    raw,
+    validateFlightStatusRecord,
+    fallbackProvider,
+  );
+
+  if (base.structured === null) {
+    return { structured: null, legacyText: base.legacyText };
+  }
+
+  if (!isRecord(raw)) {
+    return {
+      structured: {
+        ...base.structured,
+        data_type: "FLIGHT_STATUS",
+        capabilities: { ...DEFAULT_FLIGHT_CAPABILITIES },
+      },
+      legacyText: null,
+    };
+  }
+
+  const hasExplicitDataType =
+    "data_type" in raw && raw.data_type !== undefined && raw.data_type !== null;
+
+  if (hasExplicitDataType && raw.data_type !== "FLIGHT_STATUS") {
+    return {
+      structured: {
+        provider: base.structured.provider,
+        status: "FAILED",
+        data_type: "FLIGHT_STATUS",
+        capabilities: { ...DEFAULT_FLIGHT_CAPABILITIES },
+        results: [],
+        errors:
+          base.structured.errors.length > 0
+            ? base.structured.errors
+            : [
+                {
+                  code: "UNSUPPORTED_DATA_TYPE",
+                  message:
+                    "The flight provider returned an unsupported record type and could not be displayed.",
+                  source: base.structured.provider,
+                },
+              ],
+      },
+      legacyText: null,
+    };
+  }
+
+  return {
+    structured: {
+      ...base.structured,
+      data_type: "FLIGHT_STATUS",
+      capabilities: normalizeFlightCapabilities(raw.capabilities),
+    },
+    legacyText: null,
+  };
+}
+
 export function validateTravelApiResponse(
   raw: unknown,
 ): TravelApiResponse | null {
@@ -587,9 +668,8 @@ export function validateTravelApiResponse(
         .map((f) => f.trim())
     : [];
 
-  const normalizedFlights = normalizeProviderResult(
+  const normalizedFlights = normalizeFlightProviderResult(
     raw.flight_results,
-    validateFlightStatusRecord,
     "aviationstack",
   );
   const normalizedHotels = normalizeProviderResult(

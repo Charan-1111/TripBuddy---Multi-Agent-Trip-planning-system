@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 from .travels import TripItinerary
 from .travel_intent import TravelIntent
 from .provider import ProviderResult, ProviderError
-from .flight import FlighStatus
+from .flight import FlighStatus, FlightProviderResult
 from .hotel import HotelSearchResult
 
 class TravelResponse(BaseModel):
@@ -18,7 +18,7 @@ class TravelResponse(BaseModel):
     )
     
 
-    flight_results : ProviderResult[FlighStatus] | None
+    flight_results : FlightProviderResult | None
     hotel_results : ProviderResult[HotelSearchResult] | None
     itinerary : TripItinerary | None = None
 

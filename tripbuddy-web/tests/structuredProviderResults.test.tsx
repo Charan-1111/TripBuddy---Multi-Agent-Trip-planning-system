@@ -14,10 +14,11 @@ import { conversationReducer } from "../src/hooks/useTravelConversation";
 import { createEmptyConversation } from "../src/utils/conversationStorage";
 import { FlightResultsSection } from "../src/components/studio/FlightResultsSection";
 import { HotelResultsSection } from "../src/components/studio/HotelResultsSection";
+import { DEFAULT_FLIGHT_CAPABILITIES } from "../src/utils/flightCapabilities";
 import type {
+  FlightProviderResult,
   FlightStatus,
   HotelResearchResult,
-  ProviderResult,
   TravelIntent,
 } from "../src/components/studio/types";
 
@@ -246,7 +247,8 @@ test("6: handles NO_RESULTS cleanly with empty state", () => {
     }),
   );
   assert.match(html, /role="status"/);
-  assert.match(html, /No live flight status records were found/);
+  assert.match(html, /No matching flight status records were returned for this route\./);
+  assert.doesNotMatch(html, /No flights are available for your selected dates/i);
 });
 
 test("7: null provider results indicate unexecuted service and render nothing", () => {
@@ -347,9 +349,11 @@ test("9: renders records with missing optional fields cleanly without null/undef
     },
   };
 
-  const providerResult: ProviderResult<FlightStatus> = {
+  const providerResult: FlightProviderResult = {
     provider: "aviationstack",
     status: "SUCCESS",
+    data_type: "FLIGHT_STATUS",
+    capabilities: { ...DEFAULT_FLIGHT_CAPABILITIES },
     results: [sparseFlight],
     errors: [],
   };
@@ -570,6 +574,8 @@ test("16: renders loading skeletons and responsive grid classes with accessible 
       flightResults: {
         provider: "aviationstack",
         status: "SUCCESS",
+        data_type: "FLIGHT_STATUS",
+        capabilities: { ...DEFAULT_FLIGHT_CAPABILITIES },
         results: [makeSampleFlight()],
         errors: [],
       },
@@ -577,7 +583,7 @@ test("16: renders loading skeletons and responsive grid classes with accessible 
   );
   assert.match(populatedFlightHtml, /tb-flights-stays-grid/);
   assert.match(populatedFlightHtml, /tb-flight-leg-grid/);
-  assert.match(populatedFlightHtml, /aria-label="Flight Status Research"/);
+  assert.match(populatedFlightHtml, /aria-label="Flight Status"/);
 });
 
 test("17: cleans scraped Markdown/UI noise and summarizes hotel excerpts concisely", () => {

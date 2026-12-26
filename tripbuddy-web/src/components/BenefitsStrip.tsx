@@ -20,7 +20,7 @@ const benefits = [
 
 export function BenefitsStrip() {
   return (
-    <section className="benefits-section" aria-label="TripBuddy highlights">
+    <section className="benefits-section" aria-label="Vihaarii highlights">
       <div className="benefits-grid">
         {benefits.map((benefit) => (
           <article className="benefit-card" key={benefit.title}>

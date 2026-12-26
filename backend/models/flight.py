@@ -2,6 +2,7 @@ from datetime import date, datetime
 from typing import Literal
 from decimal import Decimal
 from pydantic import BaseModel, Field, model_validator
+from .provider import ProviderResult
 
 class FlightSearchRequest(BaseModel):
     origin : str = Field(pattern=r"[A-Z]{3}$")
@@ -63,3 +64,19 @@ class FlighStatus(BaseModel):
     arrival : FlightEndpoint
 
 
+class FlightCapabilities(BaseModel):
+    live_fares: bool = False
+    bookable_inventory: bool = False
+    requested_date_verified: bool = False
+    passenger_count_verified: bool = False
+    cabin_class_verified: bool = False
+    non_stop_verified: bool = False
+    budget_verified: bool = False
+
+
+class FlightProviderResult(ProviderResult[FlighStatus]):
+    data_type: Literal["FLIGHT_STATUS"]
+
+    capabilities: FlightCapabilities = Field(
+        default_factory= FlightCapabilities
+    )

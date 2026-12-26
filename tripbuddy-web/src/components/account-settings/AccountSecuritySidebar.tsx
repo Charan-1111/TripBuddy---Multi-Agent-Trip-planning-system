@@ -25,7 +25,7 @@ export function AccountSecuritySidebar({
           <strong>Protected assets · example</strong>
           <span>Ooty 7-day itinerary <b>Preview</b></span>
           <span>Flight &amp; stay details <b>Sample</b></span>
-          <span>TripBuddy wallet <b>₹8,420</b></span>
+          <span>Vihaarii wallet <b>₹8,420</b></span>
         </div>
         <div className="travel-mode-row">
           <span><strong>Travel mode</strong><small>Strict Airport Wi-Fi Protection · preview</small></span>
