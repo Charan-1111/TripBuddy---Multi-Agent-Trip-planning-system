@@ -1940,14 +1940,72 @@ body {
   pointer-events: auto;
 }
 
-/* Custom Branded Pins */
+/* Custom Branded Pins & Screen-Space Spiderfy Anchors */
 .vh-leaflet-icon-reset {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
 }
 
+.vh-pin-anchor {
+  position: relative;
+  width: 0;
+  height: 0;
+}
+
+.vh-pin-anchor.is-active,
+.vh-map-shell .maplibregl-marker:has(.vh-pin-anchor.is-active),
+.vh-map-shell .leaflet-marker-icon:has(.vh-pin-anchor.is-active) {
+  z-index: 900 !important;
+}
+
+.vh-pin-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: #11382B;
+  border: 1.5px solid #FFFDF9;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.vh-pin-stem {
+  position: absolute;
+  left: 0;
+  top: -0.75px;
+  height: 1.5px;
+  width: 0;
+  background-color: rgba(17, 56, 43, 0.58);
+  transform-origin: 0 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+[data-theme="dark"] .vh-pin-stem {
+  background-color: rgba(243, 237, 226, 0.65);
+}
+
+.vh-pin-anchor.is-spread .vh-pin-dot {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.vh-pin-anchor.is-spread .vh-pin-stem {
+  opacity: 1;
+}
+
 .vh-pin {
+  --sx: 0px;
+  --sy: 0px;
+  position: absolute;
+  left: 0;
+  top: 0;
   width: 28px;
   height: 28px;
   border-radius: 999px;
@@ -1963,11 +2021,12 @@ body {
   box-shadow: 0 4px 12px rgba(17, 56, 43, 0.34);
   cursor: pointer;
   user-select: none;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.16s ease;
+  transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(1);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
 .vh-pin:hover {
-  transform: scale(1.14);
+  transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(1.14);
 }
 
 .vh-pin.vh-pin-hotel {
@@ -1978,8 +2037,8 @@ body {
 }
 
 .vh-pin.vh-pin-active {
-  background-color: #EA6542;
-  transform: scale(1.24);
+  background-color: #EA6542 !important;
+  transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(1.24);
   box-shadow: 0 0 0 6px rgba(234, 101, 66, 0.28), 0 6px 16px rgba(17, 56, 43, 0.36);
   z-index: 10;
 }

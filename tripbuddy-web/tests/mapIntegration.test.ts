@@ -234,3 +234,53 @@ test("optimizeDayStops keeps first and last stops fixed and shortens zigzag midd
     haversineKm(optimized[2].lat!, optimized[2].lng!, optimized[3].lat!, optimized[3].lng!);
   assert.ok(distAfter < distBefore);
 });
+
+test("Manali regression: named check-in neighborhood resolves instead of defaultHotel hijack and sets dynamic tripHotelAnchor", () => {
+  const trip = makeMinimalTrip("Manali", [
+    makeStop({
+      id: "m-s1",
+      title: "Check-in at Hotel Ridge View (suggested)",
+      neighborhood: "Simsa Village, Manali",
+    }),
+    makeStop({
+      id: "m-s2",
+      title: "Evening stroll & shopping",
+      neighborhood: "Manali Mall Road",
+    }),
+    makeStop({
+      id: "m-s3",
+      title: "Dinner at a local Himachali restaurant",
+      neighborhood: "Old Manali",
+    }),
+    makeStop({
+      id: "m-s4",
+      title: "Morning breakfast",
+      neighborhood: "Hotel",
+    }),
+  ]);
+
+  const hydrated = attachCoordsToTrip(trip, {});
+  const stops = hydrated.days[0].stops;
+
+  // Stop 1 resolves to Simsa Village (NOT Old Manali Cottage 32.2564) and becomes tripHotelAnchor
+  assert.equal(stops[0].isHotelAnchor, true);
+  assert.equal(stops[0].lat, 32.2215);
+  assert.equal(stops[0].lng, 77.1846);
+
+  // Stop 2 resolves to Mall Road
+  assert.equal(stops[1].lat, 32.242);
+  assert.equal(stops[1].lng, 77.1885);
+
+  // Stop 3 resolves to Old Manali
+  assert.equal(stops[2].lat, 32.2564);
+  assert.equal(stops[2].lng, 77.1753);
+
+  // Stop 4 ("Hotel") inherits dynamic Simsa Village anchor instead of Old Manali Cottage
+  assert.equal(stops[3].isHotelAnchor, true);
+  assert.equal(stops[3].lat, 32.2215);
+  assert.equal(stops[3].lng, 77.1846);
+
+  // Day route covers ~4-7 km road estimate across Manali instead of 0 km
+  const route = estimateDayRouteSync(hydrated.days[0]);
+  assert.ok(route.distanceKm > 4);
+});
