@@ -176,7 +176,9 @@ export const VENUE_COORDS: readonly VenueCoordEntry[] = [
   { rx: /\bsaheliyon\b/i, lat: 24.6027, lng: 73.6852, label: "Saheliyon-ki-Bari Gardens" },
   { rx: /\bhathi pol\b/i, lat: 24.5856, lng: 73.6874, label: "Hathi Pol Bazaar, Udaipur" },
 
-  // Manali (3 core entries + seeded stops)
+  // Manali (curated neighborhood & landmark entries)
+  { rx: /\bsimsa(\s+village)?\b/i, lat: 32.2215, lng: 77.1846, label: "Simsa Village, Manali" },
+  { rx: /\bmall road\b/i, lat: 32.242, lng: 77.1885, label: "Mall Road, Manali" },
   { rx: /\b(hadimba|dhungri)\b/i, lat: 32.2481, lng: 77.1806, label: "Hadimba Devi Temple" },
   { rx: /\b(cafe 1947|old manali|dylan)\b/i, lat: 32.2564, lng: 77.1753, label: "Old Manali" },
   { rx: /\b(atal tunnel|sissu)\b/i, lat: 32.478, lng: 77.1292, label: "Atal Tunnel & Sissu" },
@@ -252,11 +254,23 @@ export function getTripCityCenter(
   return DEFAULT_INDIA_CENTER;
 }
 
+export function isVagueHotelLocation(
+  stop: Pick<StopItem, "neighborhood">,
+): boolean {
+  const loc = (stop.neighborhood ?? "").trim();
+  return (
+    !loc ||
+    /^(hotel|your hotel|the hotel|stay|accommodation|hotel restaurant|hotel dining|hotel xyz)$/i.test(
+      loc,
+    )
+  );
+}
+
 export function looksLikeHotelAnchor(stop: Pick<StopItem, "title" | "neighborhood" | "category" | "isHotelAnchor">): boolean {
   if (stop.isHotelAnchor) return true;
   const neighborhood = (stop.neighborhood ?? "").trim();
   const title = (stop.title ?? "").trim();
-  if (/^hotel(\s+restaurant|\s+xyz)?$/i.test(neighborhood)) {
+  if (isVagueHotelLocation({ neighborhood })) {
     return true;
   }
   if (/^hotel(\s+to|\s+or|$)/i.test(neighborhood) && !/\bigi\b|\bairport\b/i.test(neighborhood)) {
@@ -336,60 +350,86 @@ function isWithinRadiusGuard(
   return haversineKm(lat, lng, center.lat, center.lng) <= maxKm;
 }
 
+function matchVenueCoords(
+  neighborhood: string,
+  title: string,
+  center: CityCenterConfig,
+): GeoCacheHit | null {
+  for (const field of [neighborhood, `${neighborhood} ${title}`]) {
+    if (!field.trim()) continue;
+    for (const entry of VENUE_COORDS) {
+      if (
+        entry.rx.test(field) &&
+        isWithinRadiusGuard(entry.lat, entry.lng, center, 85)
+      ) {
+        return {
+          lat: entry.lat,
+          lng: entry.lng,
+          resolvedName: entry.label,
+        };
+      }
+    }
+  }
+  return null;
+}
+
 export function attachCoordsToStop(
   stop: StopItem,
   tripContext: Pick<Trip, "destination" | "locationLabel" | "title" | "days">,
   geoCache?: GeoCacheMap,
+  fallbackHotel?: CityHotelAnchor | null,
 ): StopItem {
   const center = getTripCityCenter(tripContext);
+  const hotelAnchor = looksLikeHotelAnchor(stop);
+  const vague = isVagueHotelLocation(stop);
 
   if (hasValidCoords(stop)) {
     return {
       ...stop,
-      isHotelAnchor: stop.isHotelAnchor ?? looksLikeHotelAnchor(stop),
+      isHotelAnchor: hotelAnchor,
     };
   }
 
-  if (looksLikeHotelAnchor(stop)) {
-    return {
-      ...stop,
-      lat: center.defaultHotel.lat,
-      lng: center.defaultHotel.lng,
-      resolvedName: stop.resolvedName || center.defaultHotel.name,
-      isHotelAnchor: true,
-    };
-  }
-
-  const text = `${stop.neighborhood} ${stop.title}`;
-  for (const entry of VENUE_COORDS) {
-    if (
-      entry.rx.test(text) &&
-      isWithinRadiusGuard(entry.lat, entry.lng, center, 85)
-    ) {
+  // Resolve named locations (VENUE_COORDS -> geoCache) BEFORE falling back to defaultHotel
+  if (!vague) {
+    const match = matchVenueCoords(stop.neighborhood, stop.title, center);
+    if (match) {
       return {
         ...stop,
-        lat: entry.lat,
-        lng: entry.lng,
-        resolvedName: stop.resolvedName || entry.label,
-        isHotelAnchor: false,
+        lat: match.lat,
+        lng: match.lng,
+        resolvedName: stop.resolvedName || match.resolvedName,
+        isHotelAnchor: hotelAnchor,
+      };
+    }
+
+    const activeCache = geoCache ?? loadGeoCache();
+    const cacheKey = makeGeoCacheKey(stop, tripContext.destination || "");
+    const cached = activeCache[cacheKey];
+    if (cached && Number.isFinite(cached.lat) && Number.isFinite(cached.lng)) {
+      return {
+        ...stop,
+        lat: cached.lat,
+        lng: cached.lng,
+        resolvedName: stop.resolvedName || cached.resolvedName,
+        isHotelAnchor: hotelAnchor,
       };
     }
   }
 
-  const activeCache = geoCache ?? loadGeoCache();
-  const cacheKey = makeGeoCacheKey(stop, tripContext.destination || "");
-  const cached = activeCache[cacheKey];
-  if (cached && Number.isFinite(cached.lat) && Number.isFinite(cached.lng)) {
+  // Only inherit trip hotel / defaultHotel when location is genuinely vague
+  if (vague && hotelAnchor) {
+    const anchor = fallbackHotel ?? center.defaultHotel;
     return {
       ...stop,
-      lat: cached.lat,
-      lng: cached.lng,
-      resolvedName: stop.resolvedName || cached.resolvedName,
-      isHotelAnchor: false,
+      lat: anchor.lat,
+      lng: anchor.lng,
+      resolvedName: stop.resolvedName || anchor.name,
+      isHotelAnchor: true,
     };
   }
 
-  return stop;
+  return hotelAnchor ? { ...stop, isHotelAnchor: true } : stop;
 }
 
 export function attachCoordsToTrip(
@@ -397,21 +437,84 @@ export function attachCoordsToTrip(
   geoCache?: GeoCacheMap,
 ): Trip {
   const cache = geoCache ?? loadGeoCache();
-  const days: DayPlan[] = trip.days.map((day) => ({
+  const center = getTripCityCenter(trip);
+  let tripHotelAnchor: CityHotelAnchor | null = null;
+
+  // Pass 1: Resolve explicit coordinates, VENUE_COORDS, and geoCache on non-vague stops
+  const pass1Days: DayPlan[] = trip.days.map((day) => ({
     ...day,
-    stops: day.stops.map((stop) => attachCoordsToStop(stop, trip, cache)),
+    stops: day.stops.map((stop) => {
+      const vague = isVagueHotelLocation(stop);
+      const hotelAnchor = looksLikeHotelAnchor(stop);
+      let next = stop;
+
+      if (!hasValidCoords(next) && !vague) {
+        const match = matchVenueCoords(next.neighborhood, next.title, center);
+        if (match) {
+          next = {
+            ...next,
+            lat: match.lat,
+            lng: match.lng,
+            resolvedName: next.resolvedName || match.resolvedName,
+          };
+        } else {
+          const cached = cache[makeGeoCacheKey(next, trip.destination || "")];
+          if (cached && Number.isFinite(cached.lat) && Number.isFinite(cached.lng)) {
+            next = {
+              ...next,
+              lat: cached.lat,
+              lng: cached.lng,
+              resolvedName: next.resolvedName || cached.resolvedName,
+            };
+          }
+        }
+      }
+
+      if (hotelAnchor) {
+        next = { ...next, isHotelAnchor: true };
+        if (hasValidCoords(next) && !tripHotelAnchor) {
+          tripHotelAnchor = {
+            lat: next.lat,
+            lng: next.lng,
+            name: next.resolvedName || next.neighborhood || next.title,
+          };
+        }
+      }
+
+      return next;
+    }),
   }));
+
+  // Pass 2: Assign vague hotel stops to THIS trip's resolved hotel anchor (or city default)
+  const fallback = tripHotelAnchor ?? center.defaultHotel;
+  const pass2Days: DayPlan[] = pass1Days.map((day) => ({
+    ...day,
+    stops: day.stops.map((stop) => {
+      if (!hasValidCoords(stop) && isVagueHotelLocation(stop) && fallback) {
+        return {
+          ...stop,
+          lat: fallback.lat,
+          lng: fallback.lng,
+          resolvedName: stop.resolvedName || fallback.name,
+          isHotelAnchor: true,
+        };
+      }
+      return stop;
+    }),
+  }));
+
   return {
     ...trip,
-    days,
+    days: pass2Days,
   };
 }
 
 function shouldSkipRemoteGeocode(stop: StopItem): boolean {
+  if (isVagueHotelLocation(stop)) return true;
   const combined = `${stop.title} ${stop.neighborhood}`.trim().toLowerCase();
   if (!combined || combined.length < 3) return true;
   if (
-    /^(breakfast|lunch|dinner|nearby restaurant|local restaurant|nearby eatery|hotel|rest|free time)$/i.test(
+    /^(breakfast|lunch|dinner|nearby restaurant|local restaurant|nearby eatery|rest|free time)$/i.test(
       stop.neighborhood.trim(),
     )
   ) {
@@ -437,7 +540,7 @@ export async function resolveMissingCoordsAsync(
   for (const day of trip.days) {
     for (const stop of day.stops) {
       if (signal?.aborted) break;
-      if (hasValidCoords(stop) || looksLikeHotelAnchor(stop)) continue;
+      if (hasValidCoords(stop)) continue;
       if (shouldSkipRemoteGeocode(stop)) continue;
 
       const cacheKey = makeGeoCacheKey(stop, cityLabel);

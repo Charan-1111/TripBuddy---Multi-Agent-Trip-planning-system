@@ -34,6 +34,7 @@ interface MarkerEntryInfo {
   key: string;
   dayIndex: number;
   dayNumber: number;
+  stopNumber: number;
   stopIds: string[];
   primaryStopId: string;
   lat: number;
@@ -42,6 +43,13 @@ interface MarkerEntryInfo {
   isHotel: boolean;
   stops: StopItem[];
   color: string;
+}
+
+interface PinRenderEntry {
+  info: MarkerEntryInfo;
+  anchorEl: HTMLDivElement;
+  stemEl: HTMLSpanElement;
+  pinEl: HTMLButtonElement;
 }
 
 /* Minimal typed interfaces for dynamic MapLibre GL JS & Leaflet globals */
@@ -54,7 +62,9 @@ interface MapLibreInstance {
   addLayer(spec: unknown): void;
   setStyle(styleUrl: string): void;
   fitBounds(bounds: [[number, number], [number, number]], opts?: unknown): void;
+  easeTo(opts: unknown): void;
   flyTo(opts: unknown): void;
+  project(lngLat: [number, number]): { x: number; y: number };
   getZoom(): number;
   resize(): void;
   remove(): void;
@@ -101,6 +111,9 @@ interface LeafletMapInstance {
   setView(center: [number, number], zoom: number): LeafletMapInstance;
   fitBounds(bounds: Array<[number, number]>, opts?: Record<string, unknown>): void;
   flyTo(center: [number, number], zoom?: number, opts?: Record<string, unknown>): void;
+  latLngToContainerPoint(latlng: [number, number]): { x: number; y: number };
+  closePopup(): LeafletMapInstance;
+  on(event: string, cb: () => void): void;
   getZoom(): number;
   invalidateSize(animate?: boolean): void;
   remove(): void;
@@ -151,9 +164,10 @@ function buildMarkerGroups(
         : "#EA6542";
 
     let hotelGroup: MarkerEntryInfo | null = null;
-    let nonHotelSeq = 0;
 
-    for (const stop of dayObj.stops) {
+    for (let sIdx = 0; sIdx < dayObj.stops.length; sIdx++) {
+      const stop = dayObj.stops[sIdx];
+      const stopNumber = sIdx + 1;
       if (!hasValidCoords(stop)) continue;
       const isHotel = looksLikeHotelAnchor(stop);
 
@@ -163,6 +177,7 @@ function buildMarkerGroups(
             key: `hotel-d${dayObj.day}`,
             dayIndex: dIdx,
             dayNumber: dayObj.day,
+            stopNumber,
             stopIds: [stop.id],
             primaryStopId: stop.id,
             lat: stop.lat,
@@ -180,32 +195,16 @@ function buildMarkerGroups(
         continue;
       }
 
-      nonHotelSeq += 1;
-      let lat = stop.lat;
-      let lng = stop.lng;
-
-      // Subtle spiral nudge when two distinct non-hotel pins land within 25m
-      let overlapCount = 0;
-      for (const prev of groups) {
-        if (!prev.isHotel && haversineKm(prev.lat, prev.lng, lat, lng) < 0.025) {
-          overlapCount += 1;
-        }
-      }
-      if (overlapCount > 0) {
-        const angle = (overlapCount * Math.PI) / 3;
-        lat += Math.sin(angle) * 0.00028;
-        lng += Math.cos(angle) * 0.00028;
-      }
-
       groups.push({
         key: `stop-${stop.id}`,
         dayIndex: dIdx,
         dayNumber: dayObj.day,
+        stopNumber,
         stopIds: [stop.id],
         primaryStopId: stop.id,
-        lat,
-        lng,
-        badgeText: mapMode === "trip" ? `D${dayObj.day}` : String(nonHotelSeq),
+        lat: stop.lat,
+        lng: stop.lng,
+        badgeText: mapMode === "trip" ? `D${dayObj.day}` : String(stopNumber),
         isHotel: false,
         stops: [stop],
         color,
@@ -221,7 +220,7 @@ function buildPopupHtml(info: MarkerEntryInfo, currency: CurrencyCode): string {
   const gmapsUrl = buildGoogleMapsStopUrl(first);
   const badgeLabel = info.isHotel
     ? "STAY ANCHOR"
-    : escapeHtml(`Day ${info.dayNumber} · Stop ${info.badgeText}`);
+    : escapeHtml(`Day ${info.dayNumber} · Stop ${info.stopNumber}`);
 
   if (info.isHotel && info.stops.length > 1) {
     const stayName = escapeHtml(first.resolvedName || first.neighborhood || "Your Stay");
@@ -273,26 +272,116 @@ function buildPopupHtml(info: MarkerEntryInfo, currency: CurrencyCode): string {
   `;
 }
 
-function createPinElement(
+function createPinEntry(
   info: MarkerEntryInfo,
   isActive: boolean,
-): HTMLButtonElement {
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = `vh-pin${info.isHotel ? " vh-pin-hotel" : ""}${isActive ? " vh-pin-active" : ""}`;
-  btn.dataset.lpin = info.primaryStopId;
-  btn.dataset.stopIds = info.stopIds.join(",");
-  btn.setAttribute("aria-label", info.stops[0]?.title || "Map stop");
+): PinRenderEntry {
+  const anchorEl = document.createElement("div");
+  anchorEl.className = `vh-pin-anchor${info.isHotel ? " is-hotel" : ""}${isActive ? " is-active" : ""}`;
+  anchorEl.dataset.lpin = info.primaryStopId;
+  anchorEl.dataset.stopIds = info.stopIds.join(",");
+
+  const dotEl = document.createElement("span");
+  dotEl.className = "vh-pin-dot";
+  dotEl.setAttribute("aria-hidden", "true");
+
+  const stemEl = document.createElement("span");
+  stemEl.className = "vh-pin-stem";
+  stemEl.setAttribute("aria-hidden", "true");
+
+  const pinEl = document.createElement("button");
+  pinEl.type = "button";
+  pinEl.className = `vh-pin${info.isHotel ? " vh-pin-hotel" : ""}${isActive ? " vh-pin-active" : ""}`;
+  pinEl.setAttribute("aria-label", info.stops[0]?.title || "Map stop");
   if (!info.isHotel && !isActive && info.color !== "#EA6542") {
-    btn.style.backgroundColor = info.color;
+    pinEl.style.backgroundColor = info.color;
   }
 
   if (info.isHotel) {
-    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>`;
+    pinEl.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg>`;
   } else {
-    btn.textContent = info.badgeText;
+    pinEl.textContent = info.badgeText;
   }
-  return btn;
+
+  anchorEl.appendChild(dotEl);
+  anchorEl.appendChild(stemEl);
+  anchorEl.appendChild(pinEl);
+
+  return { info, anchorEl, stemEl, pinEl };
+}
+
+function separateOverlappingPins(
+  entries: PinRenderEntry[],
+  project: (info: MarkerEntryInfo) => { x: number; y: number },
+): void {
+  const MIN_PX = 34;
+  const pts = entries.map((e) => ({ e, p: project(e.info) }));
+
+  for (const { e } of pts) {
+    e.anchorEl.classList.remove("is-spread");
+    e.pinEl.style.setProperty("--sx", "0px");
+    e.pinEl.style.setProperty("--sy", "0px");
+    e.stemEl.style.width = "0px";
+  }
+
+  const visited = new Set<number>();
+  for (let i = 0; i < pts.length; i++) {
+    if (visited.has(i)) continue;
+    const cluster = [i];
+    visited.add(i);
+    for (let q = 0; q < cluster.length; q++) {
+      const a = pts[cluster[q]].p;
+      for (let j = 0; j < pts.length; j++) {
+        if (visited.has(j)) continue;
+        if (Math.hypot(a.x - pts[j].p.x, a.y - pts[j].p.y) < MIN_PX) {
+          visited.add(j);
+          cluster.push(j);
+        }
+      }
+    }
+    if (cluster.length < 2) continue;
+
+    const radius = Math.max(26, 18 + cluster.length * 4);
+    cluster.forEach((idx, k) => {
+      const angle = (2 * Math.PI * k) / cluster.length - Math.PI / 2;
+      const sx = Math.round(Math.cos(angle) * radius);
+      const sy = Math.round(Math.sin(angle) * radius);
+      const { e } = pts[idx];
+      e.pinEl.style.setProperty("--sx", `${sx}px`);
+      e.pinEl.style.setProperty("--sy", `${sy}px`);
+      const len = Math.hypot(sx, sy);
+      e.stemEl.style.width = `${len}px`;
+      e.stemEl.style.transform = `rotate(${Math.atan2(sy, sx)}rad)`;
+      e.anchorEl.classList.add("is-spread");
+    });
+  }
+}
+
+function computeGroupSpanKm(groups: MarkerEntryInfo[]): {
+  spanKm: number;
+  avgLat: number;
+  avgLng: number;
+} {
+  if (groups.length === 0) return { spanKm: 0, avgLat: 0, avgLng: 0 };
+  let minLat = Infinity;
+  let maxLat = -Infinity;
+  let minLng = Infinity;
+  let maxLng = -Infinity;
+  let sumLat = 0;
+  let sumLng = 0;
+  for (const g of groups) {
+    minLat = Math.min(minLat, g.lat);
+    maxLat = Math.max(maxLat, g.lat);
+    minLng = Math.min(minLng, g.lng);
+    maxLng = Math.max(maxLng, g.lng);
+    sumLat += g.lat;
+    sumLng += g.lng;
+  }
+  return {
+    spanKm: groups.length < 2 ? 0 : haversineKm(minLat, minLng, maxLat, maxLng),
+    avgLat: sumLat / groups.length,
+    avgLng: sumLng / groups.length,
+  };
 }
 
 export interface RouteMapProps {
@@ -327,6 +416,7 @@ export function RouteMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapLibreRef = useRef<MapLibreInstance | null>(null);
   const mapLibreMarkersRef = useRef<MapLibreMarkerInstance[]>([]);
+  const mapLibrePinEntriesRef = useRef<PinRenderEntry[]>([]);
   const mapLibrePopupRef = useRef<MapLibrePopupInstance | null>(null);
   const mapLibreStyleReadyRef = useRef(false);
   const mapLibreThemeRef = useRef<"light" | "dark">("light");
@@ -336,6 +426,7 @@ export function RouteMap({
   const leafletRouteLayerRef = useRef<LeafletLayerGroup | null>(null);
   const leafletMarkerLayerRef = useRef<LeafletLayerGroup | null>(null);
   const leafletMarkersByStopRef = useRef<Record<string, LeafletMarkerInstance>>({});
+  const leafletPinEntriesRef = useRef<PinRenderEntry[]>([]);
   const leafletTileErrCountRef = useRef(0);
 
   const engineKindRef = useRef<MapEngineKind>("loading");
@@ -424,6 +515,7 @@ export function RouteMap({
     mapLibreStyleReadyRef.current = false;
     mapLibreMarkersRef.current.forEach((m) => m.remove());
     mapLibreMarkersRef.current = [];
+    mapLibrePinEntriesRef.current = [];
     if (mapLibrePopupRef.current) {
       mapLibrePopupRef.current.remove();
       mapLibrePopupRef.current = null;
@@ -437,6 +529,7 @@ export function RouteMap({
       mapLibreRef.current = null;
     }
     leafletMarkersByStopRef.current = {};
+    leafletPinEntriesRef.current = [];
     if (leafletMapRef.current) {
       try {
         leafletMapRef.current.remove();
@@ -449,14 +542,51 @@ export function RouteMap({
     leafletMarkerLayerRef.current = null;
   }, []);
 
+  const closeOpenPopups = useCallback(() => {
+    if (mapLibrePopupRef.current) {
+      mapLibrePopupRef.current.remove();
+      mapLibrePopupRef.current = null;
+    }
+    if (leafletMapRef.current) {
+      try {
+        leafletMapRef.current.closePopup();
+      } catch {
+        // Ignore if popup already closed
+      }
+    }
+  }, []);
+
+  const applySpiderfySeparation = useCallback(() => {
+    if (
+      engineKindRef.current === "maplibre" &&
+      mapLibreRef.current &&
+      mapLibrePinEntriesRef.current.length > 0
+    ) {
+      const map = mapLibreRef.current;
+      separateOverlappingPins(mapLibrePinEntriesRef.current, (info) =>
+        map.project([info.lng, info.lat]),
+      );
+    } else if (
+      (engineKindRef.current === "leaflet" || engineKindRef.current === "blocked") &&
+      leafletMapRef.current &&
+      leafletPinEntriesRef.current.length > 0
+    ) {
+      const map = leafletMapRef.current;
+      separateOverlappingPins(leafletPinEntriesRef.current, (info) =>
+        map.latLngToContainerPoint([info.lat, info.lng]),
+      );
+    }
+  }, []);
+
   const updateActivePinDom = useCallback((activeId: string) => {
     const container = containerRef.current;
     if (!container) return;
-    const pinEls = container.querySelectorAll<HTMLElement>(".vh-pin");
-    pinEls.forEach((el) => {
-      const ids = (el.dataset.stopIds ?? "").split(",");
+    const anchors = container.querySelectorAll<HTMLElement>(".vh-pin-anchor");
+    anchors.forEach((anchor) => {
+      const ids = (anchor.dataset.stopIds ?? "").split(",");
       const match = Boolean(activeId) && ids.includes(activeId);
-      el.classList.toggle("vh-pin-active", match);
+      anchor.classList.toggle("is-active", match);
+      anchor.querySelector(".vh-pin")?.classList.toggle("vh-pin-active", match);
     });
   }, []);
 
@@ -549,11 +679,12 @@ export function RouteMap({
 
         mapLibreMarkersRef.current.forEach((m) => m.remove());
         mapLibreMarkersRef.current = [];
+        mapLibrePinEntriesRef.current = [];
 
         for (const info of groups) {
           const isActive = Boolean(selId) && info.stopIds.includes(selId);
-          const el = createPinElement(info, isActive);
-          el.addEventListener("click", (ev) => {
+          const entry = createPinEntry(info, isActive);
+          entry.pinEl.addEventListener("click", (ev) => {
             ev.stopPropagation();
             handlePinActivated(info);
             if (mapLibrePopupRef.current) {
@@ -568,42 +699,47 @@ export function RouteMap({
               .setHTML(buildPopupHtml(info, curCurr))
               .addTo(map);
           });
-          const marker = new ml.Marker({ element: el, anchor: "center" })
+          const marker = new ml.Marker({ element: entry.anchorEl, anchor: "center" })
             .setLngLat([info.lng, info.lat])
             .addTo(map);
           mapLibreMarkersRef.current.push(marker);
+          mapLibrePinEntriesRef.current.push(entry);
         }
 
         if (shouldFit) {
-          if (groups.length === 1) {
-            map.flyTo({
-              center: [groups[0].lng, groups[0].lat],
-              zoom: 13.5,
-              duration: 550,
-            });
-          } else if (groups.length > 1) {
-            let minLng = Infinity;
-            let maxLng = -Infinity;
-            let minLat = Infinity;
-            let maxLat = -Infinity;
-            for (const g of groups) {
-              minLng = Math.min(minLng, g.lng);
-              maxLng = Math.max(maxLng, g.lng);
-              minLat = Math.min(minLat, g.lat);
-              maxLat = Math.max(maxLat, g.lat);
-            }
-            map.fitBounds(
-              [
-                [minLng, minLat],
-                [maxLng, maxLat],
-              ],
-              { padding: { top: 64, bottom: 72, left: 48, right: 48 }, maxZoom: 14.5, duration: 550 },
-            );
-          } else {
+          if (groups.length === 0) {
             const center = getTripCityCenter(curTrip);
-            map.flyTo({ center: [center.lng, center.lat], zoom: center.zoom, duration: 400 });
+            map.easeTo({ center: [center.lng, center.lat], zoom: center.zoom, duration: 400 });
+          } else {
+            const { spanKm, avgLat, avgLng } = computeGroupSpanKm(groups);
+            if (groups.length === 1 || spanKm < 0.25) {
+              map.easeTo({
+                center: [avgLng, avgLat],
+                zoom: 13.8,
+                duration: 550,
+              });
+            } else {
+              let minLng = Infinity;
+              let maxLng = -Infinity;
+              let minLat = Infinity;
+              let maxLat = -Infinity;
+              for (const g of groups) {
+                minLng = Math.min(minLng, g.lng);
+                maxLng = Math.max(maxLng, g.lng);
+                minLat = Math.min(minLat, g.lat);
+                maxLat = Math.max(maxLat, g.lat);
+              }
+              map.fitBounds(
+                [
+                  [minLng, minLat],
+                  [maxLng, maxLat],
+                ],
+                { padding: { top: 64, bottom: 72, left: 48, right: 48 }, maxZoom: 14.5, duration: 550 },
+              );
+            }
           }
         }
+        applySpiderfySeparation();
         return;
       }
 
@@ -621,6 +757,7 @@ export function RouteMap({
         rLayer.clearLayers();
         mLayer.clearLayers();
         leafletMarkersByStopRef.current = {};
+        leafletPinEntriesRef.current = [];
 
         for (const r of routes) {
           if (r.route.coords.length < 2) continue;
@@ -647,20 +784,13 @@ export function RouteMap({
 
         for (const info of groups) {
           const isActive = Boolean(selId) && info.stopIds.includes(selId);
-          const bg = info.isHotel
-            ? "#0F766E"
-            : isActive
-              ? "#EA6542"
-              : info.color || "#11382B";
-          const iconHtml = info.isHotel
-            ? `<div class="vh-pin vh-pin-hotel${isActive ? " vh-pin-active" : ""}" data-lpin="${escapeHtml(info.primaryStopId)}" data-stop-ids="${escapeHtml(info.stopIds.join(","))}" style="background:${bg};"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/></svg></div>`
-            : `<div class="vh-pin${isActive ? " vh-pin-active" : ""}" data-lpin="${escapeHtml(info.primaryStopId)}" data-stop-ids="${escapeHtml(info.stopIds.join(","))}" style="background:${bg};">${escapeHtml(info.badgeText)}</div>`;
+          const entry = createPinEntry(info, isActive);
 
           const icon = L.divIcon({
             className: "vh-leaflet-icon-reset",
-            html: iconHtml,
-            iconSize: [30, 30],
-            iconAnchor: [15, 15],
+            html: entry.anchorEl,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
             popupAnchor: [0, -14],
           });
 
@@ -671,29 +801,34 @@ export function RouteMap({
             })
             .addTo(mLayer);
 
+          leafletPinEntriesRef.current.push(entry);
           for (const sid of info.stopIds) {
             leafletMarkersByStopRef.current[sid] = marker;
           }
         }
 
         if (shouldFit) {
-          if (groups.length === 1) {
-            map.setView([groups[0].lat, groups[0].lng], 13.5);
-          } else if (groups.length > 1) {
-            const bounds: Array<[number, number]> = groups.map((g) => [g.lat, g.lng]);
-            map.fitBounds(bounds, {
-              paddingTopLeft: [44, 62],
-              paddingBottomRight: [44, 72],
-              maxZoom: 14.5,
-            });
-          } else {
+          if (groups.length === 0) {
             const center = getTripCityCenter(curTrip);
             map.setView([center.lat, center.lng], Math.round(center.zoom));
+          } else {
+            const { spanKm, avgLat, avgLng } = computeGroupSpanKm(groups);
+            if (groups.length === 1 || spanKm < 0.25) {
+              map.setView([avgLat, avgLng], 14);
+            } else {
+              const bounds: Array<[number, number]> = groups.map((g) => [g.lat, g.lng]);
+              map.fitBounds(bounds, {
+                paddingTopLeft: [44, 62],
+                paddingBottomRight: [44, 72],
+                maxZoom: 14.5,
+              });
+            }
           }
         }
+        applySpiderfySeparation();
       }
     },
-    [handlePinActivated],
+    [applySpiderfySeparation, handlePinActivated],
   );
 
   const mountLeafletFallback = useCallback(async () => {
@@ -732,6 +867,7 @@ export function RouteMap({
     });
 
     tileLayer.addTo(map);
+    map.on("zoomend", applySpiderfySeparation);
     leafletMapRef.current = map;
     leafletRouteLayerRef.current = L.layerGroup().addTo(map);
     leafletMarkerLayerRef.current = L.layerGroup().addTo(map);
@@ -739,7 +875,7 @@ export function RouteMap({
     setEngineKind("leaflet");
 
     syncDataToEngine(true);
-  }, [destroyEngines, syncDataToEngine]);
+  }, [applySpiderfySeparation, destroyEngines, syncDataToEngine]);
 
   const mountPrimaryEngine = useCallback(async () => {
     const container = containerRef.current;
@@ -793,6 +929,8 @@ export function RouteMap({
         syncDataToEngine(shouldFit);
       });
 
+      map.on("zoomend", applySpiderfySeparation);
+
       map.on("error", (ev) => {
         const errObj = ev as { error?: { message?: string } } | undefined;
         const msg = String(errObj?.error?.message ?? "").toLowerCase();
@@ -808,7 +946,7 @@ export function RouteMap({
     } catch {
       await mountLeafletFallback();
     }
-  }, [mountLeafletFallback, syncDataToEngine]);
+  }, [applySpiderfySeparation, mountLeafletFallback, syncDataToEngine]);
 
   // Observe container dimensions (mobile tab transitions from display:none -> visible)
   useEffect(() => {
@@ -893,10 +1031,14 @@ export function RouteMap({
     syncDataToEngine(shouldFit);
   }, [trip, activeDayIndex, mapMode, routeCache, currency, syncDataToEngine]);
 
-  // Sync pin active styling when selectedStopId updates (hover or click)
+  // Sync pin active styling when selectedStopId updates; close open popups when an unmapped stop is focused
   useEffect(() => {
     updateActivePinDom(selectedStopId);
-  }, [selectedStopId, updateActivePinDom]);
+    const hasMappedPin = markerGroups.some((g) => g.stopIds.includes(selectedStopId));
+    if (!hasMappedPin) {
+      closeOpenPopups();
+    }
+  }, [selectedStopId, markerGroups, updateActivePinDom, closeOpenPopups]);
 
   // Fly to focused stop & open popup when user explicitly clicks a timeline stop card
   useEffect(() => {
@@ -904,7 +1046,10 @@ export function RouteMap({
     lastFocusNonceRef.current = focusNonce;
 
     const targetGroup = markerGroups.find((g) => g.stopIds.includes(selectedStopId));
-    if (!targetGroup) return;
+    if (!targetGroup) {
+      closeOpenPopups();
+      return;
+    }
 
     const ml = window.maplibregl as MapLibreNamespace | undefined;
     if (engineKindRef.current === "maplibre" && mapLibreRef.current && ml) {
@@ -914,7 +1059,7 @@ export function RouteMap({
         zoom: Math.max(map.getZoom(), 13.5),
         duration: 500,
       });
-      if (mapLibrePopupRef.current) mapLibrePopupRef.current.remove();
+      closeOpenPopups();
       mapLibrePopupRef.current = new ml.Popup({
         offset: 18,
         closeButton: true,
@@ -937,7 +1082,7 @@ export function RouteMap({
       const marker = leafletMarkersByStopRef.current[targetGroup.primaryStopId];
       marker?.openPopup();
     }
-  }, [focusNonce, selectedStopId, markerGroups, currency]);
+  }, [focusNonce, selectedStopId, markerGroups, currency, closeOpenPopups]);
 
   const engineLabel =
     engineKind === "maplibre"
@@ -1074,8 +1219,15 @@ export function RouteMap({
       {activeStop && (
         <div className="tb-map-footer">
           <div className="min-w-0">
-            <div className="text-xs font-mono-num text-muted truncate">
-              {activeStop.time} · {activeStop.resolvedName || activeStop.neighborhood}
+            <div className="flex items-center gap-2 text-xs font-mono-num text-muted">
+              <span className="truncate">
+                {activeStop.time} · {activeStop.resolvedName || activeStop.neighborhood}
+              </span>
+              {!hasValidCoords(activeStop) && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-soft text-10 font-bold shrink-0">
+                  Unmapped stop — no GPS pin yet
+                </span>
+              )}
             </div>
             <div className="font-bold text-sm text-primary truncate">
               {activeStop.title}
