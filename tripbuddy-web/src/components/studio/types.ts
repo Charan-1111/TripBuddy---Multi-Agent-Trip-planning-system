@@ -131,6 +131,23 @@ export interface FlightStatus {
   arrival: FlightEndpoint;
 }
 
+export interface FlightCapabilities {
+  live_fares: boolean;
+  bookable_inventory: boolean;
+  requested_date_verified: boolean;
+  passenger_count_verified: boolean;
+  cabin_class_verified: boolean;
+  non_stop_verified: boolean;
+  budget_verified: boolean;
+}
+
+export type FlightProviderDataType = "FLIGHT_STATUS";
+
+export interface FlightProviderResult extends ProviderResult<FlightStatus> {
+  data_type: FlightProviderDataType;
+  capabilities: FlightCapabilities;
+}
+
 export interface HotelResearchResult {
   title: string;
   url: string;
@@ -145,7 +162,7 @@ export interface TravelApiResponse {
   travel_intent: TravelIntent | null;
   clarification_required: boolean;
   missing_fields: string[];
-  flight_results: ProviderResult<FlightStatus> | null;
+  flight_results: FlightProviderResult | null;
   hotel_results: ProviderResult<HotelResearchResult> | null;
   legacy_flight_results_text?: string | null;
   legacy_hotel_results_text?: string | null;
@@ -350,7 +367,7 @@ export interface Trip {
   threadId?: string | null;
   travelIntent?: TravelIntent | null;
   rawAnswer?: string;
-  flightResults?: ProviderResult<FlightStatus> | null;
+  flightResults?: FlightProviderResult | null;
   hotelResults?: ProviderResult<HotelResearchResult> | null;
   legacyFlightResultsText?: string | null;
   legacyHotelResultsText?: string | null;
@@ -419,7 +436,7 @@ export interface ChatMessage {
   isError?: boolean;
   isIncomplete?: boolean;
   clarificationFields?: string[];
-  flightResults?: ProviderResult<FlightStatus> | null;
+  flightResults?: FlightProviderResult | null;
   hotelResults?: ProviderResult<HotelResearchResult> | null;
   legacyFlightResultsText?: string | null;
   legacyHotelResultsText?: string | null;
@@ -433,7 +450,7 @@ export interface TravelConversation {
   travelIntent: TravelIntent | null;
   missingFields: string[];
   clarificationRequired: boolean;
-  flightResults?: ProviderResult<FlightStatus> | null;
+  flightResults?: FlightProviderResult | null;
   hotelResults?: ProviderResult<HotelResearchResult> | null;
   legacyFlightResultsText?: string | null;
   legacyHotelResultsText?: string | null;

@@ -202,7 +202,7 @@ export function AccountEssentials({
           onChange={(event) => onTermsAcceptedChange(event.target.checked)}
           type="checkbox"
         />
-        <span>I agree to TripBuddy&apos;s terms and conditions.</span>
+        <span>I agree to Vihaarii&apos;s terms and conditions.</span>
       </label>
       {termsError && (
         <p className="signup-terms-error" id="signup-terms-error" role="alert">

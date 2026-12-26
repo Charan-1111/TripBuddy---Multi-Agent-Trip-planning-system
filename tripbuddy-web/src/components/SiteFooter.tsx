@@ -7,7 +7,7 @@ const footerGroups = [
     links: ["Stays and escapes", "Flight routes", "Local guides", "Travel ideas"],
   },
   {
-    title: "TripBuddy",
+    title: "Vihaarii",
     links: ["About the project", "How it works", "Privacy", "Terms"],
   },
   {
@@ -49,7 +49,7 @@ export function SiteFooter() {
         </div>
 
         <div className="footer-bottom">
-          <p>© TripBuddy. Made for the next journey.</p>
+          <p>© Vihaarii. Made for the next journey.</p>
           <div>
             <Link href="#top">Back to top</Link>
             <Link href="mailto:hello@tripbuddy.ai">Feedback</Link>

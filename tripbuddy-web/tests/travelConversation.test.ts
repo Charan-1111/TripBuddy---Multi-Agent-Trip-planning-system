@@ -80,6 +80,16 @@ function makeCompletedResponse(
     flight_results: {
       provider: "aviationstack",
       status: "NO_RESULTS",
+      data_type: "FLIGHT_STATUS",
+      capabilities: {
+        live_fares: false,
+        bookable_inventory: false,
+        requested_date_verified: false,
+        passenger_count_verified: false,
+        cabin_class_verified: false,
+        non_stop_verified: false,
+        budget_verified: false,
+      },
       results: [],
       errors: [],
     },

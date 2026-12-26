@@ -12,7 +12,7 @@ export function WelcomePassCard() {
       </div>
       <h2 id="welcome-pass-title">A passport for the way you travel</h2>
       <p>
-        Add a few details and preferences to make your TripBuddy planning
+        Add a few details and preferences to make your Vihaarii planning
         experience feel more like you.
       </p>
       <div className="welcome-pass-bottom">

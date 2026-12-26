@@ -2,17 +2,21 @@
 
 import type {
   FlightEndpoint,
+  FlightProviderResult,
   FlightStatus,
-  ProviderResult,
 } from "./types";
 import { PlaneIcon } from "./Artwork";
+import {
+  getFlightDisclaimers,
+  type FlightDisclaimers,
+} from "../../utils/flightCapabilities";
 import {
   formatFlightTimestamp,
   sanitizeProviderErrorMessage,
 } from "../../utils/travelResponse";
 
 interface FlightResultsSectionProps {
-  flightResults?: ProviderResult<FlightStatus> | null;
+  flightResults?: FlightProviderResult | null;
   legacyText?: string | null;
   isLoading?: boolean;
   compact?: boolean;
@@ -65,8 +69,10 @@ function renderEndpointMeta(endpoint: FlightEndpoint): string[] {
 
 export function FlightStatusCard({
   flight,
+  disclaimers = getFlightDisclaimers(null),
 }: {
   flight: FlightStatus;
+  disclaimers?: FlightDisclaimers;
 }) {
   const depTime = formatFlightTimestamp(flight.departure.scheduled_time);
   const arrTime = formatFlightTimestamp(flight.arrival.scheduled_time);
@@ -113,7 +119,10 @@ export function FlightStatusCard({
             </div>
             {(depTime.dateLabel || depTime.timezoneLabel) && (
               <div className="font-mono-num text-10 text-muted">
-                {[depTime.dateLabel, depTime.timezoneLabel]
+                {[
+                  depTime.dateLabel ? `Record: ${depTime.dateLabel}` : "",
+                  depTime.timezoneLabel,
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </div>
@@ -122,7 +131,7 @@ export function FlightStatusCard({
 
           <div className="flex-1 flex flex-col items-center text-center px-2">
             <div className="text-10 font-mono-num text-muted uppercase">
-              Flight Status
+              {disclaimers.routeStripLabel}
             </div>
             <div className="w-full flex items-center gap-1 my-1" aria-hidden="true">
               <div className="flex-1 border-t border-dashed border-strong" />
@@ -131,7 +140,7 @@ export function FlightStatusCard({
               </span>
               <div className="flex-1 border-t border-dashed border-strong" />
             </div>
-            <div className="text-10 text-muted">Fares not included</div>
+            <div className="text-10 text-muted">{disclaimers.routeSubLabel}</div>
           </div>
 
           <div className="text-right min-w-0">
@@ -143,7 +152,10 @@ export function FlightStatusCard({
             </div>
             {(arrTime.dateLabel || arrTime.timezoneLabel) && (
               <div className="font-mono-num text-10 text-muted">
-                {[arrTime.dateLabel, arrTime.timezoneLabel]
+                {[
+                  arrTime.dateLabel ? `Record: ${arrTime.dateLabel}` : "",
+                  arrTime.timezoneLabel,
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </div>
@@ -189,9 +201,9 @@ export function FlightStatusCard({
       </div>
 
       <div className="pt-3 border-t border-dashed border-warm flex flex-wrap items-center justify-between gap-2 text-11 text-muted">
-        <span>Flight status data only</span>
+        <span>{disclaimers.cardFootnoteLabel}</span>
         <span className="font-mono-num font-semibold text-amber">
-          Verify live fares with airline
+          {disclaimers.cardActionNote}
         </span>
       </div>
     </article>
@@ -237,18 +249,19 @@ export function FlightResultsSection({
     return null;
   }
 
+  const disclaimers = getFlightDisclaimers(flightResults);
+
   if (!flightResults && legacyText) {
     return (
-      <section className="space-y-3" aria-label="Flight Status Research">
+      <section className="space-y-3" aria-label="Flight Status">
         <div className="card-tactile rounded-2xl p-4 sm:p-5 tb-flight-intel flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-accent">
               <PlaneIcon className="w-4 h-4" />
-              <span>Flight Status Summary (Legacy Format)</span>
+              <span>{disclaimers.heading} (Legacy Format)</span>
             </span>
             <p className="text-xs text-secondary m-0 mt-1">
-              Live flight status information only — ticket fares and booking
-              availability are unverified.
+              {disclaimers.summaryBanner}
             </p>
           </div>
           <span className="px-2.5 py-1 rounded-full bg-amber-soft text-amber text-10 font-mono-num font-bold shrink-0">
@@ -271,27 +284,26 @@ export function FlightResultsSection({
   );
 
   return (
-    <section className="space-y-4" aria-label="Flight Status Research">
+    <section className="space-y-4" aria-label="Flight Status">
       <div className="card-tactile rounded-2xl p-4 sm:p-5 tb-flight-intel flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-accent">
               <PlaneIcon className="w-4 h-4" />
-              <span>Live Flight Status Research</span>
+              <span>{disclaimers.heading}</span>
             </span>
             {flightResults.provider && (
-              <span className="px-2 py-0.5 rounded-full bg-subtle border border-warm text-10 font-mono-num text-muted uppercase">
-                {flightResults.provider}
+              <span className="px-2 py-0.5 rounded-full bg-subtle border border-warm text-10 font-mono-num text-muted">
+                Source: {flightResults.provider}
               </span>
             )}
           </div>
-          <p className="text-xs text-secondary m-0 mt-1">
-            Represents live/scheduled flight status data only — does not
-            include verified ticket prices or bookable seat inventory.
+          <p className="text-xs text-secondary m-0 mt-1" role="note">
+            {disclaimers.summaryBanner}
           </p>
         </div>
         <span className="px-2.5 py-1 rounded-full bg-amber-soft text-amber text-10 font-mono-num font-bold shrink-0">
-          Status Only · No Fares
+          {disclaimers.badgeLabel}
         </span>
       </div>
 
@@ -302,7 +314,7 @@ export function FlightResultsSection({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
             <h4 className="font-bold text-sm text-primary m-0">
-              Flight status lookup could not be completed
+              {disclaimers.failedMessage}
             </h4>
             <span className="tb-danger-badge px-2.5 py-0.5 rounded-full text-10 font-mono-num font-bold uppercase shrink-0">
               Provider Error
@@ -337,8 +349,8 @@ export function FlightResultsSection({
           flightResults.results.length === 0)) && (
         <div className="card-tactile rounded-2xl p-5" role="status">
           <p className="text-xs sm:text-sm text-secondary m-0 leading-relaxed">
-            No live flight status records were found for this route right now.
-            Check airline schedules directly for future dates or fares.
+            {disclaimers.noResultsMessage} Check airline schedules directly for
+            future dates or fares.
           </p>
         </div>
       )}
@@ -349,6 +361,7 @@ export function FlightResultsSection({
             <FlightStatusCard
               key={`${flight.flight_number ?? "flight"}-${flight.departure.iata ?? "dep"}-${flight.arrival.iata ?? "arr"}-${idx}`}
               flight={flight}
+              disclaimers={disclaimers}
             />
           ))}
         </div>

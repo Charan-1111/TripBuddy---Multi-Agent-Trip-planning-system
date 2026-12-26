@@ -245,7 +245,7 @@ export function TravelIntentSummary({
           </div>
 
           <div className="tb-intent-row">
-            <dt>Dates</dt>
+            <dt>Requested Dates</dt>
             <dd>
               <span>
                 {depFormatted && retFormatted

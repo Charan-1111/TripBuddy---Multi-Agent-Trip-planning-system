@@ -26,6 +26,9 @@ class TravelIntent(BaseModel):
     children: int | None = Field(default= 0, ge= 0)
     infants: int | None = Field(default= 0, ge= 0)
     
+    rooms: int | None = Field(default=None, ge=1)
+    room_type: str | None = Field(default=None, max_length=80)
+
     currency : str | None = None
 
     cabin_class : Literal[

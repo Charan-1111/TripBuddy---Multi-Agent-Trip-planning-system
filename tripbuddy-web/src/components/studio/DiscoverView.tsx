@@ -151,7 +151,7 @@ export function DiscoverView({
           <div className="tb-hero-inner-centered">
             <span className="tb-hero-badge hero-enter-1">
               <span className="tb-hero-badge-dot" />
-              <span>TripBuddy Multi-Agent Travel Studio</span>
+              <span>Vihaarii Multi-Agent Travel Studio</span>
             </span>
             <h1 className="tb-hero-title hero-enter-2">
               Craft journeys that feel like{" "}
@@ -159,7 +159,7 @@ export function DiscoverView({
               spreadsheets.
             </h1>
             <p className="tb-hero-subtitle hero-enter-3">
-              Start with a short idea or build every detail visually — TripBuddy
+              Start with a short idea or build every detail visually — Vihaarii
               clarifies missing dates, travelers, and origin cities before
               assembling your itinerary.
             </p>
@@ -191,7 +191,7 @@ export function DiscoverView({
                   <SparkleIcon className="w-4 h-4" />
                 </span>
                 <span className="show-xs-only">Ask AI</span>
-                <span className="show-sm-up">Ask TripBuddy AI</span>
+                <span className="show-sm-up">Ask Vihaarii AI</span>
               </button>
               <button
                 type="button"
@@ -604,7 +604,7 @@ export function DiscoverView({
                       className="tb-note-toggle"
                     >
                       <SparkleIcon className="w-4 h-4" />
-                      <span>+ Add a note for TripBuddy AI (optional)</span>
+                      <span>+ Add a note for Vihaarii AI (optional)</span>
                     </button>
                   ) : (
                     <input

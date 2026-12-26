@@ -61,7 +61,7 @@ export function VerificationSidebar() {
         <div className="traveler-preview">
           <span className="traveler-avatar">TB</span>
           <span className="traveler-preview-copy">
-            <strong>Your TripBuddy profile</strong>
+            <strong>Your Vihaarii profile</strong>
             <small>Preview only · not yet saved</small>
           </span>
           <span className="traveler-preview-mark">

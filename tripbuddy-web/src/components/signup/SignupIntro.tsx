@@ -9,7 +9,7 @@ export function SignupIntro({ step = 1 }: { step?: 1 | 2 }) {
       <div className="signup-announcement">
         <span className="announcement-dot" aria-hidden="true" />
         <span>
-          {step === 1 ? "Your TripBuddy profile starts here" : "Email verified"}
+          {step === 1 ? "Your Vihaarii profile starts here" : "Email verified"}
         </span>
         <span className="announcement-separator" aria-hidden="true">
           ·
@@ -24,7 +24,7 @@ export function SignupIntro({ step = 1 }: { step?: 1 | 2 }) {
         <div>
           <h1 id="signup-title">
             {step === 1 ? (
-              <>Create your <em>TripBuddy</em> account</>
+              <>Create your <em>Vihaarii</em> account</>
             ) : (
               <>Calibrate your <em>Travel DNA</em></>
             )}
@@ -32,7 +32,7 @@ export function SignupIntro({ step = 1 }: { step?: 1 | 2 }) {
           <p>
             {step === 1
               ? "Build your traveler profile and tell us how you like to explore. We will shape every recommendation around your pace, palate, and interests."
-              : "Tell TripBuddy how you like to explore. We will shape your travel ideas around your pace, palate, and stay style. You can skip this step and personalize later."}
+              : "Tell Vihaarii how you like to explore. We will shape your travel ideas around your pace, palate, and stay style. You can skip this step and personalize later."}
           </p>
         </div>
         <div className="signup-step-note">

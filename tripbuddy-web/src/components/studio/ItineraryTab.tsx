@@ -322,7 +322,7 @@ export function ItineraryTab({
                 type="text"
                 value={refineInput}
                 onChange={(e) => setRefineInput(e.target.value)}
-                placeholder={`Ask TripBuddy AI to refine Day ${currentDay?.day ?? 1}... e.g., Add a sunset cafe`}
+                placeholder={`Ask Vihaarii AI to refine Day ${currentDay?.day ?? 1}... e.g., Add a sunset cafe`}
                 className="input-tactile flex-1 min-w-0 rounded-xl px-3.5 py-2 text-xs sm:text-sm"
               />
               <button

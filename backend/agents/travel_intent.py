@@ -34,6 +34,8 @@ Rules:
 - Conver ₹ into INR.
 - Preserve city names and explicit airport codes.
 - Do not invent airport codes.
+- Extract rooms (room count) and room_type only when explicitly requested.
+- Do not infer room counts from the number of guests.
 - Do not allocate total budget.
 - Extract flight and hotel budgets only when explicitly provided.
 - Leave unknown optional fields null.

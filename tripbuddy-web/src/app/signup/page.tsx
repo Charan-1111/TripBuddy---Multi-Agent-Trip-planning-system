@@ -5,9 +5,9 @@ import { SignupExperience } from "@/components/signup/SignupExperience";
 import styles from "./signup.module.css";
 
 export const metadata: Metadata = {
-  title: "Create your account | TripBuddy",
+  title: "Create your account | Vihaarii",
   description:
-    "Set up your TripBuddy profile and choose the travel styles that inspire your next journey.",
+    "Set up your Vihaarii profile and choose the travel styles that inspire your next journey.",
 };
 
 export default function SignupPage() {

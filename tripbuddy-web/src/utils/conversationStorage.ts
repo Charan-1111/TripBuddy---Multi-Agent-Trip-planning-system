@@ -6,8 +6,8 @@ import type {
   Trip,
 } from "../components/studio/types";
 import {
+  normalizeFlightProviderResult,
   normalizeProviderResult,
-  validateFlightStatusRecord,
   validateHotelResearchRecord,
 } from "./travelResponse";
 
@@ -99,23 +99,42 @@ export function loadConversationForScope(
       return createEmptyConversation();
     }
 
+    const rawMessages = Array.isArray(parsed.messages) ? parsed.messages : [];
+    const normalizedMessages = rawMessages.map((msg) => {
+      if (!msg || typeof msg !== "object" || msg.flightResults === undefined) {
+        return msg;
+      }
+      const normalized = normalizeFlightProviderResult(
+        msg.flightResults,
+        "aviationstack",
+      );
+      return {
+        ...msg,
+        flightResults: normalized.structured,
+        ...(normalized.legacyText && !msg.legacyFlightResultsText
+          ? { legacyFlightResultsText: normalized.legacyText }
+          : {}),
+      };
+    });
+
+    const normalizedConversationFlights = normalizeFlightProviderResult(
+      parsed.flightResults,
+      "aviationstack",
+    );
+
     const restored: TravelConversation = {
       id: parsed.id,
       threadId:
         typeof parsed.threadId === "string" && parsed.threadId.trim()
           ? parsed.threadId.trim()
           : null,
-      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      messages: normalizedMessages,
       travelIntent: parsed.travelIntent ?? null,
       missingFields: Array.isArray(parsed.missingFields)
         ? parsed.missingFields.filter((x): x is string => typeof x === "string")
         : [],
       clarificationRequired: Boolean(parsed.clarificationRequired),
-      flightResults: normalizeProviderResult(
-        parsed.flightResults,
-        validateFlightStatusRecord,
-        "aviationstack",
-      ).structured,
+      flightResults: normalizedConversationFlights.structured,
       hotelResults: normalizeProviderResult(
         parsed.hotelResults,
         validateHotelResearchRecord,
@@ -124,7 +143,7 @@ export function loadConversationForScope(
       legacyFlightResultsText:
         typeof parsed.legacyFlightResultsText === "string"
           ? parsed.legacyFlightResultsText
-          : null,
+          : normalizedConversationFlights.legacyText,
       legacyHotelResultsText:
         typeof parsed.legacyHotelResultsText === "string"
           ? parsed.legacyHotelResultsText
@@ -201,7 +220,23 @@ export function loadTripsForScope(
     const raw = store.getItem(`${TRIPS_STORAGE_PREFIX}${accountScope}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as Trip[]) : null;
+    if (!Array.isArray(parsed)) return null;
+    return (parsed as Trip[]).map((trip) => {
+      if (!trip || typeof trip !== "object" || trip.flightResults === undefined) {
+        return trip;
+      }
+      const normalized = normalizeFlightProviderResult(
+        trip.flightResults,
+        "aviationstack",
+      );
+      return {
+        ...trip,
+        flightResults: normalized.structured,
+        ...(normalized.legacyText && !trip.legacyFlightResultsText
+          ? { legacyFlightResultsText: normalized.legacyText }
+          : {}),
+      };
+    });
   } catch {
     return null;
   }

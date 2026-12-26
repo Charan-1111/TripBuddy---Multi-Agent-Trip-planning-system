@@ -8,12 +8,12 @@ type BrandProps = {
 
 export function Brand({ compact = false, homeHref = "/" }: BrandProps) {
   return (
-    <Link className="brand" href={homeHref} aria-label="TripBuddy home">
+    <Link className="brand" href={homeHref} aria-label="Vihaarii home">
       <span className="brand-mark">
         <TripBuddyMark />
       </span>
       <span className="brand-wordmark">
-        <span>Trip</span><b>Buddy</b>
+        <span>Vihaa</span><b>rii</b>
       </span>
       {!compact && <span className="brand-ai">TRAVEL STUDIO</span>}
     </Link>

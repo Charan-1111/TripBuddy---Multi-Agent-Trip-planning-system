@@ -116,16 +116,16 @@ export function Header({
         <button
           type="button"
           onClick={() => onSwitchView("discover")}
-          className="tb-brand-btn brand-logo-btn"
-          aria-label="TripBuddy Discover & Plan"
+          className="tb-brand-btn logo-wrap"
+          aria-label="Vihaarii Discover & Plan"
         >
           <div className="tb-brand-icon-box">
-            <TripBuddyLogoSvg className="brand-plane-svg w-8 h-8" />
+            <TripBuddyLogoSvg className="w-7 h-7 sm:w-8 sm:h-8" planeMotion="hover" />
           </div>
           <div>
             <div className="tb-brand-wordmark">
-              <span className="wordmark-trip">Trip</span>
-              <span className="wordmark-buddy">Buddy</span>
+              <span className="wordmark-trip">Vihaa</span>
+              <span className="wordmark-buddy">rii</span>
             </div>
             <div className="tb-brand-sub font-mono-num">AI TRAVEL STUDIO</div>
           </div>

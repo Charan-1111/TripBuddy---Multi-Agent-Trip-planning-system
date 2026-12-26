@@ -53,8 +53,8 @@ export function BuildingTripModal({
         <div className="tb-radar-wrap">
           <span className="radar-ring" aria-hidden="true" />
           <span className="radar-ring-delay" aria-hidden="true" />
-          <div className="relative w-14 h-14 rounded-2xl bg-subtle border border-warm flex items-center justify-center shadow-md">
-            <TripBuddyLogoSvg className="w-10 h-10 emblem-glide" />
+          <div className="tb-loader-emblem-box shadow-md">
+            <TripBuddyLogoSvg className="w-12 h-12" planeMotion="live" />
           </div>
         </div>
 
@@ -63,7 +63,7 @@ export function BuildingTripModal({
             {statusLabel}
           </h2>
           <p className="text-xs sm:text-sm text-secondary mt-1 mb-0">
-            Waiting for TripBuddy backend response.
+            Waiting for Vihaarii backend response.
           </p>
         </div>
 
@@ -543,7 +543,7 @@ export function PublishReviewModal({
       vibe,
       rating,
       title: title.trim(),
-      story: story.trim() || "A memorable journey curated with TripBuddy.",
+      story: story.trim() || "A memorable journey curated with Vihaarii.",
       gemName: gemName.trim(),
       gemTip: gemTip.trim(),
     });

@@ -8,9 +8,9 @@ import { requireAuthenticatedUser } from "@/lib/auth";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Account settings & security | TripBuddy",
+  title: "Account settings & security | Vihaarii",
   description:
-    "Preview TripBuddy account security, active sessions, travel profile, and privacy settings.",
+    "Preview Vihaarii account security, active sessions, travel profile, and privacy settings.",
 };
 
 export default async function AccountSettingsPage() {

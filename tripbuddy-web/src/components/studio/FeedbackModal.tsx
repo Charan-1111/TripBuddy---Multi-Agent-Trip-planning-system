@@ -273,7 +273,7 @@ export function FeedbackModal({
                   onClick={onClose}
                   className="btn-primary px-6 py-2.5 rounded-xl text-xs"
                 >
-                  Back to TripBuddy
+                  Back to Vihaarii
                 </button>
               </div>
             </div>

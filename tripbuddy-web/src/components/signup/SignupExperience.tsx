@@ -103,7 +103,7 @@ export function SignupExperience() {
         throw new Error(result.message || "Unable to save your travel profile.");
       }
 
-      updateProfile("notice", "Travel DNA saved. Your TripBuddy profile is ready.");
+      updateProfile("notice", "Travel DNA saved. Your Vihaarii profile is ready.");
       setIsSubmitted(true);
       router.replace("/traveler-home");
     } catch (error) {
@@ -276,7 +276,7 @@ export function SignupExperience() {
             profile={profile}
           />
         )}
-        <aside className="signup-sidebar" aria-label="TripBuddy profile preview">
+        <aside className="signup-sidebar" aria-label="Vihaarii profile preview">
           <WelcomePassCard />
           <PersonalizationPreview
             pace={profile.pace}

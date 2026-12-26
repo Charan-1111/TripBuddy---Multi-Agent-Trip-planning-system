@@ -140,7 +140,7 @@ export function SignInCard() {
           </div>
 
           <button className="submit-button" disabled={isSubmitting} type="submit">
-            <span>{isSubmitting ? "Signing in..." : "Sign in to TripBuddy"}</span>
+            <span>{isSubmitting ? "Signing in..." : "Sign in to Vihaarii"}</span>
             <Icon name="arrow-right" />
           </button>
         </form>
@@ -159,7 +159,7 @@ export function SignInCard() {
           <Link href="/signup">Create account</Link>
         </div>
 
-        <div className="trust-row" aria-label="TripBuddy benefits">
+        <div className="trust-row" aria-label="Vihaarii benefits">
           <span>
             <Icon name="shield" />
             Your plans in one place

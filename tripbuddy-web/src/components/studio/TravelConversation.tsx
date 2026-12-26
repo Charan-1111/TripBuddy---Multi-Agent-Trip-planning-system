@@ -121,7 +121,7 @@ export function TravelConversation({
           {/* Welcome Guidance */}
           <div className="tb-chat-row">
             <div className="tb-chat-avatar">
-              <TripBuddyLogoSvg className="w-6 h-6" />
+              <TripBuddyLogoSvg className="w-6 h-6" planeMotion="static" />
             </div>
             <div className="flex-1 min-w-0 space-y-3">
               <div className="tb-chat-bubble">

@@ -49,7 +49,7 @@ export function BriefTab({ trip, onCopyMarkdown }: BriefTabProps) {
           emptyFallback={
             <p className="text-muted">
               No full AI brief available for this trip yet. Generate a trip via
-              TripBuddy AI or load the sample 7-Day Delhi response to view the
+              Vihaarii AI or load the sample 7-Day Delhi response to view the
               complete multi-agent dossier.
             </p>
           }
