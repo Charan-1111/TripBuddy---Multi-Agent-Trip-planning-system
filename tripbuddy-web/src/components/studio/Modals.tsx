@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   CurrencyCode,
   ExpenseItem,
@@ -17,6 +17,11 @@ import {
   formatMoney,
   getCurrencySymbol,
 } from "./data";
+import {
+  getTripCityCenter,
+  searchPhotonPlaces,
+  type PhotonSuggestion,
+} from "../../utils/mapGeo";
 import { redactSensitiveData } from "../../utils/conversationStorage";
 import { CheckIcon, CloseIcon, LogOutIcon, TripBuddyLogoSvg } from "./Artwork";
 
@@ -104,11 +109,13 @@ export function BuildingTripModal({
 
 export function AddStopModal({
   dayNumber,
+  destination,
   currency,
   onClose,
   onSubmit,
 }: {
   dayNumber: number;
+  destination?: string;
   currency: CurrencyCode;
   onClose: () => void;
   onSubmit: (data: {
@@ -118,6 +125,9 @@ export function AddStopModal({
     time: string;
     costInr: number;
     tip: string;
+    lat?: number;
+    lng?: number;
+    resolvedName?: string;
   }) => void;
 }) {
   const [title, setTitle] = useState("");
@@ -126,6 +136,61 @@ export function AddStopModal({
   const [time, setTime] = useState("16:00");
   const [amount, setAmount] = useState("800");
   const [tip, setTip] = useState("");
+  const [lockedCoords, setLockedCoords] = useState<{
+    lat: number;
+    lng: number;
+    resolvedName: string;
+  } | null>(null);
+  const [suggestions, setSuggestions] = useState<PhotonSuggestion[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  useEffect(() => {
+    const trimmed = title.trim();
+    if (trimmed.length < 3 || lockedCoords?.resolvedName === trimmed) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      setSearching(true);
+      const biasCenter = getTripCityCenter(
+        destination
+          ? { destination, locationLabel: destination, title: destination, days: [] }
+          : null,
+      );
+      void searchPhotonPlaces(trimmed, biasCenter, controller.signal)
+        .then((items) => {
+          if (!controller.signal.aborted) {
+            setSuggestions(items);
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearching(false);
+        });
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [title, destination, lockedCoords]);
+
+  const visibleSuggestions =
+    title.trim().length >= 3 && !lockedCoords ? suggestions : [];
+  const isSearching =
+    searching && title.trim().length >= 3 && !lockedCoords;
+
+  function handleSelectSuggestion(item: PhotonSuggestion) {
+    setTitle(item.name);
+    if (item.area) setNeighborhood(item.area);
+    setLockedCoords({
+      lat: item.lat,
+      lng: item.lng,
+      resolvedName: item.name,
+    });
+    setSuggestions([]);
+    setSearching(false);
+  }
 
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -139,6 +204,13 @@ export function AddStopModal({
       time: time.trim() || "16:00",
       costInr,
       tip: tip.trim() || "Added to your custom route.",
+      ...(lockedCoords
+        ? {
+            lat: lockedCoords.lat,
+            lng: lockedCoords.lng,
+            resolvedName: lockedCoords.resolvedName,
+          }
+        : {}),
     });
   }
 
@@ -160,16 +232,51 @@ export function AddStopModal({
         </div>
 
         <form onSubmit={handleSave} className="space-y-3.5">
-          <div>
-            <label className="block text-xs font-bold mb-1">Place or Activity Title</label>
+          <div className="relative">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label className="block text-xs font-bold">Place or Activity Title</label>
+              {lockedCoords ? (
+                <span className="text-10 font-mono-num font-bold px-2 py-0.5 rounded-full bg-teal-soft">
+                  ✓ Coordinates locked
+                </span>
+              ) : isSearching ? (
+                <span className="text-10 font-mono-num text-muted">Searching places…</span>
+              ) : null}
+            </div>
             <input
               type="text"
               required
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Sunset Kayak Tour"
+              onChange={(e) => {
+                const nextTitle = e.target.value;
+                setTitle(nextTitle);
+                if (lockedCoords) setLockedCoords(null);
+                if (nextTitle.trim().length < 3) {
+                  setSuggestions([]);
+                  setSearching(false);
+                }
+              }}
+              placeholder="e.g., India Gate, Anjuna Beach, Arashiyama..."
+              autoComplete="off"
               className="input-tactile w-full rounded-xl px-3.5 py-2.5 text-sm"
             />
+            {visibleSuggestions.length > 0 && (
+              <div className="geo-suggest-list" role="listbox" aria-label="Place suggestions">
+                {visibleSuggestions.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleSelectSuggestion(item)}
+                    className="w-full text-left px-3 py-2 rounded-xl bg-transparent border-0 hover:bg-subtle transition flex flex-col gap-0.5"
+                  >
+                    <span className="text-xs font-bold text-primary truncate">{item.name}</span>
+                    {item.area && (
+                      <span className="text-11 text-muted truncate">{item.area}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">

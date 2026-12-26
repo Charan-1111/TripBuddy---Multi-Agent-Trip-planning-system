@@ -42,6 +42,8 @@ import {
   saveCurrencyPreference,
   saveTripsForScope,
 } from "../../utils/conversationStorage";
+import { attachCoordsToStop, type GeoCacheHit } from "../../utils/mapGeo";
+import { optimizeDayStops } from "../../utils/mapRouting";
 import {
   buildBuilderPrompt,
   type ClarificationFormValues,
@@ -823,18 +825,21 @@ function TripBuddyStudioWorkspace({
               ...d,
               stops: [
                 ...d.stops,
-                {
-                  id: stopId,
-                  time: "16:30",
-                  category: gem.category,
-                  neighborhood: gem.location,
-                  title: gem.name,
-                  tip: gem.tip,
-                  costInr: gem.costInr,
-                  booked: false,
-                  x: 30 + ((d.stops.length * 19) % 52),
-                  y: 34 + ((d.stops.length * 17) % 42),
-                },
+                attachCoordsToStop(
+                  {
+                    id: stopId,
+                    time: "16:30",
+                    category: gem.category,
+                    neighborhood: gem.location,
+                    title: gem.name,
+                    tip: gem.tip,
+                    costInr: gem.costInr,
+                    booked: false,
+                    x: 30 + ((d.stops.length * 19) % 52),
+                    y: 34 + ((d.stops.length * 17) % 42),
+                  },
+                  trip,
+                ),
               ],
             }
           : d,
@@ -858,18 +863,21 @@ function TripBuddyStudioWorkspace({
         day: nextNum,
         title: `${trip.destination} Day ${nextNum}`,
         stops: [
-          {
-            id: `d${nextNum}-s1-${Date.now()}`,
-            time: "10:00",
-            category: "Sightseeing",
-            neighborhood: `${trip.destination} Center`,
-            title: `Morning Exploration in ${trip.destination}`,
-            tip: "Flexible slow morning to discover local cafés.",
-            costInr: null,
-            booked: false,
-            x: 42,
-            y: 48,
-          },
+          attachCoordsToStop(
+            {
+              id: `d${nextNum}-s1-${Date.now()}`,
+              time: "10:00",
+              category: "Sightseeing",
+              neighborhood: `${trip.destination} Center`,
+              title: `Morning Exploration in ${trip.destination}`,
+              tip: "Flexible slow morning to discover local cafés.",
+              costInr: null,
+              booked: false,
+              x: 42,
+              y: 48,
+            },
+            trip,
+          ),
         ],
       };
       return { ...trip, days: [...trip.days, newDay] };
@@ -956,6 +964,9 @@ function TripBuddyStudioWorkspace({
     time: string;
     costInr: number;
     tip: string;
+    lat?: number;
+    lng?: number;
+    resolvedName?: string;
   }) {
     const dayIdx = activeDayIndex;
     const newStopId = `custom-${Date.now()}`;
@@ -967,13 +978,16 @@ function TripBuddyStudioWorkspace({
               ...d,
               stops: [
                 ...d.stops,
-                {
-                  id: newStopId,
-                  ...data,
-                  booked: false,
-                  x: 28 + ((d.stops.length * 21) % 54),
-                  y: 32 + ((d.stops.length * 19) % 44),
-                },
+                attachCoordsToStop(
+                  {
+                    id: newStopId,
+                    ...data,
+                    booked: false,
+                    x: 28 + ((d.stops.length * 21) % 54),
+                    y: 32 + ((d.stops.length * 19) % 44),
+                  },
+                  trip,
+                ),
               ],
             }
           : d,
@@ -983,6 +997,50 @@ function TripBuddyStudioWorkspace({
     setShowAddStopModal(false);
     addToast(`Added "${data.title}" to Day ${dayIdx + 1}`);
   }
+
+  function handleOptimizeDayRoute(dayIdx: number) {
+    const targetDay = activeTrip.days[dayIdx];
+    if (!targetDay) return;
+    const { stops: reordered, savedKm } = optimizeDayStops(targetDay.stops);
+    updateActiveTrip((trip) => ({
+      ...trip,
+      days: trip.days.map((d, idx) =>
+        idx === dayIdx ? { ...d, stops: reordered } : d,
+      ),
+    }));
+    addToast(
+      savedKm > 0
+        ? `Route optimized — saved ~${savedKm} km`
+        : "Route order is already optimal",
+    );
+  }
+
+  const handleMergeStopCoords = useCallback(
+    (tripId: string, coordsByStopId: Record<string, GeoCacheHit>) => {
+      setTrips((prev) =>
+        prev.map((trip) => {
+          if (trip.id !== tripId) return trip;
+          let changed = false;
+          const nextDays = trip.days.map((day) => ({
+            ...day,
+            stops: day.stops.map((stop) => {
+              const hit = coordsByStopId[stop.id];
+              if (!hit) return stop;
+              changed = true;
+              return {
+                ...stop,
+                lat: hit.lat,
+                lng: hit.lng,
+                resolvedName: hit.resolvedName || stop.resolvedName,
+              };
+            }),
+          }));
+          return changed ? { ...trip, days: nextDays } : trip;
+        }),
+      );
+    },
+    [],
+  );
 
   function handleToggleStopBooked(dayIdx: number, stopId: string) {
     const currentStop = activeTrip.days[dayIdx]?.stops.find(
@@ -1232,18 +1290,21 @@ function TripBuddyStudioWorkspace({
               ...d,
               stops: [
                 ...d.stops,
-                {
-                  id: `place-${Date.now()}`,
-                  time: "16:00",
-                  category: place.category,
-                  neighborhood: place.neighborhood,
-                  title: place.name,
-                  tip: place.tip,
-                  costInr: place.costInr,
-                  booked: false,
-                  x: 34 + ((d.stops.length * 19) % 48),
-                  y: 36 + ((d.stops.length * 17) % 42),
-                },
+                attachCoordsToStop(
+                  {
+                    id: `place-${Date.now()}`,
+                    time: "16:00",
+                    category: place.category,
+                    neighborhood: place.neighborhood,
+                    title: place.name,
+                    tip: place.tip,
+                    costInr: place.costInr,
+                    booked: false,
+                    x: 34 + ((d.stops.length * 19) % 48),
+                    y: 36 + ((d.stops.length * 17) % 42),
+                  },
+                  trip,
+                ),
               ],
             }
           : d,
@@ -1413,6 +1474,8 @@ function TripBuddyStudioWorkspace({
             onMoveStop={handleMoveStop}
             onDeleteStop={handleDeleteStop}
             onToggleRecommendation={handleToggleRecommendation}
+            onOptimizeDay={handleOptimizeDayRoute}
+            onMergeStopCoords={handleMergeStopCoords}
             onOpenFlightDrawer={() => setShowFlightDrawer(true)}
             onOpenStayDrawer={() => setShowStayDrawer(true)}
             onSelectStay={handleSelectStay}
@@ -1552,6 +1615,7 @@ function TripBuddyStudioWorkspace({
       {showAddStopModal && (
         <AddStopModal
           dayNumber={activeTrip.days[activeDayIndex]?.day ?? 1}
+          destination={activeTrip.destination}
           currency={currency}
           onClose={() => setShowAddStopModal(false)}
           onSubmit={handleAddCustomStop}

@@ -78,6 +78,10 @@ export interface TravelApiActivity {
   name: string;
   location: string;
   estimated_cost?: number | string | null;
+  lat?: number | null;
+  lng?: number | null;
+  resolved_name?: string | null;
+  is_hotel_anchor?: boolean;
 }
 
 export interface TravelApiDay {
@@ -246,10 +250,14 @@ export interface StopItem {
   tip: string;
   costInr: number | null;
   booked: boolean;
-  /** Normalized map coordinates (0..100) for Interactive Route Map */
+  /** Normalized map coordinates (0..100) for fallback layout */
   x: number;
   y: number;
   travelMinutesToNext?: number;
+  lat?: number;
+  lng?: number;
+  resolvedName?: string;
+  isHotelAnchor?: boolean;
 }
 
 export interface DayPlan {

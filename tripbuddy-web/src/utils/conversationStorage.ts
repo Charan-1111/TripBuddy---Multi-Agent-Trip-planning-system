@@ -10,6 +10,7 @@ import {
   normalizeProviderResult,
   validateHotelResearchRecord,
 } from "./travelResponse";
+import { attachCoordsToTrip } from "./mapGeo";
 
 const CONVERSATION_STORAGE_PREFIX = "tripbuddy_conv_v2:";
 const TRIPS_STORAGE_PREFIX = "tripbuddy_trips_v2:";
@@ -222,20 +223,26 @@ export function loadTripsForScope(
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return null;
     return (parsed as Trip[]).map((trip) => {
-      if (!trip || typeof trip !== "object" || trip.flightResults === undefined) {
+      if (!trip || typeof trip !== "object") {
         return trip;
       }
-      const normalized = normalizeFlightProviderResult(
-        trip.flightResults,
-        "aviationstack",
-      );
-      return {
-        ...trip,
-        flightResults: normalized.structured,
-        ...(normalized.legacyText && !trip.legacyFlightResultsText
-          ? { legacyFlightResultsText: normalized.legacyText }
-          : {}),
-      };
+      const withFlights =
+        trip.flightResults !== undefined
+          ? (() => {
+              const normalized = normalizeFlightProviderResult(
+                trip.flightResults,
+                "aviationstack",
+              );
+              return {
+                ...trip,
+                flightResults: normalized.structured,
+                ...(normalized.legacyText && !trip.legacyFlightResultsText
+                  ? { legacyFlightResultsText: normalized.legacyText }
+                  : {}),
+              };
+            })()
+          : trip;
+      return attachCoordsToTrip(withFlights);
     });
   } catch {
     return null;
