@@ -22,6 +22,7 @@ import type {
   TripType,
 } from "../components/studio/types";
 import { DEFAULT_FLIGHT_CAPABILITIES } from "./flightCapabilities";
+import { attachCoordsToTrip } from "./mapGeo";
 import { formatDateOnly, parseDecimalValue } from "./travelIntent";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -105,11 +106,27 @@ function validateActivity(raw: unknown): TravelApiActivity | null {
             ? raw.estimated_cost
             : null,
         );
+  const latNum =
+    raw.lat !== null && raw.lat !== undefined && raw.lat !== ""
+      ? Number(raw.lat)
+      : NaN;
+  const lngNum =
+    raw.lng !== null && raw.lng !== undefined && raw.lng !== ""
+      ? Number(raw.lng)
+      : NaN;
+
   return {
     time: typeof raw.time === "string" ? raw.time : "",
     name: raw.name.trim(),
     location: typeof raw.location === "string" ? raw.location.trim() : "",
     estimated_cost: estCost,
+    ...(Number.isFinite(latNum) && Number.isFinite(lngNum)
+      ? { lat: latNum, lng: lngNum }
+      : {}),
+    ...(typeof raw.resolved_name === "string" && raw.resolved_name.trim()
+      ? { resolved_name: raw.resolved_name.trim() }
+      : {}),
+    ...(raw.is_hotel_anchor === true ? { is_hotel_anchor: true } : {}),
   };
 }
 
@@ -872,6 +889,9 @@ export function hydrateTripFromBackend(
           (aIdx % 2 === 0 ? 0.25 : 0.72) * 52 +
           Math.cos(aIdx + dIdx) * 6,
       );
+      const rawLat = a.lat !== null && a.lat !== undefined ? Number(a.lat) : NaN;
+      const rawLng = a.lng !== null && a.lng !== undefined ? Number(a.lng) : NaN;
+      const hasBackendCoords = Number.isFinite(rawLat) && Number.isFinite(rawLng);
       return {
         id: `api-${data.thread_id}-d${d.day}-s${aIdx}`,
         time: a.time || "TBD",
@@ -890,6 +910,11 @@ export function hydrateTripFromBackend(
         y: Math.max(16, Math.min(84, y)),
         travelMinutesToNext:
           aIdx < d.activities.length - 1 ? 15 : undefined,
+        ...(hasBackendCoords ? { lat: rawLat, lng: rawLng } : {}),
+        ...(typeof a.resolved_name === "string" && a.resolved_name.trim()
+          ? { resolvedName: a.resolved_name.trim() }
+          : {}),
+        ...(a.is_hotel_anchor ? { isHotelAnchor: true } : {}),
       };
     }),
   }));
@@ -912,7 +937,7 @@ export function hydrateTripFromBackend(
     vibes.push("Non-stop");
   }
 
-  return {
+  const base: Trip = {
     id: existingTrip?.id ?? `trip-${data.thread_id}`,
     destination: shortDestination,
     locationLabel: destinationLabel,
@@ -953,6 +978,8 @@ export function hydrateTripFromBackend(
       done: false,
     })),
   };
+
+  return attachCoordsToTrip(base);
 }
 
 export function classifyTravelResponse(

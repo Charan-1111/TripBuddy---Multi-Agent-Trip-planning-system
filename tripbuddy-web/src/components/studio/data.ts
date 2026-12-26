@@ -1774,7 +1774,7 @@ export function buildTripForDestination(params: {
   const stayDeposit = (selectedStay.pricePerNightInr ?? 0) * nights;
   const participantIds = squad.map((m) => m.id);
 
-  return {
+  const builtTrip: Trip = {
     id: tripKey,
     destination: matchedKey ?? destInput,
     locationLabel: template.locationLabel,
@@ -1876,6 +1876,8 @@ export function buildTripForDestination(params: {
     ],
     settledKeys: [],
   };
+
+  return attachCoordsToTrip(builtTrip);
 }
 
 export function createInitialTrips(): Trip[] {
@@ -2084,49 +2086,55 @@ export function createRefinedStop(query: string, destination: string, index: num
   const posX = 28 + ((index * 23) % 52);
   const posY = 30 + ((index * 19) % 44);
 
-  if (lower.includes("sunset")) {
-    return {
-      id: `stop-ref-${Date.now()}`,
-      time: "17:45",
-      category: "Sightseeing",
-      neighborhood: `${destination} Ridge`,
-      title: "Hidden Sunset Ridge Overlook",
-      tip: "Arrive 25 mins before sunset for unobstructed golden-hour views.",
-      costInr: 400,
-      booked: false,
-      x: posX,
-      y: posY,
-    };
-  }
-  if (lower.includes("food") || lower.includes("coffee") || lower.includes("cafe")) {
-    return {
-      id: `stop-ref-${Date.now()}`,
-      time: "15:30",
-      category: "Food",
-      neighborhood: "Old Quarter",
-      title: `Artisan Coffee & Local Tasting House`,
-      tip: "Try the house single-origin pour-over and seasonal pastry.",
-      costInr: 1200,
-      booked: false,
-      x: posX,
-      y: posY,
-    };
-  }
-  return {
-    id: `stop-ref-${Date.now()}`,
-    time: "16:00",
-    category: "Culture",
-    neighborhood: `${destination} Center`,
-    title: query.trim().length > 3 ? query.trim() : `${destination} Local Gem`,
-    tip: "Curated by Vihaarii AI based on your schedule flow.",
-    costInr: 1000,
-    booked: false,
-    x: posX,
-    y: posY,
-  };
+  const rawStop: StopItem = lower.includes("sunset")
+    ? {
+        id: `stop-ref-${Date.now()}`,
+        time: "17:45",
+        category: "Sightseeing",
+        neighborhood: `${destination} Ridge`,
+        title: "Hidden Sunset Ridge Overlook",
+        tip: "Arrive 25 mins before sunset for unobstructed golden-hour views.",
+        costInr: 400,
+        booked: false,
+        x: posX,
+        y: posY,
+      }
+    : lower.includes("food") || lower.includes("coffee") || lower.includes("cafe")
+      ? {
+          id: `stop-ref-${Date.now()}`,
+          time: "15:30",
+          category: "Food",
+          neighborhood: "Old Quarter",
+          title: `Artisan Coffee & Local Tasting House`,
+          tip: "Try the house single-origin pour-over and seasonal pastry.",
+          costInr: 1200,
+          booked: false,
+          x: posX,
+          y: posY,
+        }
+      : {
+          id: `stop-ref-${Date.now()}`,
+          time: "16:00",
+          category: "Culture",
+          neighborhood: `${destination} Center`,
+          title: query.trim().length > 3 ? query.trim() : `${destination} Local Gem`,
+          tip: "Curated by Vihaarii AI based on your schedule flow.",
+          costInr: 1000,
+          booked: false,
+          x: posX,
+          y: posY,
+        };
+
+  return attachCoordsToStop(rawStop, {
+    destination,
+    locationLabel: destination,
+    title: destination,
+    days: [],
+  });
 }
 
 import { hydrateTripFromBackend } from "../../utils/travelResponse";
+import { attachCoordsToStop, attachCoordsToTrip } from "../../utils/mapGeo";
 
 export function createSampleDelhiTrip(): Trip {
   const trip = hydrateTripFromBackend(SAMPLE_DELHI_API_RESPONSE);

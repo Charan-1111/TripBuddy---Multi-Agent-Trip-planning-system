@@ -1,9 +1,50 @@
 "use client";
 
-import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CurrencyCode, StopItem, Trip } from "./types";
 import { formatMoney } from "./data";
-import { InteractiveRouteMap, SparkleIcon, TrashIcon } from "./Artwork";
+import {
+  hasValidCoords,
+  loadGeoCache,
+  looksLikeHotelAnchor,
+  resolveMissingCoordsAsync,
+  type GeoCacheHit,
+  type GeoCacheMap,
+} from "../../utils/mapGeo";
+import {
+  buildGoogleMapsLegUrl,
+  estimateDayRouteSync,
+  fetchOsrmRouteForDay,
+  formatDurationShort,
+  getLegCacheKey,
+  type RouteCacheMap,
+} from "../../utils/mapRouting";
+import {
+  BedAnchorIcon,
+  CarIcon,
+  ExternalLinkIcon,
+  SparkleIcon,
+  TrashIcon,
+  WalkIcon,
+} from "./Artwork";
+
+const RouteMap = dynamic(() => import("./RouteMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="card-tactile rounded-3xl overflow-hidden tb-map-card">
+      <div className="tb-map-header">
+        <span className="font-bold text-sm text-primary">Interactive Route Map</span>
+        <span className="text-xs font-mono-num text-muted">Loading…</span>
+      </div>
+      <div className="vh-map-shell">
+        <div className="vh-map-canvas flex items-center justify-center text-xs text-muted">
+          Preparing map engine…
+        </div>
+      </div>
+    </div>
+  ),
+});
 
 interface ItineraryTabProps {
   trip: Trip;
@@ -19,6 +60,11 @@ interface ItineraryTabProps {
   onMoveStop: (dayIndex: number, stopId: string, dir: -1 | 1) => void;
   onDeleteStop: (dayIndex: number, stopId: string) => void;
   onToggleRecommendation: (recId: string) => void;
+  onOptimizeDay: (dayIndex: number) => void;
+  onMergeStopCoords: (
+    tripId: string,
+    coordsByStopId: Record<string, GeoCacheHit>,
+  ) => void;
   currency: CurrencyCode;
 }
 
@@ -36,15 +82,100 @@ export function ItineraryTab({
   onMoveStop,
   onDeleteStop,
   onToggleRecommendation,
+  onOptimizeDay,
+  onMergeStopCoords,
   currency,
 }: ItineraryTabProps) {
   const [refineInput, setRefineInput] = useState("");
   const [mobileView, setMobileView] = useState<"timeline" | "map">("timeline");
+  const [routeCache, setRouteCache] = useState<RouteCacheMap>({});
+  const [focusNonce, setFocusNonce] = useState(0);
+
   const dayPillRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const stopCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const geoCacheRef = useRef<GeoCacheMap | null>(null);
+  const lastClickedFromCardRef = useRef<string | null>(null);
+
   const currentDay = trip.days[activeDayIndex] ?? trip.days[0];
-  const stops: StopItem[] = currentDay?.stops ?? [];
+  const stops: StopItem[] = useMemo(() => currentDay?.stops ?? [], [currentDay]);
   const recs = trip.recommendations ?? [];
   const readyCount = recs.filter((r) => r.done).length;
+  const legKey = useMemo(() => getLegCacheKey(currentDay), [currentDay]);
+
+  const activeDayRoute = useMemo(
+    () => estimateDayRouteSync(currentDay, routeCache),
+    [currentDay, routeCache],
+  );
+
+  // Fetch OSRM driving route + leg timings when active day coordinates change
+  useEffect(() => {
+    if (!currentDay || !legKey || routeCache[legKey]) return;
+    const controller = new AbortController();
+    let active = true;
+
+    void fetchOsrmRouteForDay(currentDay, controller.signal).then((res) => {
+      if (!active || !res) return;
+      setRouteCache((prev) => ({
+        ...prev,
+        [res.key]: res,
+      }));
+    });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [currentDay, legKey, routeCache]);
+
+  // Background Photon geocoding for any unmapped non-vague stops
+  const unmappedSignature = useMemo(
+    () =>
+      trip.days
+        .flatMap((d) =>
+          d.stops.filter((s) => !hasValidCoords(s)).map((s) => s.id),
+        )
+        .join(","),
+    [trip.days],
+  );
+
+  useEffect(() => {
+    if (!unmappedSignature) return;
+    const controller = new AbortController();
+    if (geoCacheRef.current === null) {
+      geoCacheRef.current = loadGeoCache();
+    }
+
+    void resolveMissingCoordsAsync(
+      trip,
+      geoCacheRef.current,
+      controller.signal,
+    ).then(({ resolvedByStopId, geoCache }) => {
+      geoCacheRef.current = geoCache;
+      if (
+        !controller.signal.aborted &&
+        Object.keys(resolvedByStopId).length > 0
+      ) {
+        onMergeStopCoords(trip.id, resolvedByStopId);
+      }
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [trip, unmappedSignature, onMergeStopCoords]);
+
+  // Scroll timeline card into view when a stop is chosen from a map pin click
+  useEffect(() => {
+    if (!selectedStopId) return;
+    if (lastClickedFromCardRef.current === selectedStopId) {
+      lastClickedFromCardRef.current = null;
+      return;
+    }
+    stopCardRefs.current[selectedStopId]?.scrollIntoView?.({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  }, [selectedStopId]);
 
   function handleDayClick(idx: number) {
     onSelectDay(idx);
@@ -53,6 +184,12 @@ export function ItineraryTab({
       inline: "center",
       block: "nearest",
     });
+  }
+
+  function handleStopCardClick(stopId: string) {
+    lastClickedFromCardRef.current = stopId;
+    onSelectStop(stopId);
+    setFocusNonce((n) => n + 1);
   }
 
   function submitRefine() {
@@ -141,12 +278,12 @@ export function ItineraryTab({
         </button>
       </div>
 
-      {/* Stops List + Interactive Route Map */}
+      {/* Stops List + Interactive Dual-Engine Route Map */}
       <div className="tb-itinerary-grid">
         <div
           className={`tb-itin-timeline-col space-y-4 ${mobileView !== "timeline" ? "is-mobile-hidden" : ""}`}
         >
-          <div key={activeDayIndex} className="space-y-3 tb-day-enter">
+          <div key={activeDayIndex} className="tb-day-enter">
             {stops.length === 0 ? (
               <div className="card-tactile rounded-2xl p-6 text-center text-sm text-secondary">
                 No stops scheduled for Day {currentDay?.day}. Use{" "}
@@ -155,96 +292,166 @@ export function ItineraryTab({
             ) : (
               stops.map((stop, idx) => {
                 const isSelected = (selectedStopId || stops[0]?.id) === stop.id;
+                const mapped = hasValidCoords(stop);
+                const isHotel = looksLikeHotelAnchor(stop);
+                const nextStop = stops[idx + 1];
+                const leg =
+                  nextStop &&
+                  activeDayRoute.legs.find(
+                    (l) => l.fromStopId === stop.id && l.toStopId === nextStop.id,
+                  );
+                const legMapsUrl =
+                  nextStop && leg && !leg.samePlace
+                    ? buildGoogleMapsLegUrl(stop, nextStop, leg.mode)
+                    : null;
+
                 return (
-                  <div
-                    key={stop.id}
-                    onClick={() => onSelectStop(stop.id)}
-                    className={`card-tactile tb-stop-card ${isSelected ? "is-selected" : ""}`}
-                  >
-                    <div className="flex items-start gap-3 min-w-0">
-                      <span
-                        className={`tb-stop-num font-mono-num ${isSelected ? "is-selected" : ""}`}
-                      >
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-mono-num font-bold text-accent">
-                            {stop.time}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-teal-soft font-bold text-10">
-                            {stop.category}
-                          </span>
-                          <span className="text-muted">{stop.neighborhood}</span>
+                  <div key={stop.id}>
+                    <div
+                      ref={(el) => {
+                        stopCardRefs.current[stop.id] = el;
+                      }}
+                      onClick={() => handleStopCardClick(stop.id)}
+                      onMouseEnter={() => {
+                        lastClickedFromCardRef.current = stop.id;
+                        onSelectStop(stop.id);
+                      }}
+                      className={`card-tactile tb-stop-card ${isSelected ? "is-selected" : ""}`}
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <span
+                          className={`tb-stop-num font-mono-num ${isSelected ? "is-selected" : ""}`}
+                        >
+                          {isHotel ? <BedAnchorIcon className="w-3.5 h-3.5 text-teal" /> : idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-mono-num font-bold text-accent">
+                              {stop.time}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-teal-soft font-bold text-10">
+                              {stop.category}
+                            </span>
+                            <span className="text-muted">{stop.neighborhood}</span>
+                            {!mapped && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-soft font-bold text-10">
+                                Unmapped
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="font-bold text-sm sm:text-base text-primary mt-1 mb-0">
+                            {stop.title}
+                          </h3>
+                          <p className="text-xs text-secondary mt-1 mb-0">
+                            💡 {stop.tip}
+                          </p>
                         </div>
-                        <h3 className="font-bold text-sm sm:text-base text-primary mt-1 mb-0">
-                          {stop.title}
-                        </h3>
-                        <p className="text-xs text-secondary mt-1 mb-0">
-                          💡 {stop.tip}
-                        </p>
+                      </div>
+
+                      <div className="flex flex-col items-end gap-2 shrink-0">
+                        <span className="font-mono-num font-bold text-xs sm:text-sm text-primary">
+                          {stop.costInr === null
+                            ? "Est. unknown"
+                            : stop.costInr === 0
+                              ? "Free"
+                              : formatMoney(stop.costInr, currency)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleStopBooked(activeDayIndex, stop.id);
+                          }}
+                          className={`tb-booked-pill ${stop.booked ? "is-booked" : ""}`}
+                        >
+                          {stop.booked ? "✓ Booked" : "Book"}
+                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onMoveStop(activeDayIndex, stop.id, -1);
+                            }}
+                            className="tb-icon-mini-btn"
+                            aria-label="Move stop up"
+                            title="Move up"
+                          >
+                            ⌃
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === stops.length - 1}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onMoveStop(activeDayIndex, stop.id, 1);
+                            }}
+                            className="tb-icon-mini-btn"
+                            aria-label="Move stop down"
+                            title="Move down"
+                          >
+                            ⌄
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteStop(activeDayIndex, stop.id);
+                            }}
+                            className="tb-icon-mini-btn hover:text-red-500"
+                            aria-label="Delete stop"
+                            title="Delete stop"
+                          >
+                            <TrashIcon className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex flex-col items-end gap-2 shrink-0">
-                      <span className="font-mono-num font-bold text-xs sm:text-sm text-primary">
-                        {stop.costInr === null
-                          ? "Est. unknown"
-                          : stop.costInr === 0
-                            ? "Free"
-                            : formatMoney(stop.costInr, currency)}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onToggleStopBooked(activeDayIndex, stop.id);
-                        }}
-                        className={`tb-booked-pill ${stop.booked ? "is-booked" : ""}`}
-                      >
-                        {stop.booked ? "✓ Booked" : "Book"}
-                      </button>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          disabled={idx === 0}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onMoveStop(activeDayIndex, stop.id, -1);
-                          }}
-                          className="tb-icon-mini-btn"
-                          aria-label="Move stop up"
-                          title="Move up"
-                        >
-                          ⌃
-                        </button>
-                        <button
-                          type="button"
-                          disabled={idx === stops.length - 1}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onMoveStop(activeDayIndex, stop.id, 1);
-                          }}
-                          className="tb-icon-mini-btn"
-                          aria-label="Move stop down"
-                          title="Move down"
-                        >
-                          ⌄
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onDeleteStop(activeDayIndex, stop.id);
-                          }}
-                          className="tb-icon-mini-btn hover:text-red-500"
-                          aria-label="Delete stop"
-                          title="Delete stop"
-                        >
-                          <TrashIcon className="w-3.5 h-3.5" />
-                        </button>
+                    {/* Timeline Route Leg Connector */}
+                    {nextStop && (
+                      <div className="route-leg-connector">
+                        <span className="route-leg-stem" aria-hidden="true" />
+                        {leg ? (
+                          leg.samePlace ? (
+                            <div className="inline-flex items-center gap-1.5 text-11 font-medium text-teal bg-surface px-2.5 py-0.5 rounded-full border border-warm relative">
+                              <BedAnchorIcon className="w-3.5 h-3.5" />
+                              <span>Same stay location</span>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="inline-flex items-center gap-1.5 text-11 font-mono-num text-secondary bg-surface px-2.5 py-0.5 rounded-full border border-warm relative">
+                                {leg.mode === "walking" ? (
+                                  <WalkIcon className="w-3.5 h-3.5 text-teal" />
+                                ) : (
+                                  <CarIcon className="w-3.5 h-3.5 text-accent" />
+                                )}
+                                <span className="font-bold text-primary">
+                                  {formatDurationShort(leg.durationMinutes)}
+                                </span>
+                                <span className="text-muted">· {leg.distanceKm} km</span>
+                              </div>
+                              {legMapsUrl && (
+                                <a
+                                  href={legMapsUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-11 font-bold text-accent hover:underline inline-flex items-center gap-1 shrink-0"
+                                >
+                                  <span>Directions</span>
+                                  <ExternalLinkIcon className="w-3 h-3" />
+                                </a>
+                              )}
+                            </>
+                          )
+                        ) : (
+                          <div className="text-11 text-muted bg-surface px-2.5 py-0.5 rounded-full border border-warm relative">
+                            Next stop
+                          </div>
+                        )}
                       </div>
-                    </div>
+                    )}
                   </div>
                 );
               })
@@ -338,13 +545,16 @@ export function ItineraryTab({
         <div
           className={`tb-itin-map-col ${mobileView !== "map" ? "is-mobile-hidden" : ""}`}
         >
-          <InteractiveRouteMap
-            dayNumber={currentDay?.day ?? 1}
-            destination={trip.destination}
-            stops={stops}
+          <RouteMap
+            trip={trip}
+            activeDayIndex={activeDayIndex}
             selectedStopId={selectedStopId || stops[0]?.id || ""}
-            onSelectStop={onSelectStop}
             currency={currency}
+            routeCache={routeCache}
+            focusNonce={focusNonce}
+            onSelectStop={onSelectStop}
+            onSelectDay={handleDayClick}
+            onOptimizeDay={onOptimizeDay}
           />
         </div>
       </div>

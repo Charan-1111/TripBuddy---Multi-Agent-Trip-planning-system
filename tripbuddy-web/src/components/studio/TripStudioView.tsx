@@ -55,6 +55,11 @@ interface TripStudioViewProps {
   onMoveStop: (dayIdx: number, stopId: string, dir: -1 | 1) => void;
   onDeleteStop: (dayIdx: number, stopId: string) => void;
   onToggleRecommendation: (recId: string) => void;
+  onOptimizeDay: (dayIndex: number) => void;
+  onMergeStopCoords: (
+    tripId: string,
+    coordsByStopId: Record<string, { lat: number; lng: number; resolvedName?: string }>,
+  ) => void;
   onOpenFlightDrawer: () => void;
   onOpenStayDrawer: () => void;
   onSelectStay: (stayId: string) => void;
@@ -91,6 +96,8 @@ export function TripStudioView({
   onMoveStop,
   onDeleteStop,
   onToggleRecommendation,
+  onOptimizeDay,
+  onMergeStopCoords,
   onOpenFlightDrawer,
   onOpenStayDrawer,
   onSelectStay,
@@ -435,6 +442,8 @@ export function TripStudioView({
             onMoveStop={onMoveStop}
             onDeleteStop={onDeleteStop}
             onToggleRecommendation={onToggleRecommendation}
+            onOptimizeDay={onOptimizeDay}
+            onMergeStopCoords={onMergeStopCoords}
             currency={currency}
           />
         )}

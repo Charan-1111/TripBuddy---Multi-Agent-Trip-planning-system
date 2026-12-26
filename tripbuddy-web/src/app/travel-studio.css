@@ -1834,7 +1834,7 @@ body {
   cursor: not-allowed;
 }
 
-/* Interactive Route Map */
+/* Interactive Dual-Engine Route Map & Timeline Connectors */
 .tb-map-card {
   position: sticky;
   top: 84px;
@@ -1845,7 +1845,253 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   border-bottom: 1px solid var(--border-warm);
+}
+
+.vh-map-shell {
+  position: relative;
+  width: 100%;
+  background-color: var(--bg-subtle);
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.vh-map-canvas {
+  width: 100%;
+  height: 390px;
+  position: relative;
+  background-color: var(--bg-subtle);
+}
+
+@media (min-width: 640px) {
+  .vh-map-canvas {
+    height: 450px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .vh-map-canvas {
+    height: 530px;
+  }
+}
+
+/* Warm Linen & Midnight Pine Basemap Grading */
+[data-theme="light"] .vh-map-shell .maplibregl-canvas {
+  filter: sepia(0.16) saturate(0.84) contrast(0.98) brightness(0.99);
+}
+
+[data-theme="dark"] .vh-map-shell .maplibregl-canvas {
+  filter: hue-rotate(14deg) saturate(0.82) brightness(1.06);
+}
+
+[data-theme="light"] .vh-map-shell .leaflet-tile-pane {
+  filter: sepia(0.18) saturate(0.82) contrast(0.97) brightness(0.99);
+  transition: filter 0.25s ease;
+}
+
+[data-theme="dark"] .vh-map-shell .leaflet-tile-pane {
+  filter: invert(0.92) hue-rotate(155deg) saturate(0.55) brightness(0.88) contrast(0.95);
+  transition: filter 0.25s ease;
+}
+
+/* Floating Glass Pills above MapLibre/Leaflet panes */
+.map-glass {
+  position: relative;
+  z-index: 650;
+  background-color: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border-warm);
+  box-shadow: 0 6px 20px -6px rgba(17, 56, 43, 0.22);
+}
+
+[data-theme="dark"] .map-glass {
+  background-color: color-mix(in srgb, var(--bg-surface) 86%, transparent);
+  box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.55);
+}
+
+.vh-map-overlay-tl {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 650;
+}
+
+.vh-map-overlay-tr {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 650;
+}
+
+.vh-map-overlay-bl {
+  position: absolute;
+  bottom: 14px;
+  left: 12px;
+  right: 60px;
+  z-index: 650;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+}
+
+.vh-map-overlay-bl > * {
+  pointer-events: auto;
+}
+
+/* Custom Branded Pins */
+.vh-leaflet-icon-reset {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.vh-pin {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background-color: #11382B;
+  color: #FFFDF9;
+  border: 2.5px solid #FFFDF9;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(17, 56, 43, 0.34);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.vh-pin:hover {
+  transform: scale(1.14);
+}
+
+.vh-pin.vh-pin-hotel {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background-color: #0F766E;
+}
+
+.vh-pin.vh-pin-active {
+  background-color: #EA6542;
+  transform: scale(1.24);
+  box-shadow: 0 0 0 6px rgba(234, 101, 66, 0.28), 0 6px 16px rgba(17, 56, 43, 0.36);
+  z-index: 10;
+}
+
+/* MapLibre & Leaflet Theme Popups, Controls & Attribution */
+.vh-map-shell .maplibregl-popup-content,
+.vh-map-shell .leaflet-popup-content-wrapper {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-warm);
+  border-radius: 16px;
+  box-shadow: var(--shadow-elevated);
+  padding: 12px 14px;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.vh-map-shell .leaflet-popup-content {
+  margin: 0;
+  min-width: 190px;
+  max-width: 250px;
+}
+
+.vh-map-shell .maplibregl-popup-tip,
+.vh-map-shell .leaflet-popup-tip {
+  background-color: var(--bg-surface);
+  border-top-color: var(--bg-surface);
+}
+
+.vh-map-shell .maplibregl-popup-close-button,
+.vh-map-shell .leaflet-popup-close-button {
+  color: var(--text-muted);
+  font-size: 16px;
+  padding: 4px 8px;
+}
+
+.vh-map-shell .maplibregl-popup-close-button:hover,
+.vh-map-shell .leaflet-popup-close-button:hover {
+  color: var(--text-primary);
+  background: transparent;
+}
+
+.vh-map-shell .maplibregl-ctrl-group,
+.vh-map-shell .leaflet-control-zoom {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-warm);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.vh-map-shell .leaflet-control-zoom a {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-warm);
+}
+
+.vh-map-shell .leaflet-control-zoom a:hover {
+  background-color: var(--bg-subtle);
+}
+
+[data-theme="dark"] .vh-map-shell .maplibregl-ctrl-icon {
+  filter: invert(0.92);
+}
+
+.vh-map-shell .maplibregl-ctrl-attrib,
+.vh-map-shell .leaflet-control-attribution {
+  background-color: color-mix(in srgb, var(--bg-surface) 78%, transparent);
+  color: var(--text-muted);
+  font-size: 10px;
+  border-radius: 8px;
+  padding: 2px 6px;
+  backdrop-filter: blur(4px);
+}
+
+.vh-map-shell .maplibregl-ctrl-attrib a,
+.vh-map-shell .leaflet-control-attribution a {
+  color: var(--text-secondary);
+}
+
+/* Timeline Leg Connectors & Autocomplete */
+.route-leg-connector {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px 6px 26px;
+}
+
+.route-leg-stem {
+  position: absolute;
+  left: 27px;
+  top: -6px;
+  bottom: -6px;
+  width: 0;
+  border-left: 2px dashed var(--border-strong);
+  pointer-events: none;
+}
+
+.geo-suggest-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 70;
+  max-height: 190px;
+  overflow-y: auto;
+  border-radius: 14px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-warm);
+  box-shadow: var(--shadow-elevated);
+  padding: 4px;
 }
 
 .tb-map-canvas {
