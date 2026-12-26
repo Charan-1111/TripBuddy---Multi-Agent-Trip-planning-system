@@ -6,7 +6,7 @@ from langchain_core.messages import (
     HumanMessage
 )
 from graph import TravelState
-from models.travel_intent import TravelIntent
+from models import GeocodingResult, TravelIntent
 
 structured_llm = llm.with_structured_output(
     TravelIntent
@@ -33,6 +33,10 @@ Rules:
 - Convert 2 lakh into 200000.
 - Conver ₹ into INR.
 - Preserve city names and explicit airport codes.
+- Put explicitly stated countries in origin_country_code or destination_country_code
+  as ISO alpha-2 codes and states or regions in origin_region or destination_region.
+- Keep the place name separate from these qualifiers. Never infer a country or region.
+- When changing locations, extract only the new place and its explicit qualifiers.
 - Do not invent airport codes.
 - Extract rooms (room count) and room_type only when explicitly requested.
 - Do not infer room counts from the number of guests.
@@ -80,40 +84,61 @@ Budget extraction rules:
 
 
 
-async def travel_intent_agent(
-        state : TravelState
-) -> dict:
-    user_message = state["user_query"]
+def select_candidate(message: str, candidates: list[dict]) -> GeocodingResult | None:
+    reply = message.strip().casefold()
+    if reply.isdecimal():
+        if len(reply) == 1 and 1 <= int(reply) <= len(candidates):
+            return GeocodingResult.model_validate(candidates[int(reply) - 1])
+        return None
 
-    current_date = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    reply = reply.removeprefix("the one in ").removeprefix("in ")
+    matches = []
+    for item in candidates:
+        candidate = GeocodingResult.model_validate(item)
+        if reply in candidate.labels():
+            matches.append(candidate)
+    return matches[0] if len(matches) == 1 else None
 
-    extracted_intent = await extract_travel_intent(
-        user_message= user_message,
-        current_date= current_date
-    )
 
-    previous_intent = state.get(
-        "travel_intent",
-        {}
-    )
+async def travel_intent_agent(state: TravelState) -> dict:
+    message = state["user_query"].strip()
+    intent = dict(state.get("travel_intent") or {})
+    confirmed = dict(state.get("confirmed_locations") or {})
+    pending = state.get("pending_location")
+    selected = None
+    if pending:
+        side = pending["side"]
+        selected = select_candidate(message, pending["candidates"])
+        if selected:
+            confirmed[side] = selected.model_dump(mode="json")
+            address = selected.address
+            intent[side] = selected.name or selected.display_name.split(",")[0].strip()
+            if address:
+                intent[f"{side}_country_code"] = address.country_code
+                intent[f"{side}_region"] = address.state or address.region
+        elif pending["candidates"] and message.isdecimal():
+            # Repeat the same numbered options without running another lookup.
+            return {"llm_calls": 0}
+        else:
+            message = f"Clarification for the {side} ({intent.get(side)}): {message}"
 
-    new_values = extracted_intent.model_dump(
-        mode="json",
-        exclude_none= True
-    )
-
-    merged_values = {
-        **previous_intent,
-        **new_values
-    }
-
-    validated_intent = TravelIntent.model_validate(
-        merged_values
-    )
+    if not selected:
+        extracted = await extract_travel_intent(
+            user_message=message, current_date=datetime.now(ZoneInfo("Asia/Kolkata")).date()
+        )
+        changes = extracted.model_dump(mode="json", exclude_none=True, exclude_unset=True)
+        for side in ("origin", "destination"):
+            qualifiers = (f"{side}_country_code", f"{side}_region")
+            if side in changes and changes[side] != intent.get(side):
+                for key in qualifiers:
+                    intent.pop(key, None)
+            if any(key in changes and changes[key] != intent.get(key) for key in (side, *qualifiers)):
+                confirmed.pop(side, None)
+        intent.update(changes)
 
     return {
-        "travel_intent" : validated_intent.model_dump(
-            mode= "json"
-        ),
-        "llm_calls" : state.get("llm_calls", 0) + 1
+        "travel_intent": TravelIntent.model_validate(intent).model_dump(mode="json"),
+        "confirmed_locations": confirmed,
+        "pending_location": None,
+        "llm_calls": state.get("llm_calls", 0) + int(selected is None),
     }

@@ -73,6 +73,7 @@ def build_travel_agent(
         {
             "clarification" : "clarification",
             "flight_agent" : "flight_agent",
+            "search_complete": "search_complete",
             "hotel_agent" : "hotel_agent"
         }
     )

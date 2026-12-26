@@ -7,13 +7,23 @@ from constants import QUESTIONS
 def clarification_agent(
         state : TravelState
 ) -> dict:
-    missing_fieds = state.get("missing_fields", [])
+    missing_fields = state.get("missing_fields", [])
 
     questions = [
         QUESTIONS[field]
-        for field in missing_fieds
+        for field in missing_fields
         if field in QUESTIONS
     ]
+
+    pending = state.get("pending_location")
+    if pending and pending["candidates"]:
+        options = "\n".join(
+            f"{index}. {' '.join(candidate['display_name'].split())}"
+            for index, candidate in enumerate(pending["candidates"], 1)
+        )
+        questions.append(
+            f"Which {pending['side']} did you mean? Reply with a number or another place.\n{options}"
+        )
 
     if len(questions) == 1:
         message = questions[0]
