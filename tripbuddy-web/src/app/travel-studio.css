@@ -1095,6 +1095,10 @@ body {
   outline: none;
 }
 
+.tb-app .tb-composer-input:focus-visible {
+  outline: none;
+}
+
 .tb-composer-input::placeholder {
   color: var(--text-muted);
 }

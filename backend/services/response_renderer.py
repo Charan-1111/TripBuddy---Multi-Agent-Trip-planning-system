@@ -50,10 +50,23 @@ def render_response(evidence: TravelEvidence, services: set[str], draft: FinalTr
             if assessment.get("status") in ("UNVERIFIED", "PARTIALLY_VERIFIED"):
                 sections.append("Some schedule details are unverified. Check the itinerary warnings.")
             budget = itinerary.get("budget_assessment")
-            if budget and budget["missing_categories"]:
-                missing = ", ".join(item.replace("_", " ") for item in budget["missing_categories"])
-                sections.append(f"Known group estimates: {budget['currency']} {budget['known_cost']}. "
-                                f"Incomplete costs: {missing}. The full trip cost is unknown.")
+            if budget:
+                currency = budget["currency"]
+                if budget["category_costs"]:
+                    sections.append(
+                        f"Known group costs: {currency} {budget['known_cost']} "
+                        f"({budget['verified_cost']} verified, {budget['estimated_cost']} estimated)."
+                    )
+                if budget["missing_categories"]:
+                    missing = ", ".join(
+                        item.replace("_", " ") for item in budget["missing_categories"]
+                    )
+                    sections.append(f"Incomplete costs: {missing}. The full trip cost is unknown.")
+                elif budget["remaining_budget"] is not None:
+                    sections.append(
+                        f"Remaining group budget for listed costs: "
+                        f"{currency} {budget['remaining_budget']}."
+                    )
         else:
             sections.append("I couldn't validate the itinerary. Please try again.")
     return "\n\n".join(sections) or "Which travel services would you like?", errors

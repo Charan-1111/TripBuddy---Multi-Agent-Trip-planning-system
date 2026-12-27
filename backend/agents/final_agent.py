@@ -22,7 +22,7 @@ def final_agent(state: TravelState):
     # Hotel references have no ranking features. Preserve provider order for hotel-only searches.
     if "flight" in services and len(evidence.flights) > 3:
         calls += 1
-        payload = {"requested_services": sorted(services), "evidence": evidence.model_dump(mode="json")}
+        payload = {"requested_services": sorted(services), "evidence": evidence.model_dump(mode="json", exclude={"selected_prices"})}
         try:
             output = structured_llm.invoke([
                 SystemMessage(content=COMMON_TRAVEL_POLICY + FINAL_RESPONSE_POLICY),
@@ -33,6 +33,11 @@ def final_agent(state: TravelState):
             errors = ["Could not select sources. Used the first validated records."]
 
     answer, issues = render_response(evidence, services, draft, state.get("itinerary"))
+    for issue in state.get("itinerary_validation_errors", []):
+        if issue["code"] == "OVER_BUDGET":
+            answer += "\n\nLast proposed plan: " + issue["message"]
+            break
+
     return {
         "messages": [AIMessage(content=answer)],
         "response_validation_errors": errors + issues,

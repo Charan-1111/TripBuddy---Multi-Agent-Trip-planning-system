@@ -329,3 +329,20 @@ Read `itinerary.feasibility` for coverage counts and warnings, and each activity
 `verification` and `route_to_next` for individual checks. A missing route or unknown
 opening hours do not establish feasibility. Unresolved conflicts return a null
 itinerary and structured `itinerary_validation_errors`.
+
+#### Cost reconciliation
+
+Python computes `known_cost` as `verified_cost + estimated_cost` using Decimal arithmetic. Each entry in `expenses` records the source ID, provider when available, currency, original amount, pricing basis, scope, group amount and verification status. An activity path identifies an estimate within that itinerary. A missing price has a null group amount. An explicit zero counts as a known amount.
+
+A pricing adapter can supply one selected quote per requested service through `TravelEvidence.selected_prices`. Bind the quote to the current snapshot with a unique source ID such as `<snapshot_id>:P1`. The adapter must verify that the quote covers the requested journey or stay and party. Neither Aviationstack status records nor Tavily search snippets supply these quotes. Budget allocations never supply prices.
+
+Per-person prices multiply by all travelers, including children and infants. Per-room prices multiply by rooms. Per-night rates also multiply by the date difference in nights. A group total for the whole stay is counted once. Missing room counts or unusable night counts leave the corresponding price unknown. Currency mismatches fail validation. No foreign exchange conversion is applied.
+
+| Status | Meaning |
+| --- | --- |
+| `NO_BUDGET` | No total budget was supplied. Check missing categories before displaying a total. |
+| `UNKNOWN` | No priced entries are available. |
+| `PARTIALLY_VERIFIED` | At least one amount is known and some costs remain unknown. Known amounts may all be estimates. |
+| `WITHIN_ESTIMATED_BUDGET` | Listed costs fit the budget and include estimates. |
+| `WITHIN_VERIFIED_BUDGET` | All listed costs have verified prices and fit the budget. |
+| `OVER_BUDGET` | Known costs alone exceed the budget. The excess is a minimum if any prices are missing. |

@@ -43,7 +43,7 @@ class ScheduleTests(unittest.TestCase):
 
     def test_budget(self):
         intent = TravelIntent(**INTENT, total_budget=50, total_budget_scope="PER_PERSON")
-        for cost, status in [(0, "WITHIN_ESTIMATED_BUDGET"), (None, "INCOMPLETE"),
+        for cost, status in [(0, "WITHIN_ESTIMATED_BUDGET"), (None, "UNKNOWN"),
                              (100, "WITHIN_ESTIMATED_BUDGET"), (101, "OVER_BUDGET")]:
             plan = TripItinerary(**draft(stop("09:00", 20, cost=cost)))
             result = assess_budget(plan, intent)
@@ -53,7 +53,7 @@ class ScheduleTests(unittest.TestCase):
         intent.requested_services = ["flight", "hotel", "itinerary"]
         result = assess_budget(TripItinerary(**PLAN), intent)
         self.assertEqual(result.missing_categories, ["flight", "hotel"])
-        self.assertEqual(result.status, "INCOMPLETE")
+        self.assertEqual(result.status, "PARTIALLY_VERIFIED")
 
     @patch.dict(os.environ, TRIPBUDDY_VENUES_FILE="test")
     @patch("services.schedule_evidence.load_venues")

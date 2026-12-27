@@ -327,7 +327,7 @@ export function TravelIntentSummary({
           </div>
 
           <div className="tb-intent-row">
-            <dt>Total Budget</dt>
+            <dt>{intent?.total_budget_scope === "PER_PERSON" ? "Budget per person" : "Total Budget"}</dt>
             <dd>
               <span className="font-mono-num">
                 {totalBudgetText ?? "Not specified"}
@@ -424,7 +424,7 @@ export function TravelIntentSummary({
         {budgetComparison && (
           <div className="p-3 rounded-xl bg-canvas border border-warm space-y-1.5 text-xs">
             <div className="flex items-center justify-between">
-              <span className="text-muted">Requested budget</span>
+              <span className="text-muted">Requested group budget</span>
               <strong className="font-mono-num text-primary">
                 {formatCurrencyAmount(
                   budgetComparison.requested,

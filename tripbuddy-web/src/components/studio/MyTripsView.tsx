@@ -120,7 +120,7 @@ export function MyTripsView({
                           trip.apiEstimatedTotal,
                           trip.itineraryCurrency ?? currency,
                         )
-                      : totals.hasFlightTotal || totals.hasStayTotal
+                      : trip.budgetAssessment === undefined && (totals.hasFlightTotal || totals.hasStayTotal)
                         ? formatMoney(totals.grandTotalInr, currency)
                         : "Cost estimate N/A"}
                   </span>

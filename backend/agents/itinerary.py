@@ -20,10 +20,8 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from constants.agent_policies import COMMON_TRAVEL_POLICY
 from constants.itinerary_policies import ITINERARY_POLICY
 from graph import TravelState
-from gaurdrails.itinerary_validator import (
-    group_cost,
-    validate_itinerary_requirements,
-)
+from gaurdrails.itinerary_validator import validate_itinerary_requirements
+from services.expense_reconciliation import reconcile_expenses, unknown
 from llm.groq import llm
 from models import TravelIntent, TripItinerary
 from services.evidence_builder import current_evidence
@@ -43,12 +41,11 @@ def publish_itinerary(
     feasibility: FeasibilityAssessment,
 ) -> dict:
     sources = {}
+    amounts = {expense.source_id: expense.group_cost for expense in budget.expenses}
 
     for day, published_day in zip(plan.days, days, strict=True):
-        for activity, record in zip(
-            day.activities, published_day["activities"], strict=True
-        ):
-            record["group_cost"] = group_cost(activity, intent)
+        for index, record in enumerate(published_day["activities"]):
+            record["group_cost"] = amounts[f"days.{day.day - 1}.activities.{index}"]
             for source_id in record.get("source_ids", []):
                 sources[source_id] = {
                     "destination": intent.destination,
@@ -187,7 +184,9 @@ def itinerary_agent(state: TravelState):
                 time.sleep(0.5 * 2 ** (attempt - 1))
             continue
 
-        validation = validate_itinerary_requirements(plan, intent)
+        validation = validate_itinerary_requirements(
+            plan, intent, evidence.selected_prices
+        )
         errors = validation.errors + validate_time_windows(plan, intent)
 
         if errors:
@@ -212,16 +211,17 @@ def itinerary_agent(state: TravelState):
             continue
 
         budget = validation.budget_assessment
-        # A newly allocated transfer has no corresponding fare in the draft.
-        added_transfer = any(
-            activity.transfer_minutes == 0 and record["transfer_minutes"] > 0
+        # Schedule repair can introduce new transfers after initial validation.
+        additions = [
+            unknown("local_transport", plan.currency, f"days.{day.day - 1}.activities.{i}.transfer")
             for day, published in zip(plan.days, days, strict=True)
-            for activity, record in zip(day.activities, published["activities"], strict=True)
-        )
-        if added_transfer and "local_transport" not in budget.missing_categories:
-            budget.missing_categories.append("local_transport")
-            if budget.status == "WITHIN_ESTIMATED_BUDGET":
-                budget.status = "INCOMPLETE"
+            for i, activity in enumerate(day.activities)
+            if not activity.transfer_minutes and published["activities"][i]["transfer_minutes"]
+        ]
+        if additions:
+            budget = reconcile_expenses(
+                budget.expenses + additions, plan.currency, budget.total_budget
+            )
 
         itinerary = publish_itinerary(
             plan,

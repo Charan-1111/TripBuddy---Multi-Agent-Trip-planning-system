@@ -150,9 +150,14 @@ export function computeRemainingBudget(
   currency: string;
 } | null {
   if (!intent) return null;
-  const requested = parseDecimalValue(intent.total_budget);
+  const budget = parseDecimalValue(intent.total_budget);
+  if (budget === null) return null;
+  const perPerson = intent.total_budget_scope === "PER_PERSON";
+  if (perPerson && !intent.adults) return null;
+  const travelers = (intent.adults ?? 0) + (intent.children ?? 0) + (intent.infants ?? 0);
+  const requested = perPerson ? budget * travelers : budget;
   const estimated = parseDecimalValue(estimatedTotalCost);
-  if (requested === null || estimated === null) return null;
+  if (!Number.isFinite(requested) || estimated === null) return null;
 
   const intentCurr = intent.currency?.trim().toUpperCase();
   const itinCurr = itineraryCurrency?.trim().toUpperCase();

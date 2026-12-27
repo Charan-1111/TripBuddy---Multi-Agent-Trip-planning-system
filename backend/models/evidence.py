@@ -2,8 +2,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
+from .expense import ProviderPrice
 from .flight import FlightCapabilities
 
 Outcome = Literal["SUCCESS", "PARTIAL_SUCCESS", "FAILED", "NO_RESULTS"]
@@ -30,12 +31,26 @@ class HotelResearchEvidence(BaseModel):
 
 class TravelEvidence(BaseModel):
     snapshot_id: str = Field(default_factory=lambda: uuid4().hex)
+    selected_prices: tuple[ProviderPrice, ...] = Field(default_factory=tuple, max_length=2)
     flights: list[FlightEvidence] = Field(default_factory=list, max_length=10)
     hotel_research: list[HotelResearchEvidence] = Field(default_factory=list, max_length=5)
     flight_status: Outcome | None = None
     hotel_status: Outcome | None = None
     geocoding_failed: bool = False
     flight_capabilities: FlightCapabilities = Field(default_factory=FlightCapabilities)
+
+    @model_validator(mode="after")
+    def validate_prices(self):
+        categories = set()
+        sources = set()
+        for price in self.selected_prices:
+            if not price.source_id.startswith(f"{self.snapshot_id}:P"):
+                raise ValueError("Selected price belongs to another evidence snapshot.")
+            if price.category in categories or price.source_id in sources:
+                raise ValueError("Duplicate selected price.")
+            categories.add(price.category)
+            sources.add(price.source_id)
+        return self
 
     def planning_summary(self) -> dict:
         return {

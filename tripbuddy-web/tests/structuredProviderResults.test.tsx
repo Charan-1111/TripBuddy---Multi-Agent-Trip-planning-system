@@ -1,3 +1,4 @@
+import { computeRemainingBudget } from "../src/utils/travelIntent";
 import { SafeMarkdown } from "../src/components/studio/SafeMarkdown";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -710,4 +711,47 @@ test("Keeps directed schedule estimates and travel warnings", () => {
   const trip = hydrateTripFromBackend(response);
   assert.equal(trip.days[0].stops[0].routeToNext?.duration_seconds, 601);
   assert.deepEqual(trip.scheduleWarnings, [message]);
+});
+
+test("Uses reconciled costs and hides incomplete or mismatched totals", () => {
+  function hydrate(status: string, missing: string[], currency = "INR") {
+    const response = validateTravelApiResponse(makeRawEnvelope({
+      itinerary: {
+        ...makeRawEnvelope().itinerary,
+        estimated_total_cost: "1",
+        budget_assessment: {
+          currency,
+          status,
+          missing_categories: missing,
+          known_cost: "17000",
+          estimated_cost: "9000",
+          verified_cost: "8000",
+          remaining_budget: "8000",
+        },
+      },
+    }));
+    assert.ok(response);
+    return hydrateTripFromBackend(response);
+  }
+
+  const partial = hydrate("PARTIALLY_VERIFIED", ["flight"]);
+  assert.equal(partial.apiEstimatedTotal, null);
+  assert.equal(partial.budgetAssessment?.known_cost, 17000);
+  assert.equal(partial.budgetAssessment?.remaining_budget, null);
+  const complete = hydrate("WITHIN_ESTIMATED_BUDGET", []);
+  assert.equal(complete.apiEstimatedTotal, 17000);
+  assert.equal(complete.budgetAssessment?.remaining_budget, 8000);
+  assert.equal(hydrate("WITHIN_ESTIMATED_BUDGET", [], "USD").apiEstimatedTotal, null);
+});
+
+test("Compares a group total with the entire party's per-person budget", () => {
+  const intent = makeSampleIntent({
+    total_budget: "1000",
+    total_budget_scope: "PER_PERSON",
+    adults: 2,
+    children: 1,
+    infants: 1,
+    currency: "INR",
+  });
+  assert.equal(computeRemainingBudget(intent, 3500, "INR")?.remaining, 500);
 });

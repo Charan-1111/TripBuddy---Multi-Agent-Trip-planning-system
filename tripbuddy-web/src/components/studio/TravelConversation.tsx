@@ -233,6 +233,7 @@ export function TravelConversation({
 
         {/* Message Composer */}
         <form
+          autoComplete="off"
           onSubmit={(e) => {
             e.preventDefault();
             onSendMessage();
@@ -253,6 +254,8 @@ export function TravelConversation({
             id="tb-chat-input"
             ref={chatInputRef}
             type="text"
+            autoComplete="off"
+            aria-autocomplete="none"
             value={chatInput}
             disabled={isBusy}
             onChange={(e) => onChatInputChange(e.target.value)}

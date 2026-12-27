@@ -1,17 +1,13 @@
 import re
 from datetime import timedelta
-from decimal import Decimal
 
 from models import TravelIntent, TripItinerary
-from models.travels import (
-    Activity,
-    BudgetAssessment,
-    ItineraryValidationResult,
-    ValidationIssue,
-)
+from models.expense import ProviderPrice
+from models.travels import ItineraryValidationResult, ValidationIssue
+from services.expense_reconciliation import assess_budget
 from services.schedule_evidence import same_destination
 
-from .budget_validator import normalize_budget
+from .budget_validator import is_valid_currency
 
 
 UNSUPPORTED = re.compile(
@@ -22,74 +18,10 @@ UNSUPPORTED = re.compile(
 )
 
 
-def group_cost(activity: Activity, intent: TravelIntent) -> Decimal | None:
-    if activity.estimated_cost is None:
-        return None
-
-    people = intent.adults + (intent.children or 0) + (intent.infants or 0)
-    return normalize_budget(activity.estimated_cost, activity.cost_scope, people)
-
-
-def assess_budget(plan: TripItinerary, intent: TravelIntent) -> BudgetAssessment:
-    costs = {}
-    missing = set()
-
-    for day in plan.days:
-        for activity in day.activities:
-            amount = group_cost(activity, intent)
-            if amount is None:
-                missing.add(activity.category)
-            else:
-                costs[activity.category] = (
-                    costs.get(activity.category, Decimal(0))
-                    + amount
-                )
-
-            if activity.transfer_minutes and activity.category != "local_transport":
-                missing.add("local_transport")
-
-    # Flight status and hotel research supply no quotes. Allocations are not prices.
-    for service in ("flight", "hotel"):
-        if (
-            service in (intent.requested_services or [])
-            or getattr(intent, f"{service}_budget") is not None
-        ):
-            missing.add(service)
-
-    known = sum(costs.values(), Decimal(0))
-    total = (
-        plan.estimated_total_cost
-        if plan.estimated_total_cost is not None
-        else known
-    )
-
-    if total > known:
-        missing.add("unitemized")
-
-    budget = None
-    status = "NO_BUDGET"
-
-    if intent.total_budget is not None:
-        people = intent.adults + (intent.children or 0) + (intent.infants or 0)
-        budget = normalize_budget(intent.total_budget, intent.total_budget_scope, people)
-
-        if max(known, total) > budget:
-            status = "OVER_BUDGET"
-        else:
-            status = "INCOMPLETE" if missing else "WITHIN_ESTIMATED_BUDGET"
-
-    return BudgetAssessment(
-        currency=plan.currency,
-        known_cost=known,
-        total_budget=budget,
-        category_costs=costs,
-        missing_categories=sorted(missing),
-        status=status,
-    )
-
-
 def validate_itinerary_requirements(
-    plan: TripItinerary, intent: TravelIntent
+    plan: TripItinerary,
+    intent: TravelIntent,
+    quotes: tuple[ProviderPrice, ...] = (),
 ) -> ItineraryValidationResult:
     errors = []
 
@@ -103,8 +35,13 @@ def validate_itinerary_requirements(
     if plan.duration_days != count:
         reject("DURATION", "duration_days", "Use one numbered day per date, inclusive.")
 
-    if plan.currency != (intent.currency or "INR"):
-        reject("CURRENCY", "currency", "Use the requested currency.")
+    if (
+        not is_valid_currency(plan.currency)
+        or plan.currency != (intent.currency or "INR")
+        or any(price.currency != plan.currency for price in quotes)
+    ):
+        reject("CURRENCY", "currency", "Use one valid currency for all prices and budgets.")
+        return ItineraryValidationResult(errors=errors, budget_assessment=None)
 
     labels = [plan.destination, *plan.recommendations]
     overnight = []
@@ -142,22 +79,13 @@ def validate_itinerary_requirements(
             "Use plain suggestions without links, provider claims or prices.",
         )
 
-    assessment = assess_budget(plan, intent)
-    if (
-        plan.estimated_total_cost is not None
-        and plan.estimated_total_cost < assessment.known_cost
-    ):
-        reject(
-            "UNDERSTATED_TOTAL",
-            "estimated_total_cost",
-            "Cover all listed activity costs in the estimate.",
-        )
-
+    assessment = assess_budget(plan, intent, quotes)
     if assessment.status == "OVER_BUDGET":
         reject(
             "OVER_BUDGET",
-            "estimated_total_cost",
-            "Reduce group costs to fit the budget.",
+            "budget_assessment",
+            f"Known costs exceed the group budget by at least "
+            f"{assessment.currency} {assessment.budget_exceeded_by}. Reduce costs.",
         )
 
     return ItineraryValidationResult(errors=errors, budget_assessment=assessment)

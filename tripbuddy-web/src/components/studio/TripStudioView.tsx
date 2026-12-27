@@ -124,7 +124,7 @@ export function TripStudioView({
 
   const displayTotalLabel =
     formattedApiEst ??
-    (totals.hasFlightTotal || totals.hasStayTotal
+    (trip.budgetAssessment !== undefined ? "Total unknown" : totals.hasFlightTotal || totals.hasStayTotal
       ? formatMoney(totals.grandTotalInr, currency)
       : totals.stopsTotalInr > 0
         ? formatMoney(totals.stopsTotalInr, currency)
@@ -333,7 +333,7 @@ export function TripStudioView({
             <span className="px-2.5 py-1 rounded-full bg-subtle font-semibold text-primary">
               {trip.travelerMode} ({totals.travelers}p)
             </span>
-            {totals.hasFlightTotal || totals.hasStayTotal ? (
+            {trip.budgetAssessment === undefined && (totals.hasFlightTotal || totals.hasStayTotal) ? (
               <span className="font-mono-num">
                 Flights {formatMoney(totals.flightTotalInr, currency)} · Stay{" "}
                 {formatMoney(totals.stayTotalInr, currency)} · Activities{" "}
