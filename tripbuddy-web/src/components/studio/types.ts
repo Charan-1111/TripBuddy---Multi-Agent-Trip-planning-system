@@ -78,11 +78,23 @@ export interface OvernightTransport {
   arrival: string;
 }
 
+export interface ScheduleRoute {
+  origin_place_id: string;
+  destination_place_id: string;
+  duration_seconds: number;
+  distance_meters: number;
+  travel_mode: string;
+}
+
 export interface TravelApiActivity {
+  route_to_next?: ScheduleRoute;
+  hoursApplicable?: boolean;
   overnight?: OvernightTransport;
   cost_scope?: "PER_GROUP" | "PER_PERSON";
   group_cost?: number | string | null;
   source_ids?: string[];
+  duration_warning?: string;
+  duration_status?: "MINIMUM_CHECKED" | "ESTIMATED" | "UNVERIFIED";
   duration_minutes?: number;
   transfer_minutes?: number;
   hours_checked?: boolean;
@@ -105,6 +117,7 @@ export interface TravelApiDay {
 }
 
 export interface TravelApiItinerary {
+  scheduleWarnings?: string[];
   destination: string;
   duration_days: number;
   currency?: string;
@@ -256,9 +269,13 @@ export interface RecommendationItem {
 }
 
 export interface StopItem {
+  routeToNext?: ScheduleRoute;
+  hoursApplicable?: boolean;
   overnight?: OvernightTransport;
   perPersonCost?: number | null;
   sourceIds?: string[];
+  durationWarning?: string;
+  durationStatus?: TravelApiActivity["duration_status"];
   durationMinutes?: number;
   transferChecked?: boolean;
   hoursChecked?: boolean;
@@ -367,6 +384,7 @@ export interface SettlementTransfer {
 }
 
 export interface Trip {
+  scheduleWarnings?: string[];
   id: string;
   destination: string;
   locationLabel: string;

@@ -100,6 +100,19 @@ function normalizeMinutes(value: unknown, key: string, min: number) {
     : {};
 }
 
+function normalizeScheduleRoute(raw: unknown) {
+  if (!isRecord(raw)) return undefined;
+  const { origin_place_id, destination_place_id, duration_seconds, distance_meters, travel_mode } = raw;
+  if (
+    typeof origin_place_id !== "string" || typeof destination_place_id !== "string" ||
+    typeof duration_seconds !== "number" || !Number.isInteger(duration_seconds) || duration_seconds < 0 ||
+    typeof distance_meters !== "number" || !Number.isInteger(distance_meters) || distance_meters < 0 ||
+    typeof travel_mode !== "string" || !["DRIVING", "WALKING", "CYCLING", "TRANSIT"].includes(travel_mode)
+  ) return undefined;
+
+  return { origin_place_id, destination_place_id, duration_seconds, distance_meters, travel_mode };
+}
+
 function validateActivity(raw: unknown): TravelApiActivity | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.name !== "string" || !raw.name.trim()) return null;
@@ -126,6 +139,16 @@ function validateActivity(raw: unknown): TravelApiActivity | null {
     group_cost: asNullableDecimal(raw.group_cost),
     cost_scope: raw.cost_scope === "PER_PERSON" ? "PER_PERSON" : "PER_GROUP",
     source_ids: sourceIds,
+    route_to_next: normalizeScheduleRoute(raw.route_to_next),
+    hoursApplicable: isRecord(raw.verification)
+      ? raw.verification.opening_hours !== "NOT_APPLICABLE"
+      : raw.hoursApplicable !== false,
+    duration_status:
+      raw.duration_status === "MINIMUM_CHECKED" || raw.duration_status === "ESTIMATED"
+        ? raw.duration_status
+        : "UNVERIFIED",
+    duration_warning:
+      typeof raw.duration_warning === "string" ? raw.duration_warning.slice(0, 150) : undefined,
     ...(isRecord(overnight) &&
     typeof overnight.departure === "string" &&
     typeof overnight.arrival === "string"
@@ -173,6 +196,11 @@ export function validateItinerary(raw: unknown): TravelApiItinerary | null {
   if (typeof raw.destination !== "string" || !raw.destination.trim()) {
     return null;
   }
+  const issues = isRecord(raw.feasibility) ? raw.feasibility.issues : null;
+  const scheduleWarnings = Array.isArray(issues)
+    ? issues.filter((issue) => isRecord(issue) && issue.severity === "WARNING" && issue.field === "days")
+        .map((issue) => issue.message)
+    : raw.scheduleWarnings;
   const rawDays = Array.isArray(raw.days) ? raw.days : [];
   const days: TravelApiDay[] = [];
   for (let idx = 0; idx < rawDays.length; idx++) {
@@ -207,6 +235,9 @@ export function validateItinerary(raw: unknown): TravelApiItinerary | null {
   return {
     destination: raw.destination.trim(),
     duration_days: durationDays,
+    scheduleWarnings: Array.isArray(scheduleWarnings)
+      ? scheduleWarnings.filter((m): m is string => typeof m === "string").slice(0, 5)
+      : [],
     currency:
       typeof raw.currency === "string" && raw.currency.trim()
         ? raw.currency.trim().toUpperCase()
@@ -925,6 +956,10 @@ export function hydrateTripFromBackend(
           a.cost_scope === "PER_PERSON" ? parseDecimalValue(a.estimated_cost) : null,
         overnight: a.overnight,
         sourceIds: a.source_ids,
+        routeToNext: a.route_to_next,
+        hoursApplicable: a.hoursApplicable,
+        durationStatus: a.duration_status,
+        durationWarning: a.duration_warning,
         booked: false,
         x: Math.max(14, Math.min(86, x)),
         y: Math.max(16, Math.min(84, y)),
@@ -964,6 +999,7 @@ export function hydrateTripFromBackend(
     id: existingTrip?.id ?? `trip-${data.thread_id}`,
     destination: shortDestination,
     locationLabel: destinationLabel,
+    scheduleWarnings: it.scheduleWarnings,
     title: `${it.duration_days}-Day ${shortDestination} Trip`,
     dateRange: formatDateRangeFromIntent(intent, it.duration_days),
     status: existingTrip?.status ?? "upcoming",

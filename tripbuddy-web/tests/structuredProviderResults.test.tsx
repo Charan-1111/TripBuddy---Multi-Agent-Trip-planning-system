@@ -672,3 +672,42 @@ test("Uses group totals and preserves local overnight arrival offsets", () => {
   assert.equal(stop.overnight?.arrival, overnight.arrival);
   assert.equal(stop.travelMinutesToNext, 30);
 });
+
+test("Preserves advisory visit warnings during trip hydration", () => {
+  const response = validateTravelApiResponse(makeRawEnvelope({
+    itinerary: {
+      destination: "Goa",
+      days: [{ day: 1, activities: [{
+        name: "Museum",
+        duration_minutes: 10,
+        duration_status: "ESTIMATED",
+        duration_warning: "Consider allowing 60 minutes.",
+      }] }],
+    },
+  }));
+  assert.ok(response);
+  const stop = hydrateTripFromBackend(response).days[0].stops[0];
+  assert.equal(stop.durationStatus, "ESTIMATED");
+  assert.equal(stop.durationWarning, "Consider allowing 60 minutes.");
+});
+
+test("Keeps directed schedule estimates and travel warnings", () => {
+  const message = "Confirm check-in and checkout with the hotel.";
+  const response = validateTravelApiResponse(makeRawEnvelope({
+    itinerary: {
+      destination: "Goa",
+      feasibility: { issues: [{ field: "days", severity: "WARNING", message }] },
+      days: [{ day: 1, activities: [{
+        name: "Museum",
+        route_to_next: {
+          origin_place_id: "a", destination_place_id: "b", duration_seconds: 601,
+          distance_meters: 4000, travel_mode: "DRIVING",
+        },
+      }] }],
+    },
+  }));
+  assert.ok(response);
+  const trip = hydrateTripFromBackend(response);
+  assert.equal(trip.days[0].stops[0].routeToNext?.duration_seconds, 601);
+  assert.deepEqual(trip.scheduleWarnings, [message]);
+});

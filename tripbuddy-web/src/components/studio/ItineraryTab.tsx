@@ -252,6 +252,12 @@ export function ItineraryTab({
         </div>
       )}
 
+      {!!trip.scheduleWarnings?.length && (
+        <aside className="rounded-xl bg-amber-soft p-3 text-sm" aria-label="Schedule checks">
+          {trip.scheduleWarnings.map((warning) => <p key={warning}>{warning}</p>)}
+        </aside>
+      )}
+
       {/* Mobile/Tablet Segmented Switcher: Timeline vs Route Map (< 1024px) */}
       <div
         className="tb-mobile-itin-toggle"
@@ -295,6 +301,9 @@ export function ItineraryTab({
                 const mapped = hasValidCoords(stop);
                 const isHotel = looksLikeHotelAnchor(stop);
                 const nextStop = stops[idx + 1];
+                const route = stop.routeToNext;
+                const matchedRoute = route && stop.sourceIds?.includes(route.origin_place_id)
+                  && nextStop?.sourceIds?.includes(route.destination_place_id) ? route : null;
                 const leg =
                   nextStop &&
                   activeDayRoute.legs.find(
@@ -350,15 +359,25 @@ export function ItineraryTab({
                                 Overnight · {stop.overnight.departure} → {stop.overnight.arrival}
                               </span>
                             ) : (
-                              stop.durationMinutes && !stop.hoursChecked && " · Check opening hours"
+                              stop.durationMinutes && stop.hoursApplicable !== false && !stop.hoursChecked && " · Check opening hours"
+                            )}
+                            {!stop.overnight && stop.hoursApplicable !== false && stop.durationMinutes && (
+                              <span className="block">
+                                {stop.durationStatus === "MINIMUM_CHECKED"
+                                  ? "Minimum visit time checked"
+                                  : "Visit duration is an unverified estimate"}
+                              </span>
+                            )}
+                            {stop.durationWarning && (
+                              <span className="block font-semibold">{stop.durationWarning}</span>
                             )}
                             {!!stop.sourceIds?.length && (
-                              <span className="block">Source · Venue catalog</span>
+                              <span className="block">Source · Venue data</span>
                             )}
                             {!!stop.travelMinutesToNext && (
                               <span className="block">
                                 {stop.travelMinutesToNext} min transfer buffer
-                                {stop.transferChecked ? " (route checked)" : " (estimated)"}
+                                {matchedRoute ? " (includes estimated travel)" : " (unverified estimate)"}
                               </span>
                             )}
                           </p>
@@ -435,7 +454,13 @@ export function ItineraryTab({
                     {nextStop && (
                       <div className="route-leg-connector">
                         <span className="route-leg-stem" aria-hidden="true" />
-                        {leg ? (
+                        {matchedRoute ? (
+                          <span className="text-xs font-medium text-secondary bg-surface px-2 py-1">
+                            Estimated {matchedRoute.travel_mode.toLowerCase()} ·{" "}
+                            {Math.ceil(matchedRoute.duration_seconds / 60)} min ·{" "}
+                            {(matchedRoute.distance_meters / 1000).toFixed(1)} km
+                          </span>
+                        ) : leg ? (
                           leg.samePlace ? (
                             <div className="inline-flex items-center gap-1.5 text-11 font-medium text-teal bg-surface px-2.5 py-0.5 rounded-full border border-warm relative">
                               <BedAnchorIcon className="w-3.5 h-3.5" />
@@ -450,7 +475,7 @@ export function ItineraryTab({
                                   <CarIcon className="w-3.5 h-3.5 text-accent" />
                                 )}
                                 <span className="font-bold text-primary">
-                                  {formatDurationShort(leg.durationMinutes)}
+                                  Est. {formatDurationShort(leg.durationMinutes)}
                                 </span>
                                 <span className="text-muted">· {leg.distanceKm} km</span>
                               </div>
@@ -469,7 +494,7 @@ export function ItineraryTab({
                           )
                         ) : (
                           <div className="text-11 text-muted bg-surface px-2.5 py-0.5 rounded-full border border-warm relative">
-                            Next stop
+                            Travel time unverified
                           </div>
                         )}
                       </div>
