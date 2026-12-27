@@ -26,6 +26,9 @@ async def run_travel_agent(
         "flight_results": None,
         "hotel_results": None,
         "itinerary": None,
+        "travel_evidence": None,
+        "itinerary_validation_errors": [],
+        "response_validation_errors": [],
 
         "missing_fields": [],
         "clarification_required": False,

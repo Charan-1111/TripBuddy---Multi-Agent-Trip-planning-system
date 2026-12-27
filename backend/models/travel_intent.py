@@ -1,8 +1,8 @@
 import pycountry
 from datetime import date
 from decimal import Decimal
-from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+from typing import Annotated, Literal
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 """
     Most of the fields are optional
@@ -12,15 +12,18 @@ from pydantic import BaseModel, Field, field_validator
 
 Budget_Scope = Literal["PER_PERSON", "PER_GROUP"]
 
+Preference = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
 class TravelIntent(BaseModel):
     origin: str | None = None
-    destination: str | None = None
+    destination: str | None = Field(default=None, max_length=150)
 
     origin_country_code : str | None = None
     origin_region : str | None = None
 
     destination_country_code : str | None = None
-    destination_region : str | None = None
+    destination_region: str | None = Field(default=None, max_length=150)
 
     departure_date: date | None = None
     return_date: date | None = None
@@ -76,6 +79,29 @@ class TravelIntent(BaseModel):
     requested_services : list[
         Literal["flight", "hotel", "itinerary"]
     ] | None = None
+
+    interests : list[Preference] = Field(
+        default_factory= list,
+        max_length= 10
+    )
+
+    dietary_preferences : list[Preference] = Field(
+        default_factory= list,
+        max_length= 5
+    )
+
+    places_to_avoid: list[Preference] = Field(default_factory=list, max_length=10)
+
+    travel_pace: Literal[
+        "RELAXED",
+        "MODERATE",
+        "FAST"
+    ] | None = None
+
+    accessibility_requirements: list[Preference] = Field(
+        default_factory= list,
+        max_length= 5
+    )
 
 
     @field_validator("origin_country_code", "destination_country_code")

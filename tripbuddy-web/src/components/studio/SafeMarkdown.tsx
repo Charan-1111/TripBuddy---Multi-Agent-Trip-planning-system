@@ -15,16 +15,8 @@ export function renderInlineMarkdown(text: string): React.ReactNode[] {
       nodes.push(text.slice(lastIndex, match.index));
     }
     if (match[2] && match[3]) {
-      nodes.push(
-        <a
-          key={`lnk-${key++}`}
-          href={match[3]}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {match[2]} ↗
-        </a>,
-      );
+      // Only validated provider cards can create external links.
+      nodes.push(match[2]);
     } else if (match[4]) {
       nodes.push(<strong key={`b-${key++}`}>{match[4]}</strong>);
     } else if (match[5]) {

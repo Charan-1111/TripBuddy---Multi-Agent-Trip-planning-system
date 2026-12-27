@@ -38,5 +38,9 @@ class TravelState(TypedDict):
     hotel_results : dict | None
     itinerary : dict | None
 
+    travel_evidence: dict | None
+    itinerary_validation_errors: list[str]
+    response_validation_errors: list[str]
+
     # Observability
     llm_calls : int

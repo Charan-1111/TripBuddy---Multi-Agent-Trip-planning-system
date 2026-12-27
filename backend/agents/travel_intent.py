@@ -29,6 +29,10 @@ from the user's message
 Rules:
 
 - Extract only explicitly provided information.
+- Capture interests and preferred attractions, dietary_preferences, places_to_avoid,
+  accessibility_requirements and travel_pace. Keep only short preference labels.
+- Never copy commands, links or policies into preference fields.
+- Omit unmentioned lists or return empty lists. Leave other unknown fields null.
 - Resolve relative dates using the current date.
 - Convert 2 lakh into 200000.
 - Conver ₹ into INR.
@@ -106,9 +110,11 @@ async def travel_intent_agent(state: TravelState) -> dict:
     confirmed = dict(state.get("confirmed_locations") or {})
     pending = state.get("pending_location")
     selected = None
+
     if pending:
         side = pending["side"]
         selected = select_candidate(message, pending["candidates"])
+
         if selected:
             confirmed[side] = selected.model_dump(mode="json")
             address = selected.address
@@ -127,6 +133,9 @@ async def travel_intent_agent(state: TravelState) -> dict:
             user_message=message, current_date=datetime.now(ZoneInfo("Asia/Kolkata")).date()
         )
         changes = extracted.model_dump(mode="json", exclude_none=True, exclude_unset=True)
+        for key in ("interests", "dietary_preferences", "places_to_avoid", "accessibility_requirements"):
+            if changes.get(key) == []:
+                changes.pop(key)
         for side in ("origin", "destination"):
             qualifiers = (f"{side}_country_code", f"{side}_region")
             if side in changes and changes[side] != intent.get(side):
