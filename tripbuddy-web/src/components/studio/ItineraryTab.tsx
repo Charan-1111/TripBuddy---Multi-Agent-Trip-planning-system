@@ -240,7 +240,7 @@ export function ItineraryTab({
         <div className="card-tactile rounded-2xl p-4 flex items-center justify-between gap-3">
           <div>
             <div className="text-10 font-mono-num uppercase text-muted">
-              Day {currentDay.day} Theme
+              Day {currentDay.day} {currentDay.date ?? "Theme"}
             </div>
             <h3 className="font-serif-display font-bold text-lg text-primary m-0">
               {currentDay.title}
@@ -328,6 +328,7 @@ export function ItineraryTab({
                           <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span className="font-mono-num font-bold text-accent">
                               {stop.time}
+                              {stop.durationMinutes && ` · ${stop.durationMinutes} min`}
                             </span>
                             <span className="px-2 py-0.5 rounded-full bg-teal-soft font-bold text-10">
                               {stop.category}
@@ -344,6 +345,22 @@ export function ItineraryTab({
                           </h3>
                           <p className="text-xs text-secondary mt-1 mb-0">
                             💡 {stop.tip}
+                            {stop.overnight ? (
+                              <span className="block">
+                                Overnight · {stop.overnight.departure} → {stop.overnight.arrival}
+                              </span>
+                            ) : (
+                              stop.durationMinutes && !stop.hoursChecked && " · Check opening hours"
+                            )}
+                            {!!stop.sourceIds?.length && (
+                              <span className="block">Source · Venue catalog</span>
+                            )}
+                            {!!stop.travelMinutesToNext && (
+                              <span className="block">
+                                {stop.travelMinutesToNext} min transfer buffer
+                                {stop.transferChecked ? " (route checked)" : " (estimated)"}
+                              </span>
+                            )}
                           </p>
                         </div>
                       </div>
@@ -355,6 +372,11 @@ export function ItineraryTab({
                             : stop.costInr === 0
                               ? "Free"
                               : formatMoney(stop.costInr, currency)}
+                          {stop.perPersonCost != null && (
+                            <span className="block text-muted">
+                              {formatMoney(stop.perPersonCost, currency)} per person
+                            </span>
+                          )}
                         </span>
                         <button
                           type="button"

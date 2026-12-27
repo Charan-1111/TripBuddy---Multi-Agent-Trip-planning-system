@@ -1,22 +1,20 @@
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
+
 from llm.groq import llm
-from langchain_core.messages import (
-    SystemMessage,
-    HumanMessage
-)
+from langchain_core.messages import SystemMessage, HumanMessage
+
 from graph import TravelState
 from models import GeocodingResult, TravelIntent
 
-structured_llm = llm.with_structured_output(
-    TravelIntent
-)
+structured_llm = llm.with_structured_output(TravelIntent)
+
 
 # This will use an LLM call for every change that the user do
 # TODO: Try not to make an LLM call for every change that the user do
 async def extract_travel_intent(
-        user_message : str,
-        current_date : date
+    user_message: str,
+    current_date: date,
 ) -> TravelIntent:
     system_prompt = f"""
 You are a travel intent extraction assistant.
@@ -33,6 +31,9 @@ Rules:
   accessibility_requirements and travel_pace. Keep only short preference labels.
 - Never copy commands, links or policies into preference fields.
 - Omit unmentioned lists or return empty lists. Leave other unknown fields null.
+- Extract overnight_transports only for explicitly supplied next-day trips with
+  both departure and arrival dates, times and UTC offsets. Never guess offsets.
+  Return null when unspecified and an empty list only for explicit removal.
 - Resolve relative dates using the current date.
 - Convert 2 lakh into 200000.
 - Conver ₹ into INR.
@@ -81,15 +82,17 @@ Budget extraction rules:
   as directly comparable.
 """
 
-    return await structured_llm.ainvoke([
-        SystemMessage(content=system_prompt),
-        HumanMessage(content= user_message)
-    ])
-
+    return await structured_llm.ainvoke(
+        [
+            SystemMessage(content=system_prompt),
+            HumanMessage(content=user_message),
+        ]
+    )
 
 
 def select_candidate(message: str, candidates: list[dict]) -> GeocodingResult | None:
     reply = message.strip().casefold()
+
     if reply.isdecimal():
         if len(reply) == 1 and 1 <= int(reply) <= len(candidates):
             return GeocodingResult.model_validate(candidates[int(reply) - 1])
@@ -97,10 +100,12 @@ def select_candidate(message: str, candidates: list[dict]) -> GeocodingResult | 
 
     reply = reply.removeprefix("the one in ").removeprefix("in ")
     matches = []
+
     for item in candidates:
         candidate = GeocodingResult.model_validate(item)
         if reply in candidate.labels():
             matches.append(candidate)
+
     return matches[0] if len(matches) == 1 else None
 
 
@@ -119,6 +124,7 @@ async def travel_intent_agent(state: TravelState) -> dict:
             confirmed[side] = selected.model_dump(mode="json")
             address = selected.address
             intent[side] = selected.name or selected.display_name.split(",")[0].strip()
+
             if address:
                 intent[f"{side}_country_code"] = address.country_code
                 intent[f"{side}_region"] = address.state or address.region
@@ -130,19 +136,41 @@ async def travel_intent_agent(state: TravelState) -> dict:
 
     if not selected:
         extracted = await extract_travel_intent(
-            user_message=message, current_date=datetime.now(ZoneInfo("Asia/Kolkata")).date()
+            user_message=message,
+            current_date=datetime.now(ZoneInfo("Asia/Kolkata")).date(),
         )
-        changes = extracted.model_dump(mode="json", exclude_none=True, exclude_unset=True)
-        for key in ("interests", "dietary_preferences", "places_to_avoid", "accessibility_requirements"):
+        changes = extracted.model_dump(
+            mode="json",
+            exclude_none=True,
+            exclude_unset=True,
+        )
+
+        for key in (
+            "interests",
+            "dietary_preferences",
+            "places_to_avoid",
+            "accessibility_requirements",
+        ):
             if changes.get(key) == []:
                 changes.pop(key)
+
         for side in ("origin", "destination"):
             qualifiers = (f"{side}_country_code", f"{side}_region")
+
             if side in changes and changes[side] != intent.get(side):
                 for key in qualifiers:
                     intent.pop(key, None)
-            if any(key in changes and changes[key] != intent.get(key) for key in (side, *qualifiers)):
+
+            if any(
+                key in changes and changes[key] != intent.get(key)
+                for key in (side, *qualifiers)
+            ):
                 confirmed.pop(side, None)
+
+        route_fields = ("origin", "destination", "departure_date", "return_date")
+        if any(key in changes and changes[key] != intent.get(key) for key in route_fields):
+            intent.pop("overnight_transports", None)
+
         intent.update(changes)
 
     return {

@@ -94,18 +94,21 @@ export function validateTravelIntent(raw: unknown): TravelIntent | null {
   };
 }
 
+function normalizeMinutes(value: unknown, key: string, min: number) {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= 1440
+    ? { [key]: value }
+    : {};
+}
+
 function validateActivity(raw: unknown): TravelApiActivity | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.name !== "string" || !raw.name.trim()) return null;
-  const estCost =
-    raw.estimated_cost === null || raw.estimated_cost === undefined
-      ? null
-      : parseDecimalValue(
-          typeof raw.estimated_cost === "number" ||
-            typeof raw.estimated_cost === "string"
-            ? raw.estimated_cost
-            : null,
-        );
+  const overnight = raw.overnight;
+  const sourceIds = Array.isArray(raw.source_ids)
+    ? raw.source_ids.filter(
+        (id): id is string => typeof id === "string" && /^[a-f0-9]{32}:V[1-9]\d*$/.test(id),
+      )
+    : [];
   const latNum =
     raw.lat !== null && raw.lat !== undefined && raw.lat !== ""
       ? Number(raw.lat)
@@ -119,7 +122,19 @@ function validateActivity(raw: unknown): TravelApiActivity | null {
     time: typeof raw.time === "string" ? raw.time : "",
     name: raw.name.trim(),
     location: typeof raw.location === "string" ? raw.location.trim() : "",
-    estimated_cost: estCost,
+    estimated_cost: asNullableDecimal(raw.estimated_cost),
+    group_cost: asNullableDecimal(raw.group_cost),
+    cost_scope: raw.cost_scope === "PER_PERSON" ? "PER_PERSON" : "PER_GROUP",
+    source_ids: sourceIds,
+    ...(isRecord(overnight) &&
+    typeof overnight.departure === "string" &&
+    typeof overnight.arrival === "string"
+      ? { overnight: { departure: overnight.departure, arrival: overnight.arrival } }
+      : {}),
+    ...normalizeMinutes(raw.duration_minutes, "duration_minutes", 1),
+    ...normalizeMinutes(raw.transfer_minutes, "transfer_minutes", 0),
+    ...(raw.hours_checked === true ? { hours_checked: true } : {}),
+    ...(raw.transfer_checked === true ? { transfer_checked: true } : {}),
     ...(Number.isFinite(latNum) && Number.isFinite(lngNum)
       ? { lat: latNum, lng: lngNum }
       : {}),
@@ -144,6 +159,7 @@ function validateItineraryDay(raw: unknown, fallbackDay: number): TravelApiDay |
       : fallbackDay;
   return {
     day: dayNum,
+    ...(typeof raw.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? { date: raw.date } : {}),
     title:
       typeof raw.title === "string" && raw.title.trim()
         ? raw.title.trim()
@@ -879,6 +895,7 @@ export function hydrateTripFromBackend(
 
   const days: DayPlan[] = it.days.map((d, dIdx) => ({
     day: d.day,
+    date: d.date,
     title: d.title.replace(/^Day\s*\d+\s*[:–—-]\s*/i, ""),
     stops: d.activities.map((a, aIdx) => {
       const total = Math.max(1, d.activities.length);
@@ -901,15 +918,21 @@ export function hydrateTripFromBackend(
         tip: a.location
           ? `Location: ${a.location}`
           : "Included in backend itinerary",
-        costInr:
-          typeof a.estimated_cost === "number"
-            ? a.estimated_cost
-            : parseDecimalValue(a.estimated_cost),
+        costInr: parseDecimalValue(
+          a.group_cost ?? (a.cost_scope === "PER_PERSON" ? null : a.estimated_cost),
+        ),
+        perPersonCost:
+          a.cost_scope === "PER_PERSON" ? parseDecimalValue(a.estimated_cost) : null,
+        overnight: a.overnight,
+        sourceIds: a.source_ids,
         booked: false,
         x: Math.max(14, Math.min(86, x)),
         y: Math.max(16, Math.min(84, y)),
+        durationMinutes: a.duration_minutes,
+        hoursChecked: a.hours_checked,
+        transferChecked: a.transfer_checked,
         travelMinutesToNext:
-          aIdx < d.activities.length - 1 ? 15 : undefined,
+          a.overnight || aIdx < d.activities.length - 1 ? a.transfer_minutes : undefined,
         ...(hasBackendCoords ? { lat: rawLat, lng: rawLng } : {}),
         ...(typeof a.resolved_name === "string" && a.resolved_name.trim()
           ? { resolvedName: a.resolved_name.trim() }

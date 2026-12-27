@@ -78,6 +78,7 @@ async def run_travel_agent(
         ),
 
         "itinerary": result.get("itinerary"),
+        "itinerary_validation_errors": result.get("itinerary_validation_errors", []),
 
         "llm_calls": result.get(
             "llm_calls",

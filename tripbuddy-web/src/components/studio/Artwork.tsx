@@ -305,7 +305,8 @@ export function InteractiveRouteMap({
           const next = stops[idx + 1];
           const midX = (stop.x + next.x) / 2;
           const midY = (stop.y + next.y) / 2;
-          const mins = stop.travelMinutesToNext ?? 18;
+          const mins = stop.travelMinutesToNext;
+          if (!mins) return null;
           return (
             <span
               key={`time-${stop.id}`}
