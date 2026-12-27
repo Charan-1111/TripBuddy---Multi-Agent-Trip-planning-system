@@ -25,6 +25,7 @@ import {
   type ClarificationFormValues,
 } from "../utils/travelIntent";
 import { submitTravelRequest } from "../services/travelApi";
+import { hydratePartialTripFromBackend } from "../utils/travelResponse";
 
 export type ConversationAction =
   | { type: "LOAD"; conversation: TravelConversation }
@@ -240,6 +241,7 @@ export interface UseTravelConversationOptions {
   accountScope: string;
   trips: Trip[];
   onTripCompleted: (trip: Trip, openStudio: boolean) => void;
+  onTripIncomplete?: (trip: Trip) => void;
   onNotify?: (message: string) => void;
 }
 
@@ -256,6 +258,7 @@ export function useTravelConversation({
   accountScope,
   trips,
   onTripCompleted,
+  onTripIncomplete,
   onNotify,
 }: UseTravelConversationOptions) {
   const [conversation, dispatch] = useReducer(
@@ -497,6 +500,18 @@ export function useTravelConversation({
           lastRequest: sanitizedRequest,
           lastResponse: result.data,
         });
+        const hasUsefulPartialData = Boolean(
+          result.data.travel_intent?.destination ||
+            result.data.flight_results ||
+            result.data.hotel_results ||
+            result.data.legacy_flight_results_text ||
+            result.data.legacy_hotel_results_text,
+        );
+        if (hasUsefulPartialData && onTripIncomplete) {
+          onTripIncomplete(
+            hydratePartialTripFromBackend(result.data, record.existingTrip),
+          );
+        }
         return result;
       }
 
@@ -542,6 +557,7 @@ export function useTravelConversation({
       isBusy,
       onNotify,
       onTripCompleted,
+      onTripIncomplete,
     ],
   );
 

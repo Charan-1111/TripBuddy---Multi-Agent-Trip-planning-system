@@ -12,12 +12,16 @@ interface TravelChatMessageProps {
   message: ChatMessage;
   onOpenTrip: (tripId: string) => void;
   onSwitchToBuilder?: () => void;
+  onRetry?: () => void;
+  isBusy?: boolean;
 }
 
 export function TravelChatMessage({
   message,
   onOpenTrip,
   onSwitchToBuilder,
+  onRetry,
+  isBusy = false,
 }: TravelChatMessageProps) {
   if (message.role === "user") {
     return (
@@ -63,9 +67,21 @@ export function TravelChatMessage({
         )}
 
         {message.isIncomplete && (
-          <div className="p-3 rounded-xl bg-amber-soft border border-warm text-xs text-primary">
-            The itinerary could not be finalized yet. Provide any missing
-            details below or retry your request.
+          <div className="p-3 rounded-xl bg-amber-soft border border-warm flex flex-wrap items-center justify-between gap-2.5 text-xs text-primary">
+            <span>
+              The itinerary could not be finalized yet. Any available flight &amp;
+              stay research has been synced to Trip Studio.
+            </span>
+            {onRetry && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={onRetry}
+                className="btn-primary px-3 py-1.5 rounded-lg text-11 font-bold shrink-0"
+              >
+                Retry Itinerary
+              </button>
+            )}
           </div>
         )}
 

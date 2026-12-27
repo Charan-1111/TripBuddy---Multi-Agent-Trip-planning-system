@@ -155,6 +155,8 @@ export function TravelConversation({
               message={msg}
               onOpenTrip={onOpenTrip}
               onSwitchToBuilder={onSwitchToBuilder}
+              onRetry={canRetry ? onRetry : undefined}
+              isBusy={isBusy}
             />
           ))}
 

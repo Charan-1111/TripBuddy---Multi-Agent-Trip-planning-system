@@ -285,7 +285,9 @@ export function TripStudioView({
             <div>
               <div className="flex flex-wrap items-center gap-2 text-11 font-mono-num">
                 <span className="px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-xs">
-                  {trip.locationLabel} · {trip.days.length} Days
+                  {trip.days.length > 0
+                    ? `${trip.locationLabel} · ${trip.days.length} Days`
+                    : `${trip.locationLabel} · Research Draft`}
                 </span>
                 {trip.apiSource && (
                   <span className="px-2.5 py-0.5 rounded-full bg-accent-pill font-bold">
@@ -444,6 +446,8 @@ export function TripStudioView({
             onToggleRecommendation={onToggleRecommendation}
             onOptimizeDay={onOptimizeDay}
             onMergeStopCoords={onMergeStopCoords}
+            hasBookingsSection={hasBookingsSection}
+            onViewBookings={() => handleStudioTabClick("bookings")}
             currency={currency}
           />
         )}

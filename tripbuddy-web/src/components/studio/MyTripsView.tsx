@@ -110,7 +110,10 @@ export function MyTripsView({
                 </div>
                 <div className="p-5 flex items-center justify-between text-xs sm:text-sm">
                   <span className="text-secondary font-medium">
-                    {trip.days.length} Days · {trip.squad.length}{" "}
+                    {trip.days.length > 0
+                      ? `${trip.days.length} Days`
+                      : "Research Draft"}{" "}
+                    · {trip.squad.length}{" "}
                     {trip.squad.length === 1 ? "Traveler" : "Travelers"}
                   </span>
                   <span className="font-mono-num font-bold text-primary">
