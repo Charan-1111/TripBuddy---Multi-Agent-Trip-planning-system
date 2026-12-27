@@ -18,9 +18,10 @@ from agents import (
 
 from gaurdrails import validate_travel_intent
 from services import LocationResolver
+from services.evidence_builder import build_travel_evidence
 
 def search_complete(state : TravelState) -> dict:
-    return {}
+    return {"travel_evidence": build_travel_evidence(state).model_dump(mode="json")}
 
 
 def build_travel_agent(

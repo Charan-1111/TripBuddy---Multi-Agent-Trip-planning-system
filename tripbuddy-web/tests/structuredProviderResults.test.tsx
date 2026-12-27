@@ -1,3 +1,4 @@
+import { SafeMarkdown } from "../src/components/studio/SafeMarkdown";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
@@ -613,4 +614,14 @@ test("17: cleans scraped Markdown/UI noise and summarizes hotel excerpts concise
   );
   assert.match(html, /tb-clamp-2/);
   assert.doesNotMatch(html, /Read full excerpt/);
+});
+
+test("Only structured research cards can create external links", () => {
+  assert.equal(validateSafeHttpUrl("https://user:pass@example.org"), null);
+  assert.equal(validateSafeHttpUrl("https://example.org/" + "x".repeat(2083)), null);
+  const html = renderToStaticMarkup(createElement(SafeMarkdown, {
+    markdown: "[Book here](https://example.org) <script>alert(1)</script>",
+  }));
+  assert.match(html, /Book here/);
+  assert.doesNotMatch(html, /href=|<script>/);
 });

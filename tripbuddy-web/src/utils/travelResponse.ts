@@ -223,7 +223,7 @@ export function validateSafeHttpUrl(
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       return null;
     }
-    if (!parsed.hostname) return null;
+    if (!parsed.hostname || parsed.username || parsed.password || parsed.href.length > 2083) return null;
     return {
       href: parsed.toString(),
       hostname: parsed.hostname.replace(/^www\./i, ""),
