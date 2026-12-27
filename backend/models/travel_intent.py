@@ -4,6 +4,8 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
+from .travels import OvernightTransport
+
 """
     Most of the fields are optional
     Because the user may rarely provide all the information at once
@@ -27,6 +29,11 @@ class TravelIntent(BaseModel):
 
     departure_date: date | None = None
     return_date: date | None = None
+
+    overnight_transports: list[OvernightTransport] | None = Field(
+        default=None,
+        max_length=30,
+    )
 
     trip_type : Literal[
         "ONE_WAY",

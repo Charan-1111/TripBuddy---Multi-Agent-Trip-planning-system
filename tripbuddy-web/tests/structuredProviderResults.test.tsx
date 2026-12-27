@@ -6,9 +6,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   classifyTravelResponse,
+  hydrateTripFromBackend,
   cleanHotelResearchSnippet,
   formatFlightTimestamp,
   validateSafeHttpUrl,
+  validateItinerary,
   validateTravelApiResponse,
 } from "../src/utils/travelResponse";
 import { conversationReducer } from "../src/hooks/useTravelConversation";
@@ -624,4 +626,49 @@ test("Only structured research cards can create external links", () => {
   }));
   assert.match(html, /Book here/);
   assert.doesNotMatch(html, /href=|<script>/);
+});
+
+test("Keeps server timing and drops invalid minute values", () => {
+  const result = validateItinerary({
+    destination: "Goa",
+    days: [{ day: 1, date: "2030-03-01", activities: [
+      { name: "Museum", duration_minutes: 180, transfer_minutes: 20 },
+      { name: "Walk", duration_minutes: -5, transfer_minutes: "10" },
+    ] }],
+  });
+  assert.equal(result?.days[0].date, "2030-03-01");
+  const stops = result?.days[0].activities;
+  assert.equal(stops?.[0].duration_minutes, 180);
+  assert.equal(stops?.[0].transfer_minutes, 20);
+  assert.equal(stops?.[1].duration_minutes, undefined);
+  assert.equal(stops?.[1].transfer_minutes, undefined);
+});
+
+test("Uses group totals and preserves local overnight arrival offsets", () => {
+  const overnight = {
+    departure: "2030-03-01T23:00:00+05:30",
+    arrival: "2030-03-02T07:00:00+04:00",
+  };
+  const response = validateTravelApiResponse(makeRawEnvelope({
+    itinerary: {
+      destination: "Goa",
+      days: [{
+        day: 1,
+        activities: [{
+          name: "Train",
+          cost_scope: "PER_PERSON",
+          estimated_cost: "10.25",
+          group_cost: "41.00",
+          overnight,
+          transfer_minutes: 30,
+        }],
+      }],
+    },
+  }));
+  assert.ok(response);
+  const stop = hydrateTripFromBackend(response).days[0].stops[0];
+  assert.equal(stop.costInr, 41);
+  assert.equal(stop.perPersonCost, 10.25);
+  assert.equal(stop.overnight?.arrival, overnight.arrival);
+  assert.equal(stop.travelMinutesToNext, 30);
 });

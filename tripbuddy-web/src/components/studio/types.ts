@@ -73,7 +73,20 @@ export interface TravelApiRequest {
   longitude?: number;
 }
 
+export interface OvernightTransport {
+  departure: string;
+  arrival: string;
+}
+
 export interface TravelApiActivity {
+  overnight?: OvernightTransport;
+  cost_scope?: "PER_GROUP" | "PER_PERSON";
+  group_cost?: number | string | null;
+  source_ids?: string[];
+  duration_minutes?: number;
+  transfer_minutes?: number;
+  hours_checked?: boolean;
+  transfer_checked?: boolean;
   time: string;
   name: string;
   location: string;
@@ -85,6 +98,7 @@ export interface TravelApiActivity {
 }
 
 export interface TravelApiDay {
+  date?: string;
   day: number;
   title: string;
   activities: TravelApiActivity[];
@@ -242,6 +256,12 @@ export interface RecommendationItem {
 }
 
 export interface StopItem {
+  overnight?: OvernightTransport;
+  perPersonCost?: number | null;
+  sourceIds?: string[];
+  durationMinutes?: number;
+  transferChecked?: boolean;
+  hoursChecked?: boolean;
   id: string;
   time: string;
   category: string;
@@ -261,6 +281,7 @@ export interface StopItem {
 }
 
 export interface DayPlan {
+  date?: string;
   day: number;
   title: string;
   stops: StopItem[];

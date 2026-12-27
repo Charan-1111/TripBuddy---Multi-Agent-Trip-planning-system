@@ -241,3 +241,35 @@ The tests exercise validation and clarification logic without starting the serve
 ### Before exposing the API publicly
 
 The current [router](server/router.py) allows all CORS origins, even though Compose passes `FRONTEND_ORIGINS`. The travel endpoint accepts caller-supplied thread IDs without an ownership check. Add authentication, enforce thread ownership and configure allowed origins before sharing a deployment across users. Account for conversation text and location data in checkpoint retention and provider access decisions.
+
+### Itinerary timing and cost coverage
+
+Each activity has a local `HH:MM` start, a required integer `duration_minutes` (1–1440) and an optional `transfer_minutes` buffer after the stop (default 0). The next stop can start exactly when the buffer ends. Ordinary activities and transfers must finish by midnight. The server assigns calendar dates from the departure date.
+
+For overnight transport, supply both dates, local times and UTC offsets. For example, a departure at `2030-03-01T23:00:00+05:30` and arrival at `2030-03-02T07:00:00+04:00` take 570 minutes. The `overnight_transport` activity must be last on its departure day and arrive the next local day within the itinerary. The transfer buffer applies after arrival. Times come from the travel request and do not establish availability.
+
+Activity `estimated_cost` uses `cost_scope` of `PER_GROUP` (default) or `PER_PERSON`. The server multiplies per-person costs by the combined adult, child and infant count. Use `group_cost` for totals. A null cost is unknown.
+
+The response includes `itinerary.budget_assessment`. Decimal amounts are serialized as strings. Known costs are group estimates for listed activities, food and local transport. Unknown costs stay distinct from free activities. Requested flight and hotel prices remain unknown with the current providers. A transfer buffer supplies no fare. When costs are incomplete, `estimated_total_cost` is null. The assessment covers the listed scope only. An over-budget draft is rejected before publication. After failed attempts, inspect `itinerary_validation_errors` for field paths, codes and messages.
+
+#### Optional venue checks
+
+Set `TRIPBUDDY_VENUES_FILE` to a trusted local JSON file and restart the backend when it changes. This illustrative fixture shows the format.
+
+```json
+[
+  {
+    "destination": "Example City",
+    "destination_aliases": ["Example Town"],
+    "location": "Example Museum",
+    "lat": 10.2,
+    "lng": 75.3,
+    "hours": {"2030-03-01": [["09:00", "12:00"], ["13:00", "17:00"]], "2030-03-02": []},
+    "transfers": {"Example Park": 25}
+  }
+]
+```
+
+Use distinct venue names. Locations match case-insensitively and transfer keys use the next stop's exact location. A visit must fit inside one local opening interval. An empty list means closed. Missing dates or routes remain unchecked. Transfer values are minimum minutes for the specified direction. The server adds coordinates for unique matches and sets `hours_checked` and `transfer_checked` independently. Missing or invalid files leave these checks unavailable. No live venue or traffic service is called.
+
+Each published activity has a `source_ids` list. A unique match in the venue catalog gets a snapshot-scoped ID referencing `itinerary.venue_sources`. This establishes the venue match only. Hours and transfer checks have separate flags. Unmatched stops and overnight travel have no venue references.

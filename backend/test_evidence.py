@@ -9,7 +9,7 @@ from agents.final_agent import final_agent
 from agents.itinerary import itinerary_agent
 from graph import build_travel_agent
 from gaurdrails.evidence_validator import validate_claims
-from gaurdrails.itinerary_validator import validate_itinerary
+from gaurdrails.itinerary_validator import validate_itinerary_requirements
 from logic import run_travel_agent
 from models import TravelIntent, TripItinerary
 from models.final_response import FinalTravelDraft
@@ -19,7 +19,7 @@ INTENT = dict(destination="Goa", departure_date="2099-02-01", return_date="2099-
               requested_services=["itinerary"], adults=2, dietary_preferences=["vegetarian"])
 PLAN = dict(destination="Goa", duration_days=1, currency="INR", days=[
     dict(day=1, title="Historic district", activities=[
-        dict(time="10:00", name="Museum visit", location="Panaji", estimated_cost=100)
+        dict(time="10:00", duration_minutes=60, name="Museum visit", location="Panaji", estimated_cost=100)
     ])
 ])
 HOTELS = dict(provider="tavily", status="PARTIAL_SUCCESS", results=[
@@ -74,19 +74,23 @@ class EvidenceTests(unittest.TestCase):
 
     def test_invalid_itinerary(self):
         intent = TravelIntent(**INTENT, total_budget=60, total_budget_scope="PER_PERSON")
-        self.assertFalse(validate_itinerary(TripItinerary(**PLAN), intent))
-        for changes in [dict(destination="Paris"), dict(currency="USD"), dict(duration_days=2),
-                        dict(days=PLAN["days"] * 2), dict(estimated_total_cost=121),
+        validation = validate_itinerary_requirements(TripItinerary(**PLAN), intent)
+        self.assertFalse(validation.errors)
+        self.assertEqual(validation.budget_assessment.total_budget, 120)
+        for changes in [dict(duration_days=2), dict(days=PLAN["days"] * 2)]:
+            with self.assertRaises(ValidationError):
+                TripItinerary(**{**PLAN, **changes})
+        for changes in [dict(destination="Paris"), dict(currency="USD"), dict(estimated_total_cost=121),
                         dict(estimated_total_cost=50), dict(recommendations=["Confirmed reservation"]),
                         dict(recommendations=["https://example.org"])]:
-            self.assertTrue(validate_itinerary(TripItinerary(**{**PLAN, **changes}), intent))
+            self.assertTrue(validate_itinerary_requirements(TripItinerary(**{**PLAN, **changes}), intent).errors)
         for cost in [-1, float("nan"), float("inf")]:
             with self.assertRaises(ValidationError):
                 TripItinerary(**PLAN, estimated_total_cost=cost)
 
     def test_bounded_retries(self):
         with patch("agents.itinerary.structured_llm", invoke=Mock(side_effect=[
-            RuntimeError("SECRET_ERROR"), dict(PLAN, destination="Paris"), PLAN
+            dict(PLAN, days=[]), dict(PLAN, destination="Paris"), PLAN
         ])) as model:
             result = itinerary_agent(self.state)
         self.assertEqual(result["llm_calls"], 3)

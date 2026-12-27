@@ -39,7 +39,7 @@ class TravelState(TypedDict):
     itinerary : dict | None
 
     travel_evidence: dict | None
-    itinerary_validation_errors: list[str]
+    itinerary_validation_errors: list[dict]
     response_validation_errors: list[str]
 
     # Observability

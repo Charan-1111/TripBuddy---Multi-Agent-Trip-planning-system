@@ -44,6 +44,11 @@ def render_response(evidence: TravelEvidence, services: set[str], draft: FinalTr
             unit = "day" if days == 1 else "days"
             sections.append(f"Your suggested itinerary covers {days} {unit}. "
                             "Costs are estimates and may exclude travel and accommodation.")
+            budget = itinerary.get("budget_assessment")
+            if budget and budget["missing_categories"]:
+                missing = ", ".join(item.replace("_", " ") for item in budget["missing_categories"])
+                sections.append(f"Known group estimates: {budget['currency']} {budget['known_cost']}. "
+                                f"Incomplete costs: {missing}. The full trip cost is unknown.")
         else:
             sections.append("I couldn't validate the itinerary. Please try again.")
     return "\n\n".join(sections) or "Which travel services would you like?", errors
