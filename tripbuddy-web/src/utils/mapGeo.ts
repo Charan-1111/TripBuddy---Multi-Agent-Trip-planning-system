@@ -176,14 +176,14 @@ export const VENUE_COORDS: readonly VenueCoordEntry[] = [
   { rx: /\bsaheliyon\b/i, lat: 24.6027, lng: 73.6852, label: "Saheliyon-ki-Bari Gardens" },
   { rx: /\bhathi pol\b/i, lat: 24.5856, lng: 73.6874, label: "Hathi Pol Bazaar, Udaipur" },
 
-  // Manali (curated neighborhood & landmark entries)
-  { rx: /\bsimsa(\s+village)?\b/i, lat: 32.2215, lng: 77.1846, label: "Simsa Village, Manali" },
-  { rx: /\bmall road\b/i, lat: 32.242, lng: 77.1885, label: "Mall Road, Manali" },
-  { rx: /\b(hadimba|dhungri)\b/i, lat: 32.2481, lng: 77.1806, label: "Hadimba Devi Temple" },
+  // Manali (7 curated neighborhood & landmark entries)
+  { rx: /\b(simsa|ridge view|misty mountains|devlok)\b/i, lat: 32.2215, lng: 77.1846, label: "Simsa Village, Manali" },
+  { rx: /mall road.*manali|manali.*mall road|\bmall road\b/i, lat: 32.242, lng: 77.1885, label: "Mall Road, Manali" },
+  { rx: /\b(hadimba|dhungri)\b/i, lat: 32.2484, lng: 77.1806, label: "Hadimba Devi Temple" },
   { rx: /\b(cafe 1947|old manali|dylan)\b/i, lat: 32.2564, lng: 77.1753, label: "Old Manali" },
-  { rx: /\b(atal tunnel|sissu)\b/i, lat: 32.478, lng: 77.1292, label: "Atal Tunnel & Sissu" },
-  { rx: /\bsolang\b/i, lat: 32.3164, lng: 77.1573, label: "Solang Valley" },
-  { rx: /\b(jogini|vashisht)\b/i, lat: 32.2654, lng: 77.1873, label: "Jogini Falls & Vashisht" },
+  { rx: /\b(atal tunnel|sissu)\b/i, lat: 32.4783, lng: 77.1243, label: "Atal Tunnel & Sissu" },
+  { rx: /\bsolang\b/i, lat: 32.3166, lng: 77.1574, label: "Solang Valley" },
+  { rx: /\b(jogini|vashisht)\b/i, lat: 32.2646, lng: 77.1731, label: "Jogini Waterfall Trail" },
   { rx: /\bnaggar\b/i, lat: 32.1114, lng: 77.1636, label: "Naggar Castle" },
 
   // Ladakh (2 core entries + seeded stops)
@@ -260,7 +260,7 @@ export function isVagueHotelLocation(
   const loc = (stop.neighborhood ?? "").trim();
   return (
     !loc ||
-    /^(hotel|your hotel|the hotel|stay|accommodation|hotel restaurant|hotel dining|hotel xyz)$/i.test(
+    /^(hotel|your hotel|the hotel|stay|accommodation|hotel restaurant|hotel dining|hotel xyz|nearby restaurant)$/i.test(
       loc,
     )
   );

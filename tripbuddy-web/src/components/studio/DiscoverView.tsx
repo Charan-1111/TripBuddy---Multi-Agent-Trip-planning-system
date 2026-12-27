@@ -155,8 +155,10 @@ export function DiscoverView({
             </span>
             <h1 className="tb-hero-title hero-enter-2">
               Craft journeys that feel like{" "}
-              <span style={{ color: "#F48361" }}>postcards</span>, not
-              spreadsheets.
+              <span className="italic font-normal" style={{ color: "#F9D9C8" }}>
+                postcards
+              </span>
+              , not spreadsheets.
             </h1>
             <p className="tb-hero-subtitle hero-enter-3">
               Start with a short idea or build every detail visually — Vihaarii

@@ -257,6 +257,11 @@ test("Manali regression: named check-in neighborhood resolves instead of default
       title: "Morning breakfast",
       neighborhood: "Hotel",
     }),
+    makeStop({
+      id: "m-s5",
+      title: "Local dinner",
+      neighborhood: "Nearby restaurant",
+    }),
   ]);
 
   const hydrated = attachCoordsToTrip(trip, {});
@@ -275,10 +280,13 @@ test("Manali regression: named check-in neighborhood resolves instead of default
   assert.equal(stops[2].lat, 32.2564);
   assert.equal(stops[2].lng, 77.1753);
 
-  // Stop 4 ("Hotel") inherits dynamic Simsa Village anchor instead of Old Manali Cottage
+  // Stop 4 ("Hotel") and Stop 5 ("Nearby restaurant") inherit dynamic Simsa Village anchor
   assert.equal(stops[3].isHotelAnchor, true);
   assert.equal(stops[3].lat, 32.2215);
   assert.equal(stops[3].lng, 77.1846);
+  assert.equal(stops[4].isHotelAnchor, true);
+  assert.equal(stops[4].lat, 32.2215);
+  assert.equal(stops[4].lng, 77.1846);
 
   // Day route covers ~4-7 km road estimate across Manali instead of 0 km
   const route = estimateDayRouteSync(hydrated.days[0]);
