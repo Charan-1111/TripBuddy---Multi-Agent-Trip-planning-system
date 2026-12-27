@@ -57,6 +57,7 @@ export interface TravelIntent {
   adults: number | null;
   children: number | null;
   infants: number | null;
+  total_budget_scope?: "PER_PERSON" | "PER_GROUP" | null;
   total_budget: number | string | null;
   currency: string | null;
   cabin_class: CabinClass | null;
@@ -116,7 +117,19 @@ export interface TravelApiDay {
   activities: TravelApiActivity[];
 }
 
+export interface BudgetAssessment {
+  currency: string;
+  status: string;
+  verified_cost: number;
+  estimated_cost: number;
+  known_cost: number;
+  remaining_budget: number | null;
+  budget_exceeded_by: number | null;
+  missing_categories: string[];
+}
+
 export interface TravelApiItinerary {
+  budget_assessment?: BudgetAssessment | null;
   scheduleWarnings?: string[];
   destination: string;
   duration_days: number;
@@ -419,6 +432,7 @@ export interface Trip {
   legacyFlightResultsText?: string | null;
   legacyHotelResultsText?: string | null;
   itineraryCurrency?: string;
+  budgetAssessment?: BudgetAssessment | null;
   apiEstimatedTotal?: number | null;
   recommendations?: RecommendationItem[];
 }

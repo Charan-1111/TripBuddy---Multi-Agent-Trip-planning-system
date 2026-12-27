@@ -1,6 +1,5 @@
 from datetime import date as CalendarDate
 from datetime import timedelta, timezone
-from decimal import Decimal
 from typing import Annotated, Literal, Self, TypeVar
 
 from pydantic import (
@@ -13,6 +12,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from .expense import BudgetAssessment, Money as Cost
 from .feasibility import ActivityVerification, FeasibilityAssessment
 from .route import RouteEstimate
 
@@ -20,7 +20,6 @@ Label = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=150),
 ]
-Cost = Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
 Clock = Annotated[str, Field(pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")]
 
 T = TypeVar("T")
@@ -175,7 +174,6 @@ class TripItinerary(BaseModel):
     currency: str = Field(pattern=r"^[A-Z]{3}$")
     days: ItineraryDays[ItineraryDay]
 
-    estimated_total_cost: Cost | None = None
     recommendations: list[Label] = Field(default_factory=list, max_length=10)
 
     @model_validator(mode="after")
@@ -217,23 +215,9 @@ class ValidationIssue(BaseModel):
     message: str
 
 
-class BudgetAssessment(BaseModel):
-    currency: str
-    known_cost: Decimal
-    total_budget: Decimal | None
-    category_costs: dict[str, Decimal]
-    missing_categories: list[str]
-    status: Literal[
-        "WITHIN_ESTIMATED_BUDGET",
-        "OVER_BUDGET",
-        "INCOMPLETE",
-        "NO_BUDGET",
-    ]
-
-
 class ItineraryValidationResult(BaseModel):
     errors: list[ValidationIssue]
-    budget_assessment: BudgetAssessment
+    budget_assessment: BudgetAssessment | None
 
 
 # Only application code supplies dates, venue evidence and budget assessments.
@@ -267,6 +251,7 @@ class PlannedDay(ItineraryDay):
 
 
 class PublishedItinerary(TripItinerary):
+    estimated_total_cost: Cost | None = None
     days: ItineraryDays[PlannedDay]
     budget_assessment: BudgetAssessment
     feasibility: FeasibilityAssessment

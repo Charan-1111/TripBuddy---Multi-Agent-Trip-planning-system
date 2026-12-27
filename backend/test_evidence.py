@@ -80,11 +80,10 @@ class EvidenceTests(unittest.TestCase):
         for changes in [dict(duration_days=2), dict(days=PLAN["days"] * 2)]:
             with self.assertRaises(ValidationError):
                 TripItinerary(**{**PLAN, **changes})
-        for changes in [dict(destination="Paris"), dict(currency="USD"), dict(estimated_total_cost=121),
-                        dict(estimated_total_cost=50), dict(recommendations=["Confirmed reservation"]),
+        for changes in [dict(destination="Paris"), dict(currency="USD"), dict(recommendations=["Confirmed reservation"]),
                         dict(recommendations=["https://example.org"])]:
             self.assertTrue(validate_itinerary_requirements(TripItinerary(**{**PLAN, **changes}), intent).errors)
-        for cost in [-1, float("nan"), float("inf")]:
+        for cost in [0, 50, 121, -1, float("nan"), float("inf")]:
             with self.assertRaises(ValidationError):
                 TripItinerary(**PLAN, estimated_total_cost=cost)
 

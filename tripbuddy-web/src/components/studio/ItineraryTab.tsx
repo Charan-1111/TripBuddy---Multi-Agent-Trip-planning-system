@@ -252,6 +252,27 @@ export function ItineraryTab({
         </div>
       )}
 
+      {trip.budgetAssessment && (
+        <aside className="card-tactile rounded-xl p-4 text-sm" aria-label="Group costs">
+          <strong>Group costs in {trip.budgetAssessment.currency}</strong>
+          {trip.budgetAssessment.status !== "UNKNOWN" && (
+            <p>
+              Known subtotal {trip.budgetAssessment.known_cost} · Verified {trip.budgetAssessment.verified_cost}
+              {" · "}Estimated {trip.budgetAssessment.estimated_cost}
+            </p>
+          )}
+          {!!trip.budgetAssessment.missing_categories.length && (
+            <p>Full cost unknown. Missing prices for {trip.budgetAssessment.missing_categories.join(", ").replaceAll("_", " ")}.</p>
+          )}
+          {trip.budgetAssessment.remaining_budget !== null && (
+            <p>Remaining after listed costs {trip.budgetAssessment.remaining_budget}</p>
+          )}
+          {trip.budgetAssessment.budget_exceeded_by !== null && (
+            <p>Over budget by at least {trip.budgetAssessment.budget_exceeded_by}</p>
+          )}
+        </aside>
+      )}
+
       {!!trip.scheduleWarnings?.length && (
         <aside className="rounded-xl bg-amber-soft p-3 text-sm" aria-label="Schedule checks">
           {trip.scheduleWarnings.map((warning) => <p key={warning}>{warning}</p>)}
@@ -566,6 +587,7 @@ export function ItineraryTab({
             </div>
 
             <form
+              autoComplete="off"
               onSubmit={(e) => {
                 e.preventDefault();
                 submitRefine();
@@ -574,6 +596,8 @@ export function ItineraryTab({
             >
               <input
                 type="text"
+                autoComplete="off"
+                aria-autocomplete="none"
                 value={refineInput}
                 onChange={(e) => setRefineInput(e.target.value)}
                 placeholder={`Ask Vihaarii AI to refine Day ${currentDay?.day ?? 1}... e.g., Add a sunset cafe`}

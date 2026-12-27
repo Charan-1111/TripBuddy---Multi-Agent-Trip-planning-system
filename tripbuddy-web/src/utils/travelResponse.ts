@@ -1,5 +1,6 @@
 import type {
   ArtworkVariant,
+  BudgetAssessment,
   CabinClass,
   DayPlan,
   FlightCapabilities,
@@ -84,6 +85,10 @@ export function validateTravelIntent(raw: unknown): TravelIntent | null {
     adults: asNullableNumber(raw.adults),
     children: asNullableNumber(raw.children),
     infants: asNullableNumber(raw.infants),
+    total_budget_scope:
+      raw.total_budget_scope === "PER_PERSON" || raw.total_budget_scope === "PER_GROUP"
+        ? raw.total_budget_scope
+        : null,
     total_budget: asNullableDecimal(raw.total_budget),
     currency: asNullableString(raw.currency),
     cabin_class: normalizeCabinClass(raw.cabin_class),
@@ -191,6 +196,34 @@ function validateItineraryDay(raw: unknown, fallbackDay: number): TravelApiDay |
   };
 }
 
+function validateBudget(raw: unknown, currency: string): BudgetAssessment | null {
+  if (!isRecord(raw) || raw.currency !== currency || typeof raw.status !== "string") return null;
+  const missing = raw.missing_categories;
+  if (!Array.isArray(missing) || !missing.every((item) => typeof item === "string")) return null;
+
+  function amount(value: unknown) {
+    const parsed = parseDecimalValue(asNullableDecimal(value));
+    return parsed !== null && parsed >= 0 ? parsed : null;
+  }
+
+  const verified = amount(raw.verified_cost);
+  const estimated = amount(raw.estimated_cost);
+  const known = amount(raw.known_cost);
+  if (verified === null || estimated === null || known === null) return null;
+
+  const within = ["WITHIN_ESTIMATED_BUDGET", "WITHIN_VERIFIED_BUDGET"].includes(raw.status);
+  return {
+    currency,
+    status: raw.status,
+    verified_cost: verified,
+    estimated_cost: estimated,
+    known_cost: known,
+    missing_categories: missing,
+    remaining_budget: within && !missing.length ? amount(raw.remaining_budget) : null,
+    budget_exceeded_by: raw.status === "OVER_BUDGET" ? amount(raw.budget_exceeded_by) : null,
+  };
+}
+
 export function validateItinerary(raw: unknown): TravelApiItinerary | null {
   if (!isRecord(raw)) return null;
   if (typeof raw.destination !== "string" || !raw.destination.trim()) {
@@ -216,15 +249,13 @@ export function validateItinerary(raw: unknown): TravelApiItinerary | null {
       ? raw.duration_days
       : days.length;
 
-  const estimatedTotalCost =
-    raw.estimated_total_cost === null || raw.estimated_total_cost === undefined
-      ? null
-      : parseDecimalValue(
-          typeof raw.estimated_total_cost === "number" ||
-            typeof raw.estimated_total_cost === "string"
-            ? raw.estimated_total_cost
-            : null,
-        );
+  const currency = asNullableString(raw.currency)?.toUpperCase() ?? "INR";
+  const budget = validateBudget(raw.budget_assessment, currency);
+  const complete = budget && !budget.missing_categories.length &&
+    ["WITHIN_ESTIMATED_BUDGET", "WITHIN_VERIFIED_BUDGET", "NO_BUDGET"].includes(budget.status);
+  const estimatedTotalCost = raw.budget_assessment === undefined
+    ? parseDecimalValue(asNullableDecimal(raw.estimated_total_cost))
+    : complete ? budget.known_cost : null;
 
   const recommendations = Array.isArray(raw.recommendations)
     ? raw.recommendations
@@ -238,10 +269,8 @@ export function validateItinerary(raw: unknown): TravelApiItinerary | null {
     scheduleWarnings: Array.isArray(scheduleWarnings)
       ? scheduleWarnings.filter((m): m is string => typeof m === "string").slice(0, 5)
       : [],
-    currency:
-      typeof raw.currency === "string" && raw.currency.trim()
-        ? raw.currency.trim().toUpperCase()
-        : "INR",
+    currency,
+    ...(raw.budget_assessment !== undefined ? { budget_assessment: budget } : {}),
     days,
     estimated_total_cost: estimatedTotalCost,
     recommendations,
@@ -1030,6 +1059,7 @@ export function hydrateTripFromBackend(
     legacyFlightResultsText: data.legacy_flight_results_text ?? null,
     legacyHotelResultsText: data.legacy_hotel_results_text ?? null,
     itineraryCurrency: it.currency ?? intent?.currency ?? "INR",
+    budgetAssessment: it.budget_assessment,
     apiEstimatedTotal: estimatedTotal,
     recommendations: (it.recommendations ?? []).map((text, idx) => ({
       id: `rec-${idx}`,
