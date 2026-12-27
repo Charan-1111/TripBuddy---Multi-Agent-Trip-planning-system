@@ -42,5 +42,15 @@ class TravelState(TypedDict):
     itinerary_validation_errors: list[dict]
     response_validation_errors: list[str]
 
+    public_thread_id: str
+    request_id: str
+    request_deadline: float
+    itinerary_attempts: int
+    output_attempts: int
+    validated_answer: str | None
+    final_draft: dict | None
+    planning_status: str | None
+    public_response: dict | None
+
     # Observability
     llm_calls : int

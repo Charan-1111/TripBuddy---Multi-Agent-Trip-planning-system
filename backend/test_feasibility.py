@@ -1,6 +1,7 @@
+import asyncio
 import os
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, patch
 
 import httpx
 
@@ -45,7 +46,7 @@ class FeasibilityTests(unittest.TestCase):
                 Venue(destination="Goa", location="Park", lat=16, lng=74),
             ],
         ))
-        self.model = self.enterContext(patch("agents.itinerary.structured_llm"))
+        self.model = self.enterContext(patch("agents.itinerary.structured_llm", ainvoke=AsyncMock()))
         self.get = self.enterContext(patch("tools.routing_tool.httpx.get"))
         self.get.return_value = matrix()
         self.state = {"travel_intent": INTENT}
@@ -71,8 +72,8 @@ class FeasibilityTests(unittest.TestCase):
         self.assertEqual(cache.shorter_order(records), [1, 3, 2, 4])
 
     def test_repair_uses_existing_slack_and_rounds_up(self):
-        self.model.invoke.return_value = trip()
-        plan = itinerary_agent(self.state)["itinerary"]
+        self.model.ainvoke.return_value = trip()
+        plan = asyncio.run(itinerary_agent(self.state))["itinerary"]
         self.assertIn("73.0,15.0;74.0,16.0", self.get.call_args.args[0])
         first, last = plan["days"][0]["activities"]
         self.assertEqual(first["transfer_minutes"], 16)
@@ -86,16 +87,16 @@ class FeasibilityTests(unittest.TestCase):
 
     def test_retry_reuses_directional_matrix(self):
         reverse = draft(stop("09:00", 60, location="Park"), stop("10:10", 30))
-        self.model.invoke.side_effect = [trip("10:10"), reverse]
-        result = itinerary_agent(self.state)
+        self.model.ainvoke.side_effect = [trip("10:10"), reverse]
+        result = asyncio.run(itinerary_agent(self.state))
         self.get.assert_called_once()
         self.assertEqual(result["llm_calls"], 2)
         record = result["itinerary"]["days"][0]["activities"][0]
         self.assertEqual(record["route_to_next"]["duration_seconds"], 300)
 
     def test_impossible_schedule_not_published(self):
-        self.model.invoke.return_value = trip("10:15")
-        result = itinerary_agent(self.state)
+        self.model.ainvoke.return_value = trip("10:15")
+        result = asyncio.run(itinerary_agent(self.state))
         self.assertIsNone(result["itinerary"])
         self.assertEqual(
             result["itinerary_validation_errors"][0]["code"],
@@ -104,22 +105,22 @@ class FeasibilityTests(unittest.TestCase):
         self.get.assert_called_once()
 
     def test_unavailable_routes_and_new_turn(self):
-        self.model.invoke.return_value = trip()
+        self.model.ainvoke.return_value = trip()
         self.get.side_effect = [httpx.ReadTimeout("secret"), matrix(None), matrix(-1)]
         for _ in range(3):
-            plan = itinerary_agent(self.state)["itinerary"]
+            plan = asyncio.run(itinerary_agent(self.state))["itinerary"]
             issues = plan["feasibility"]["issues"]
             self.assertIn("ROUTE_UNKNOWN", [i["code"] for i in issues])
             self.assertEqual(plan["feasibility"]["routes_checked"], 0)
         self.assertEqual(self.get.call_count, 3)
 
     def test_local_checks_before_provider(self):
-        self.model.invoke.return_value = trip()
+        self.model.ainvoke.return_value = trip()
         state = {"travel_intent": dict(
             INTENT, arrival_time="08:30", arrival_buffer_minutes=31,
             departure_time="12:00", departure_buffer_minutes=61,
         )}
-        result = itinerary_agent(state)
+        result = asyncio.run(itinerary_agent(state))
         self.get.assert_not_called()
         self.assertEqual(
             [issue["code"] for issue in result["itinerary_validation_errors"]],

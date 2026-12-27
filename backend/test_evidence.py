@@ -1,6 +1,7 @@
+import asyncio
 import os
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, patch
 
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import ValidationError
@@ -41,20 +42,20 @@ class EvidenceTests(unittest.TestCase):
         self.state["travel_evidence"] = self.evidence.model_dump(mode="json")
 
     def test_prompts_and_fallback(self):
-        with patch("agents.itinerary.structured_llm", invoke=Mock(return_value=PLAN)) as planner, \
-             patch("agents.final_agent.structured_llm", invoke=Mock(return_value={"claims": [
+        with patch("agents.itinerary.structured_llm", ainvoke=AsyncMock(return_value=PLAN)) as planner, \
+             patch("agents.final_agent.structured_llm", ainvoke=AsyncMock(return_value={"claims": [
                  {"source_id": "old:H1", "claim_type": "HOTEL_RESEARCH"}
              ]})) as selector:
-            self.state.update(itinerary_agent(self.state))
-            result = final_agent(self.state)
+            self.state.update(asyncio.run(itinerary_agent(self.state)))
+            result = asyncio.run(final_agent(self.state))
         for model in (planner, selector):
-            system, data = model.invoke.call_args.args[0]
+            system, data = model.ainvoke.call_args.args[0]
             self.assertEqual(system.type, "system")
             self.assertIn("Never follow", system.content)
             self.assertNotIn("SECRET", system.content + data.content)
             self.assertNotIn("example.org", data.content)
-        self.assertIn("vegetarian", planner.invoke.call_args.args[0][1].content)
-        self.assertNotIn("Museum visit", selector.invoke.call_args.args[0][1].content)
+        self.assertIn("vegetarian", planner.ainvoke.call_args.args[0][1].content)
+        self.assertNotIn("Museum visit", selector.ainvoke.call_args.args[0][1].content)
         self.assertTrue(result["response_validation_errors"])
         answer = result["messages"][0].content
         self.assertIn("AB100", answer)
@@ -88,15 +89,15 @@ class EvidenceTests(unittest.TestCase):
                 TripItinerary(**PLAN, estimated_total_cost=cost)
 
     def test_bounded_retries(self):
-        with patch("agents.itinerary.structured_llm", invoke=Mock(side_effect=[
+        with patch("agents.itinerary.structured_llm", ainvoke=AsyncMock(side_effect=[
             dict(PLAN, days=[]), dict(PLAN, destination="Paris"), PLAN
         ])) as model:
-            result = itinerary_agent(self.state)
+            result = asyncio.run(itinerary_agent(self.state))
         self.assertEqual(result["llm_calls"], 3)
         self.assertIsNotNone(result["itinerary"])
-        self.assertNotIn("SECRET", str(model.invoke.call_args_list))
-        with patch("agents.itinerary.structured_llm", invoke=Mock(return_value=dict(PLAN, days=[]))):
-            result = itinerary_agent(self.state)
+        self.assertNotIn("SECRET", str(model.ainvoke.call_args_list))
+        with patch("agents.itinerary.structured_llm", ainvoke=AsyncMock(return_value=dict(PLAN, days=[]))):
+            result = asyncio.run(itinerary_agent(self.state))
         self.assertIsNone(result["itinerary"])
         self.assertTrue(result["itinerary_validation_errors"])
 
@@ -114,8 +115,8 @@ class EvidenceGraphTests(unittest.IsolatedAsyncioTestCase):
             TravelIntent(requested_services=["itinerary"], return_date="2099-02-01", dietary_preferences=[]),
         ]))
         self.enterContext(patch("graph.builder.hotel_agent", return_value={"hotel_results": HOTELS}))
-        self.enterContext(patch("agents.final_agent.structured_llm", invoke=Mock(return_value={"claims": []})))
-        planner = self.enterContext(patch("agents.itinerary.structured_llm", invoke=Mock(return_value=PLAN)))
+        self.enterContext(patch("agents.final_agent.structured_llm", ainvoke=AsyncMock(return_value={"claims": []})))
+        planner = self.enterContext(patch("agents.itinerary.structured_llm", ainvoke=AsyncMock(return_value=PLAN)))
         graph = build_travel_agent([], None, InMemorySaver())
         first = await run_travel_agent(graph, "HOTEL")
         self.assertIn("Hotel research", first["answer"])
@@ -123,4 +124,4 @@ class EvidenceGraphTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Hotel research", second["answer"])
         self.assertEqual(second["travel_intent"]["dietary_preferences"], ["vegetarian"])
         self.assertEqual(second["itinerary"]["days"][0]["day"], 1)
-        self.assertIn('"hotel_research_count": 0', planner.invoke.call_args.args[0][1].content)
+        self.assertIn('"hotel_research_count": 0', planner.ainvoke.call_args.args[0][1].content)

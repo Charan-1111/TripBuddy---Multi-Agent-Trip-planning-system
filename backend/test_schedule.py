@@ -1,6 +1,7 @@
+import asyncio
 import os
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, patch
 
 import httpx
 from pydantic import ValidationError
@@ -75,17 +76,20 @@ class ScheduleTests(unittest.TestCase):
 
     @patch("gaurdrails.itinerary_validator.assess_budget", wraps=assess_budget)
     def test_budget_assessed_once(self, assess):
-        with patch("agents.itinerary.structured_llm", invoke=Mock(return_value=PLAN)):
-            result = itinerary_agent({"travel_intent": INTENT})
+        with patch("agents.itinerary.structured_llm", ainvoke=AsyncMock(return_value=PLAN)):
+            result = asyncio.run(itinerary_agent({"travel_intent": INTENT}))
         self.assertIsNotNone(result["itinerary"])
         assess.assert_called_once()
 
     def test_retries_and_response(self):
         bad = draft(stop("09:00", 180), stop("10:00", 15))
-        with patch("agents.itinerary.structured_llm", invoke=Mock(side_effect=[bad, PLAN])) as model:
-            result = itinerary_agent({"travel_intent": INTENT})
-        self.assertIn("previous one ends", model.invoke.call_args.args[0][0].content)
-        response = TravelResponse(thread_id="x", answer="ok", flight_results=None, hotel_results=None, **result)
+        with patch("agents.itinerary.structured_llm", ainvoke=AsyncMock(side_effect=[bad, PLAN])) as model:
+            result = asyncio.run(itinerary_agent({"travel_intent": INTENT}))
+        self.assertIn("previous one ends", model.ainvoke.call_args.args[0][1].content)
+        response = TravelResponse(
+            thread_id="x", answer="ok", travel_intent=INTENT, planning_status="COMPLETE",
+            service_status={"itinerary": "SUCCESS"}, budget={"status": "NO_BUDGET", "currency": "INR", "known_subtotal": 100}, **result
+        )
         self.assertEqual(str(response.itinerary.days[0].date), INTENT["departure_date"])
         self.assertEqual(response.itinerary.budget_assessment.status, "NO_BUDGET")
 
@@ -96,13 +100,13 @@ class ScheduleTests(unittest.TestCase):
         self.assertFalse(issues)
         self.assertNotIn("lat", days[0]["activities"][0])
 
-    @patch("agents.itinerary.time.sleep")
+    @patch("services.generation.asyncio.sleep")
     def test_provider_failures(self, sleep):
         for status, count in [(401, 1), (429, 3), (503, 3)]:
             req = httpx.Request("POST", "https://example.org")
             error = httpx.HTTPStatusError("SECRET", request=req, response=httpx.Response(status))
-            with patch("agents.itinerary.structured_llm", invoke=Mock(side_effect=error)):
-                result = itinerary_agent({"travel_intent": INTENT})
+            with patch("agents.itinerary.structured_llm", ainvoke=AsyncMock(side_effect=error)):
+                result = asyncio.run(itinerary_agent({"travel_intent": INTENT}))
             self.assertEqual(result["llm_calls"], count)
             self.assertNotIn("SECRET", str(result))
             self.assertIsNone(result["itinerary"])

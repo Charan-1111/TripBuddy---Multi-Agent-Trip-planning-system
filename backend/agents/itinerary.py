@@ -1,31 +1,25 @@
-import json
+import asyncio
 import logging
 import os
 import time
 
-from pydantic import ValidationError
-
-from gaurdrails.feasibility_validator import (
-    assess_feasibility,
-    validate_time_windows,
-)
-from models.feasibility import FeasibilityAssessment
-from tools.routing_tool import RouteCache
-from gaurdrails.generation_errors import generation_failure, schema_issues
-from models.travels import BudgetAssessment, PublishedItinerary, ValidationIssue
-from services.schedule_evidence import check_schedule
-
-from langchain_core.messages import HumanMessage, SystemMessage
-
 from constants.agent_policies import COMMON_TRAVEL_POLICY
 from constants.itinerary_policies import ITINERARY_POLICY
-from graph import TravelState
+from gaurdrails.feasibility_validator import assess_feasibility, validate_time_windows
 from gaurdrails.itinerary_validator import validate_itinerary_requirements
-from services.expense_reconciliation import reconcile_expenses, unknown
+from graph import TravelState
 from llm.groq import llm
 from models import TravelIntent, TripItinerary
+from models.expense import BudgetAssessment
+from models.feasibility import FeasibilityAssessment
+from models.travels import PublishedItinerary, ValidationIssue
 from services.evidence_builder import current_evidence
+from services.expense_reconciliation import assess_budget
+from services.generation import Generation, ITINERARY_SECONDS
+from services.schedule_evidence import check_schedule
+from services.telemetry import metric
 from tools.attraction_tool import research_attractions
+from tools.routing_tool import RouteCache
 from utils.flight_constraints import get_flight_constraints
 
 
@@ -73,10 +67,45 @@ def publish_itinerary(
     return PublishedItinerary.model_validate(output).model_dump(mode="json")
 
 
-def itinerary_agent(state: TravelState):
+async def itinerary_agent(state: TravelState):
+    started = time.monotonic()
+    deadline = min(
+        state.get("request_deadline", float("inf")), started + ITINERARY_SECONDS
+    )
+    run = Generation("itinerary", deadline, state.get("request_id", "-"))
+    itinerary = None
+    try:
+        async with asyncio.timeout(deadline - time.monotonic()):
+            itinerary = await generate_itinerary(state, run)
+    except TimeoutError:
+        run.fail("DEADLINE_EXCEEDED")
+    except Exception as exc:
+        logging.getLogger(__name__).error(
+            "Planning failed request=%s type=%s", run.request_id, type(exc).__name__
+        )
+        run.fail("INTERNAL_VALIDATION_ERROR")
+
+    metric(
+        "itinerary_generation_duration_seconds",
+        time.monotonic() - started,
+        outcome="success" if itinerary else "failed",
+    )
+
+    return {
+        "itinerary": itinerary,
+        "itinerary_attempts": run.attempts,
+        "itinerary_validation_errors": [issue.model_dump() for issue in run.errors[:10]],
+        "llm_calls": state.get("llm_calls", 0) + run.attempts,
+    }
+
+
+async def generate_itinerary(state: TravelState, run: Generation):
     intent = TravelIntent.model_validate(state["travel_intent"])
     evidence = current_evidence(state)
-    candidates = research_attractions(intent, evidence.snapshot_id)
+    if run.deadline <= time.monotonic():
+        run.fail("DEADLINE_EXCEEDED")
+        return None
+    candidates = await asyncio.to_thread(research_attractions, intent, evidence.snapshot_id)
     mode = intent.travel_mode or "DRIVING"
     routes = RouteCache(mode, evidence.snapshot_id)
     configured_buffer = os.getenv("ROUTE_BUFFER_MINUTES", "0")
@@ -146,51 +175,16 @@ def itinerary_agent(state: TravelState):
         "route_buffer_minutes": buffer_minutes,
         "currency": intent.currency or "INR",
     }
-    data = HumanMessage(content=json.dumps(payload, ensure_ascii=False))
+    policy = "\n".join([COMMON_TRAVEL_POLICY, ITINERARY_POLICY, *constraints])
 
-    errors = []
-    itinerary = None
-
-    for attempt in range(1, 4):
-        feedback = [f"{issue.field}: {issue.message}" for issue in errors[:5]]
-        policy = "\n".join(
-            [COMMON_TRAVEL_POLICY, ITINERARY_POLICY, *constraints, *feedback]
-        )
-
-        try:
-            draft = structured_llm.invoke([SystemMessage(content=policy), data])
-            plan = TripItinerary.model_validate(draft)
-        except ValidationError as exc:
-            errors = schema_issues(exc)
-            continue
-        except Exception as exc:
-            code, retry = generation_failure(exc)
-
-            logging.getLogger(__name__).warning(
-                "Itinerary attempt %d failed: %s", attempt, code
-            )
-
-            message = (
-                "Return a valid structured itinerary."
-                if code == "INVALID_OUTPUT"
-                else "Itinerary generation failed."
-            )
-            errors = [ValidationIssue(code=code, field="itinerary", message=message)]
-
-            if not retry or attempt == 3:
-                break
-
-            if code != "INVALID_OUTPUT":
-                time.sleep(0.5 * 2 ** (attempt - 1))
-            continue
-
+    def validate(plan: TripItinerary):
         validation = validate_itinerary_requirements(
             plan, intent, evidence.selected_prices
         )
         errors = validation.errors + validate_time_windows(plan, intent)
 
         if errors:
-            continue
+            return None, errors
 
         days, errors = check_schedule(
             plan,
@@ -199,7 +193,7 @@ def itinerary_agent(state: TravelState):
             candidates=candidates,
         )
         if errors:
-            continue
+            return None, errors
 
         feasibility = assess_feasibility(plan, days, intent, routes, buffer_minutes)
         errors = [
@@ -208,20 +202,18 @@ def itinerary_agent(state: TravelState):
             if issue.severity == "ERROR"
         ]
         if errors:
-            continue
+            return None, errors
 
         budget = validation.budget_assessment
-        # Schedule repair can introduce new transfers after initial validation.
-        additions = [
-            unknown("local_transport", plan.currency, f"days.{day.day - 1}.activities.{i}.transfer")
-            for day, published in zip(plan.days, days, strict=True)
-            for i, activity in enumerate(day.activities)
-            if not activity.transfer_minutes and published["activities"][i]["transfer_minutes"]
-        ]
-        if additions:
-            budget = reconcile_expenses(
-                budget.expenses + additions, plan.currency, budget.total_budget
-            )
+        # Reflect route repairs in the same ledger order used by the public check.
+        repaired = False
+        for day, published in zip(plan.days, days, strict=True):
+            for activity, record in zip(day.activities, published["activities"], strict=True):
+                if record["transfer_minutes"] != activity.transfer_minutes:
+                    activity.transfer_minutes = record["transfer_minutes"]
+                    repaired = True
+        if repaired:
+            budget = assess_budget(plan, intent, evidence.selected_prices)
 
         itinerary = publish_itinerary(
             plan,
@@ -231,10 +223,6 @@ def itinerary_agent(state: TravelState):
             candidates,
             feasibility,
         )
-        break
+        return itinerary, []
 
-    return {
-        "itinerary": itinerary,
-        "itinerary_validation_errors": [issue.model_dump() for issue in errors],
-        "llm_calls": state.get("llm_calls", 0) + attempt,
-    }
+    return await run.run(structured_llm, TripItinerary, policy, payload, validate, limit=3)

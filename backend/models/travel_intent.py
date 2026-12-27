@@ -92,6 +92,8 @@ class TravelIntent(BaseModel):
     flight_budget_scope : Budget_Scope | None = None
     hotel_budget_scope : Budget_Scope | None = None
 
+    requires_live_fares: bool | None = None
+
     requested_services : list[
         Literal["flight", "hotel", "itinerary"]
     ] | None = None

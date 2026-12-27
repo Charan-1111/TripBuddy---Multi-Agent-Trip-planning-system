@@ -3,7 +3,6 @@ import unittest
 from unittest.mock import AsyncMock, patch
 
 import httpx
-from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import ValidationError
 
@@ -94,7 +93,6 @@ class GeocodingTests(unittest.IsolatedAsyncioTestCase):
         self.flight = self.enterContext(patch("graph.builder.FlightAgent.flight_agent", new=AsyncMock(return_value={})))
         self.hotel = self.enterContext(patch("graph.builder.hotel_agent", return_value={}))
         self.itinerary = self.enterContext(patch("graph.builder.itinerary_agent", return_value={}))
-        self.enterContext(patch("graph.builder.final_agent", return_value={"messages": [AIMessage(content="Done")]}))
         return build_travel_agent(AIRPORTS, self.client, InMemorySaver())
 
     async def test_checkpoint_and_selection(self):
@@ -129,4 +127,4 @@ class GeocodingTests(unittest.IsolatedAsyncioTestCase):
         self.payload = None
         result = await run_travel_agent(graph, "fly")
         self.assertEqual(result["flight_results"]["status"], "FAILED")
-        self.assertEqual(result["answer"], "Done")
+        self.assertIn("verify the location", result["answer"])

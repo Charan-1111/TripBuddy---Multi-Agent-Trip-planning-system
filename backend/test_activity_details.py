@@ -1,6 +1,7 @@
+import asyncio
 from decimal import Decimal
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, patch
 
 from pydantic import ValidationError
 
@@ -39,8 +40,8 @@ class ActivityDetailsTests(TestCase):
         plan = draft(ticket, stop("10:00", 30, cost="0.20"))
         intent = dict(INTENT, children=1, infants=1)
 
-        with patch("agents.itinerary.structured_llm", invoke=Mock(return_value=plan)):
-            output = itinerary_agent({"travel_intent": intent})["itinerary"]
+        with patch("agents.itinerary.structured_llm", ainvoke=AsyncMock(return_value=plan)):
+            output = asyncio.run(itinerary_agent({"travel_intent": intent}))["itinerary"]
 
         first = output["days"][0]["activities"][0]
         self.assertEqual(first["estimated_cost"], "0.10")
@@ -88,8 +89,8 @@ class ActivityDetailsTests(TestCase):
             Venue(destination="Goa", location="Museum", lat=15, lng=74)
         ]
         plan = draft(stop("10:00", 60), stop("11:00", 60, location="Park"))
-        with patch("agents.itinerary.structured_llm", invoke=Mock(return_value=plan)):
-            output = itinerary_agent({"travel_intent": INTENT})["itinerary"]
+        with patch("agents.itinerary.structured_llm", ainvoke=AsyncMock(return_value=plan)):
+            output = asyncio.run(itinerary_agent({"travel_intent": INTENT}))["itinerary"]
 
         museum, park = output["days"][0]["activities"]
         source_id, = museum["source_ids"]

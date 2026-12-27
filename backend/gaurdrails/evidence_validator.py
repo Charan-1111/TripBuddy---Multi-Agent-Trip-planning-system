@@ -1,20 +1,44 @@
 from models.evidence import TravelEvidence
 from models.final_response import FinalTravelDraft
+from models.travels import ValidationIssue
 
 
-def validate_claims(draft: FinalTravelDraft, evidence: TravelEvidence, services: set[str]) -> list[str]:
+def selection_issues(
+    draft: FinalTravelDraft, evidence: TravelEvidence, services: set[str]
+) -> list[ValidationIssue]:
     allowed = {}
     if "flight" in services:
         allowed.update({f.source_id: f.evidence_type for f in evidence.flights})
     if "hotel" in services:
         allowed.update({h.source_id: h.evidence_type for h in evidence.hotel_research})
+
     seen = set()
     counts = {}
-    for claim in draft.claims:
-        if allowed.get(claim.source_id) != claim.claim_type or claim.source_id in seen:
-            return ["Invalid, stale or duplicate source reference."]
-        seen.add(claim.source_id)
-        counts[claim.claim_type] = counts.get(claim.claim_type, 0) + 1
-    if set(counts) != set(allowed.values()) or any(n > 3 for n in counts.values()):
-        return ["Select one to three references for each available service."]
-    return []
+    issues = []
+    for index, claim in enumerate(draft.claims):
+        service = "flight" if claim.claim_type == "FLIGHT_STATUS" else "hotel"
+        if service not in services:
+            code, message = "UNREQUESTED_SERVICE", "Select only requested services."
+        elif claim.source_id not in allowed:
+            code, message = "UNKNOWN_EVIDENCE", "Use an ID from this request's evidence."
+        elif allowed[claim.source_id] != claim.claim_type:
+            code, message = "EVIDENCE_TYPE_MISMATCH", "Match the evidence type to its ID."
+        elif claim.source_id in seen:
+            code, message = "DUPLICATE_EVIDENCE", "Select each source only once."
+        else:
+            seen.add(claim.source_id)
+            counts[claim.claim_type] = counts.get(claim.claim_type, 0) + 1
+            continue
+        issues.append(ValidationIssue(code=code, field=f"claims.{index}", message=message))
+
+    if not issues and (set(counts) != set(allowed.values()) or any(n > 3 for n in counts.values())):
+        issues.append(ValidationIssue(
+            code="SELECTION_COUNT",
+            field="claims",
+            message="Select one to three references for each available service.",
+        ))
+    return issues
+
+
+def validate_claims(draft: FinalTravelDraft, evidence: TravelEvidence, services: set[str]) -> list[str]:
+    return [issue.message for issue in selection_issues(draft, evidence, services)]
