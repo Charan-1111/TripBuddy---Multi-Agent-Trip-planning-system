@@ -153,7 +153,7 @@ curl -sS http://localhost:8000/api/travel \
   }'
 ```
 
-The [request runner](logic/run_travel_agent.py) generates a `user_`-prefixed UUID when no ID is supplied. It resets search results, airport selections, itinerary and clarification flags on each turn. Messages accumulate in the checkpoint. Previously supplied coordinates can persist when omitted on a later turn. Start a new thread for a separate trip.
+The [request runner](logic/run_travel_agent.py) generates a `user_`-prefixed UUID when no ID is supplied. It resets search results, airport selections, itinerary and clarification flags on each turn. Messages accumulate in the checkpoint. Omitted coordinates are cleared. The runner also resets evidence, drafts, validation errors, attempt counts and the validated response. Start a new thread for a separate trip.
 
 ### Read the response
 
@@ -166,11 +166,18 @@ A successful handler call returns HTTP 200 with `success: true`. Check `clarific
 | `clarification_required`, `missing_fields` | Whether to ask for more information and which fields or validation issues need attention. |
 | `flight_results`, `hotel_results` | Nullable [provider results](models/provider.py) with `provider`, `status`, `results` and `errors`. Each error has a code, message and optional source. |
 | `itinerary` | Nullable [trip plan](models/travels.py) with destination, duration, currency, daily activities, optional total estimate and recommendations. |
-| `llm_calls` | Call count reported by the graph for this turn. |
+| `planning_status` | `CLARIFICATION_REQUIRED`, `COMPLETE`, `PARTIAL` or `FAILED`. |
+| `service_status` | One outcome per requested service. Empty during clarification. |
+| `warnings` | Public codes and messages covering unavailable services, unverified costs, scheduling and fallback. |
+| `budget` | Group budget, known subtotal, unknown categories and remaining allocation when calculable. Current providers leave `verified_trip_total` null. |
+| `llm_calls`, `itinerary_attempts`, `output_attempts` | Application-level calls for this turn. The total includes intent extraction. |
+
+`COMPLETE` means all requested planning services succeeded within their capabilities. A complete plan can still have an incomplete budget. Explicit requests for live fares receive a capability warning and at most partial fulfillment. When generation fails, check `itinerary_validation_errors` and use the surviving results. A search with no matches returns `NO_RESULTS`. If no requested service produced usable data, the plan status is `FAILED`.
 
 Provider statuses are `SUCCESS`, `PARTIAL_SUCCESS`, `NO_RESULTS` and `FAILED`. For partial results, show usable records and inspect `errors` for gaps.
 
 - **HTTP 422** indicates request validation failed. Inspect `detail` for fields such as a blank message or an unpaired coordinate.
+- **HTTP 504** indicates that the request exceeded the overall time limit.
 - **HTTP 500** with `{"detail":"Unable to generate travel plan."}` means the handler caught an exception. Check the server logs for the underlying error.
 
 ## How the planner works
@@ -180,7 +187,7 @@ The [graph builder](graph/builder.py) wires the agents together. [Routing functi
 ```mermaid
 flowchart TD
     A[Extract travel intent] --> B[Validate trip details]
-    B -->|Missing or conflicting details| C[Ask for clarification and end turn]
+    B -->|Missing or conflicting details| C[Ask for clarification]
     B -->|Flights requested| D[Resolve airports]
     D -->|Unresolved| C
     D --> E[Flight search]
@@ -192,9 +199,22 @@ flowchart TD
     H -->|Itinerary requested| G
     H -->|Search only| I[Compose final answer]
     G --> I
+    I --> J[Validate response contract]
+    C --> J
+    J --> K[Return public response]
 ```
 
 When both searches are requested, flight and hotel agents run in parallel after airport resolution. The itinerary step runs after the searches finish.
+
+### Generation and output guardrails
+
+The [generation loop](services/generation.py) permits three itinerary invocations across 35 seconds including venue research and validation. Each call gets at most 15 seconds. Source selection, when needed, gets two calls sharing 10 seconds. The runner caps the graph at 65 seconds and reserves one second for response construction. SDK retries are disabled. Transient failures use exponential backoff, jitter and `Retry-After`. A delay that would exceed the deadline stops retries. Authentication and configuration failures end the stage immediately.
+
+A repair receives the accepted requirements, the same evidence, up to five field-specific issues and a bounded prior candidate when it parsed successfully. Rejected drafts stay local to the generation loop. After exhaustion, the itinerary is omitted. A failed source selection falls back to provider order. Both the clarification and planning branches validate the [public response](models/responses.py) before returning.
+
+The current flight and hotel result envelopes report `price: null` and `availability: "UNKNOWN"`. A future quote adapter must be registered in [offer policy](services/offer_policy.py) with a maximum age, bind its price to the accepted intent fingerprint and current evidence snapshot, and supply timezone-aware retrieval and expiry timestamps. The allowlist is empty.
+
+Enable INFO logging for `tripbuddy.planning` to collect duration spans and log-based metrics. Use request IDs for correlation only. Model prompts and provider payloads are excluded from these events. External trace exporters require separate configuration and privacy review.
 
 ### Validation rules
 
@@ -213,10 +233,10 @@ At startup, [the application](server/application.py) loads [airports.csv](airpor
 
 ## Development and troubleshooting
 
-Run the focused validation suite from `backend/` with the configured environment active.
+Run the full mocked suite from `backend/` with the configured environment active.
 
 ```bash
-python -m unittest -v test_date_validator test_geocoding test_flight_tool test_tavily_tool
+LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false python -m unittest discover -v
 ```
 
 The tests exercise validation and clarification logic without starting the server. Imports still initialize provider clients. To check the running integration, try the itinerary request above, then a combined request and inspect both provider statuses. Live requests may consume provider quotas.
@@ -240,7 +260,7 @@ The tests exercise validation and clarification logic without starting the serve
 
 ### Before exposing the API publicly
 
-The current [router](server/router.py) allows all CORS origins, even though Compose passes `FRONTEND_ORIGINS`. The travel endpoint accepts caller-supplied thread IDs without an ownership check. Add authentication, enforce thread ownership and configure allowed origins before sharing a deployment across users. Account for conversation text and location data in checkpoint retention and provider access decisions.
+The current [router](server/router.py) allows all CORS origins, even though Compose passes `FRONTEND_ORIGINS`. The travel endpoint namespaces checkpoints by the authenticated identity supplied by ASGI middleware. This project does not install authentication middleware. Anonymous callers with the same thread ID share history. Existing server-issued IDs continue to work anonymously. Custom anonymous IDs and authenticated sessions use new checkpoint namespaces. Configure authentication and allowed origins before sharing a deployment across users. Account for conversation text and location data in checkpoint retention and provider access decisions.
 
 ### Itinerary timing and cost coverage
 

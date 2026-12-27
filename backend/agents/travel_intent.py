@@ -6,6 +6,7 @@ from langchain_core.messages import SystemMessage, HumanMessage
 
 from graph import TravelState
 from models import GeocodingResult, TravelIntent
+from services.telemetry import metric
 
 structured_llm = llm.with_structured_output(TravelIntent)
 
@@ -26,6 +27,7 @@ from the user's message
 
 Rules:
 
+- Set requires_live_fares only for an explicit demand for current ticket prices.
 - Extract only explicitly provided information.
 - Capture interests and preferred attractions, dietary_preferences, places_to_avoid,
   accessibility_requirements and travel_pace. Keep only short preference labels.
@@ -146,6 +148,7 @@ async def travel_intent_agent(state: TravelState) -> dict:
             user_message=message,
             current_date=datetime.now(ZoneInfo("Asia/Kolkata")).date(),
         )
+        metric("llm_invocations_total", agent="intent", outcome="success")
         changes = extracted.model_dump(
             mode="json",
             exclude_none=True,

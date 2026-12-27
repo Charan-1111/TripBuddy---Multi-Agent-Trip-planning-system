@@ -1,8 +1,13 @@
+import re
 from langchain_core.messages import AIMessage
 
 from graph import TravelState
-from gaurdrails.date_validator import MAX_ITINERARY_DAYS
 from constants import QUESTIONS
+
+def place_label(value: str) -> str:
+    plain = re.sub(r"(?i)(?:https?://|www\.)\S+", "", value)
+    return " ".join(re.sub(r"[^\w ,.'’()-]", " ", plain).split())[:160]
+
 
 def clarification_agent(
         state : TravelState
@@ -18,7 +23,7 @@ def clarification_agent(
     pending = state.get("pending_location")
     if pending and pending["candidates"]:
         options = "\n".join(
-            f"{index}. {' '.join(candidate['display_name'].split())}"
+            f"{index}. {place_label(candidate['display_name'])}"
             for index, candidate in enumerate(pending["candidates"], 1)
         )
         questions.append(
@@ -43,6 +48,7 @@ def clarification_agent(
         "messages" : [
             AIMessage(content= message)
         ],
+        "validated_answer": message,
         "clarification_message" : message,
         "clarification_required" : True
     }

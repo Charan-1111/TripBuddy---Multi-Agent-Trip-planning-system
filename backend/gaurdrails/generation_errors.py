@@ -1,6 +1,7 @@
+import json
+
 import groq
 import httpx
-from langchain_core.exceptions import OutputParserException
 from pydantic import ValidationError
 
 from models.travels import ValidationIssue
@@ -14,8 +15,12 @@ MESSAGES = {
     "day_count": "Match duration_days to the number of days.",
     "day_sequence": "Number days consecutively from one.",
 }
-FIELDS = {"days", "activities", "time", "duration_minutes", "transfer_minutes", "estimated_cost",
-          "estimated_total_cost", "title", "location", "name", "currency", "day", "duration_days"}
+FIELDS = {
+    "days", "activities", "time", "duration_minutes", "transfer_minutes",
+    "estimated_cost", "estimated_total_cost", "title", "location", "name",
+    "currency", "day", "duration_days", "destination", "recommendations",
+    "category", "cost_scope", "attraction_id", "overnight", "departure", "arrival",
+}
 
 
 def schema_issues(error: ValidationError) -> list[ValidationIssue]:
@@ -34,7 +39,7 @@ def schema_issues(error: ValidationError) -> list[ValidationIssue]:
 
 
 def generation_failure(exc: Exception) -> tuple[str, bool]:
-    if isinstance(exc, OutputParserException):
+    if isinstance(exc, json.JSONDecodeError):
         return "INVALID_OUTPUT", True
     if isinstance(exc, (groq.APIConnectionError, httpx.TransportError, TimeoutError)):
         return "TRANSPORT_ERROR", True
@@ -44,7 +49,7 @@ def generation_failure(exc: Exception) -> tuple[str, bool]:
             return "ACCESS_DENIED", False
         if status == 429:
             return "RATE_LIMITED", True
-        if status == 400 and getattr(exc, "code", None) == "tool_use_failed":
+        if status == 400 and getattr(exc, "code", None) in {"tool_use_failed", "json_validate_failed"}:
             return "INVALID_OUTPUT", True
         return "PROVIDER_ERROR", status >= 500 or status == 408
     return "GENERATION_ERROR", False

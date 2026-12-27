@@ -31,6 +31,8 @@ class HotelResearchEvidence(BaseModel):
 
 class TravelEvidence(BaseModel):
     snapshot_id: str = Field(default_factory=lambda: uuid4().hex)
+    request_id: str | None = None
+    request_fingerprint: str | None = None
     selected_prices: tuple[ProviderPrice, ...] = Field(default_factory=tuple, max_length=2)
     flights: list[FlightEvidence] = Field(default_factory=list, max_length=10)
     hotel_research: list[HotelResearchEvidence] = Field(default_factory=list, max_length=5)
@@ -40,7 +42,11 @@ class TravelEvidence(BaseModel):
     flight_capabilities: FlightCapabilities = Field(default_factory=FlightCapabilities)
 
     @model_validator(mode="after")
-    def validate_prices(self):
+    def validate_sources(self):
+        for prefix, records in (("F", self.flights), ("H", self.hotel_research)):
+            for index, record in enumerate(records, 1):
+                if record.source_id != f"{self.snapshot_id}:{prefix}{index}":
+                    raise ValueError("Source does not match this evidence snapshot.")
         categories = set()
         sources = set()
         for price in self.selected_prices:

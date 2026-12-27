@@ -31,7 +31,7 @@ def quote_expense(quote: ProviderPrice, intent: TravelIntent) -> Expense:
         units = units * nights if units and nights > 0 else None
 
     return Expense(
-        **quote.model_dump(),
+        **quote.model_dump(exclude={"request_fingerprint", "retrieved_at", "expires_at"}),
         group_cost=quote.amount * units if units else None,
         verification_status="VERIFIED" if units else "UNKNOWN",
     )

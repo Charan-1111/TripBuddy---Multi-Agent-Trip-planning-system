@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
@@ -16,6 +17,9 @@ class ProviderPrice(BaseModel):
 
     provider: str = Field(min_length=1, max_length=80)
     source_id: str = Field(min_length=1, max_length=150)
+    request_fingerprint: str | None = None
+    retrieved_at: datetime | None = None
+    expires_at: datetime | None = None
     category: Literal["flight", "hotel"]
     amount: Money
     currency: Currency

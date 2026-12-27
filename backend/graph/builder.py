@@ -18,10 +18,16 @@ from agents import (
 
 from gaurdrails import validate_travel_intent
 from services import LocationResolver
-from services.evidence_builder import build_travel_evidence
+from services.evidence_builder import normalize_searches
+from services.public_response import public_response
 
 def search_complete(state : TravelState) -> dict:
-    return {"travel_evidence": build_travel_evidence(state).model_dump(mode="json")}
+    return normalize_searches(state)
+
+
+def validate_response(state: TravelState) -> dict:
+    response = public_response(state, state["public_thread_id"])
+    return {"public_response": response, "planning_status": response["planning_status"]}
 
 
 def build_travel_agent(
@@ -105,7 +111,9 @@ def build_travel_agent(
         "final_agent"
     )
 
-    graph.add_edge("clarification", END)
-    graph.add_edge("final_agent", END)
+    graph.add_node("validate_response", validate_response)
+    graph.add_edge("clarification", "validate_response")
+    graph.add_edge("final_agent", "validate_response")
+    graph.add_edge("validate_response", END)
 
     return graph.compile(checkpointer= checkpointer)

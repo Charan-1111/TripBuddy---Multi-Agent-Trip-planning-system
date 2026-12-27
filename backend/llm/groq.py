@@ -10,5 +10,7 @@ if not GROQ_API_KEY:
 
 llm = ChatGroq(
     model = "openai/gpt-oss-120b",
+    max_retries=0,
+    timeout=15,
     api_key= GROQ_API_KEY
 )

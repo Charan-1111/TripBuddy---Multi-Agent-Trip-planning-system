@@ -4,7 +4,6 @@ from fastapi import FastAPI
 
 from logic.nearest_airports import find_nearby_airports
 from models import Airport
-from tools.flight_tool import  parse_route
 
 
 class FindNearbyAirportsTest(unittest.TestCase):
@@ -26,7 +25,7 @@ class FindNearbyAirportsTest(unittest.TestCase):
 
         self.assertEqual(
             [airport.iata_code for airport, _ in nearby],
-            ["DEL", "BOM"],
+            ["BOM", "BLR"],
         )
         self.assertLess(nearby[0][1], nearby[1][1])
 

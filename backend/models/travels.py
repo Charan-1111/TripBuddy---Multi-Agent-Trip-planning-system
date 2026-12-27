@@ -210,6 +210,8 @@ class TripItinerary(BaseModel):
 
 
 class ValidationIssue(BaseModel):
+    severity: Literal["ERROR", "WARNING"] = "ERROR"
+    repairable: bool = True
     code: str
     field: str
     message: str
