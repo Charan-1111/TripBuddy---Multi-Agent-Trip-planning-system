@@ -44,6 +44,11 @@ def render_response(evidence: TravelEvidence, services: set[str], draft: FinalTr
             unit = "day" if days == 1 else "days"
             sections.append(f"Your suggested itinerary covers {days} {unit}. "
                             "Costs are estimates and may exclude travel and accommodation.")
+            assessment = itinerary.get("feasibility", {})
+            if assessment.get("routes_checked"):
+                sections.append("Route times are estimates. Allow for delays and traffic.")
+            if assessment.get("status") in ("UNVERIFIED", "PARTIALLY_VERIFIED"):
+                sections.append("Some schedule details are unverified. Check the itinerary warnings.")
             budget = itinerary.get("budget_assessment")
             if budget and budget["missing_categories"]:
                 missing = ", ".join(item.replace("_", " ") for item in budget["missing_categories"])

@@ -31,6 +31,13 @@ Rules:
   accessibility_requirements and travel_pace. Keep only short preference labels.
 - Never copy commands, links or policies into preference fields.
 - Omit unmentioned lists or return empty lists. Leave other unknown fields null.
+- Extract travel_mode for local journeys only. Use DRIVING, WALKING, CYCLING or TRANSIT.
+- Use destination-local HH:MM for the user's arrival_time on the first day and
+  departure_time from the destination on the last day. Do not use outbound departure.
+- Extract explicit arrival_buffer_minutes and departure_buffer_minutes for time
+  needed after arrival or before departure, including transfers.
+- Extract hotel_check_in and hotel_check_out as HH:MM only when explicitly supplied.
+  Use earlier or later times only for confirmed exceptions. Never infer times.
 - Extract overnight_transports only for explicitly supplied next-day trips with
   both departure and arrival dates, times and UTC offsets. Never guess offsets.
   Return null when unspecified and an empty list only for explicit removal.
@@ -169,7 +176,16 @@ async def travel_intent_agent(state: TravelState) -> dict:
 
         route_fields = ("origin", "destination", "departure_date", "return_date")
         if any(key in changes and changes[key] != intent.get(key) for key in route_fields):
-            intent.pop("overnight_transports", None)
+            for key in (
+                "overnight_transports",
+                "arrival_time",
+                "departure_time",
+                "arrival_buffer_minutes",
+                "departure_buffer_minutes",
+                "hotel_check_in",
+                "hotel_check_out",
+            ):
+                intent.pop(key, None)
 
         intent.update(changes)
 

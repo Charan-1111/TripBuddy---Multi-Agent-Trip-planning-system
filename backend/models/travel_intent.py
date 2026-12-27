@@ -4,7 +4,8 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-from .travels import OvernightTransport
+from .route import TravelMode
+from .travels import Clock, OvernightTransport
 
 """
     Most of the fields are optional
@@ -29,6 +30,14 @@ class TravelIntent(BaseModel):
 
     departure_date: date | None = None
     return_date: date | None = None
+
+    travel_mode: TravelMode | None = None
+    arrival_time: Clock | None = None
+    departure_time: Clock | None = None
+    arrival_buffer_minutes: int | None = Field(default=None, ge=0, le=1440)
+    departure_buffer_minutes: int | None = Field(default=None, ge=0, le=1440)
+    hotel_check_in: Clock | None = None
+    hotel_check_out: Clock | None = None
 
     overnight_transports: list[OvernightTransport] | None = Field(
         default=None,

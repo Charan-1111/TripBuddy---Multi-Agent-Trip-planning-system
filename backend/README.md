@@ -273,3 +273,59 @@ Set `TRIPBUDDY_VENUES_FILE` to a trusted local JSON file and restart the backend
 Use distinct venue names. Locations match case-insensitively and transfer keys use the next stop's exact location. A visit must fit inside one local opening interval. An empty list means closed. Missing dates or routes remain unchecked. Transfer values are minimum minutes for the specified direction. The server adds coordinates for unique matches and sets `hours_checked` and `transfer_checked` independently. Missing or invalid files leave these checks unavailable. No live venue or traffic service is called.
 
 Each published activity has a `source_ids` list. A unique match in the venue catalog gets a snapshot-scoped ID referencing `itinerary.venue_sources`. This establishes the venue match only. Hours and transfer checks have separate flags. Unmatched stops and overnight travel have no venue references.
+
+### Attraction research and visit duration
+
+Before generating the itinerary, TripBuddy ranks matching catalog venues by the
+traveler's interests, excludes named places to avoid and supplies up to 20 candidates.
+If the destination has no catalog entries, an optional `TRIPBUDDY_ATTRACTIONS_URL`
+can point to a trusted HTTP adapter. It receives a GET with `destination` and
+`limit=50` and must return a JSON array of venue records in the format above.
+No external feed is enabled by default. The planner reuses candidates across retries.
+
+Venue records can include `provider_place_id`, `category`, `minimum_visit_minutes`,
+`minimum_verified` and `recommended_visit_minutes`. Only mark a minimum verified
+for a documented requirement. A shorter visit triggers regeneration. Recommendations
+and unverified minima are advisory. When no recommendation is available, supported
+categories use suggested durations scaled by travel pace (relaxed 130%, moderate
+100%, fast 80%). A short visit then gets a `duration_warning` without blocking the trip.
+
+The server checks each supplied `attraction_id` against the current candidates and
+location name. Unique name matches can be linked automatically. Stops without
+evidence remain uncited. `duration_status` distinguishes a checked minimum from an
+estimate or an unverified duration. A checked minimum does not guarantee enough
+time for every traveler.
+
+### Route matrices and schedule feasibility
+
+Set a mode-specific endpoint for an [OSRM Table service](https://project-osrm.org/docs/v5.24.0/api/#table-service)
+that supports duration and distance matrices. For example, a local driving deployment
+could use the following settings.
+
+```dotenv
+TRIPBUDDY_DRIVING_TABLE_URL=http://localhost:5000/table/v1/driving
+ROUTE_BUFFER_MINUTES=5
+```
+
+Use the corresponding `TRIPBUDDY_WALKING_TABLE_URL`, `TRIPBUDDY_CYCLING_TABLE_URL`
+or `TRIPBUDDY_TRANSIT_TABLE_URL` only with a service that implements that mode.
+Driving is the default. Transit requires a compatible adapter. No external route
+request runs without configuration. The default additional buffer is zero.
+
+The planner sends matched stop coordinates, batches up to 24 points per matrix
+and permits up to three simultaneous requests per plan. Directed estimates are
+reused only within one planning turn. OSRM estimates exclude live traffic.
+The planner rounds travel time up to whole minutes and adds the configured buffer
+once. It can expand a short transfer into idle time. Larger conflicts trigger
+regeneration. On flexible sightseeing days, a shorter intermediate stop order
+may be suggested during retry. All revised stops go through validation again.
+
+Provide first-day arrival and last-day departure times in destination local time,
+including any desired time buffers in minutes. Hotel check-in and checkout times
+apply to explicit room access events on the first and last days. The backend
+does not infer reservations or access times from search results.
+
+Read `itinerary.feasibility` for coverage counts and warnings, and each activity's
+`verification` and `route_to_next` for individual checks. A missing route or unknown
+opening hours do not establish feasibility. Unresolved conflicts return a null
+itinerary and structured `itinerary_validation_errors`.

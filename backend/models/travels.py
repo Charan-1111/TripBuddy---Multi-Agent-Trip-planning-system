@@ -13,6 +13,9 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from .feasibility import ActivityVerification, FeasibilityAssessment
+from .route import RouteEstimate
+
 Label = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=150),
@@ -68,10 +71,24 @@ class Activity(BaseModel):
     location: Label
     category: Literal[
         "activity",
+        "attraction",
+        "museum",
+        "historical_site",
+        "park",
+        "restaurant",
+        "shopping",
+        "amusement_park",
+        "viewpoint",
+        "rest",
+        "free_time",
+        "hotel_check_in",
+        "hotel_check_out",
+        "airport_transfer",
         "food",
         "local_transport",
         "overnight_transport",
     ] = "activity"
+    attraction_id: Label | None = None
     overnight: OvernightTransport | None = None
     estimated_cost: Cost | None = None
     cost_scope: Literal["PER_PERSON", "PER_GROUP"] = "PER_GROUP"
@@ -223,16 +240,25 @@ class ItineraryValidationResult(BaseModel):
 class VenueSource(BaseModel):
     destination: Label
     location: Label
-    provider: Literal["venue_catalog"] = "venue_catalog"
+    provider: Literal["venue_catalog", "attraction_feed"] = "venue_catalog"
+    provider_place_id: Label | None = None
 
 
 class PlannedActivity(Activity):
+    duration_status: Literal[
+        "MINIMUM_CHECKED", "ESTIMATED", "UNVERIFIED"
+    ] = "UNVERIFIED"
+    suggested_visit_minutes: int | None = Field(default=None, ge=1, le=1440)
+    duration_warning: Label | None = None
+
     group_cost: Cost | None = None
     source_ids: list[str] = Field(default_factory=list, max_length=1)
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
     hours_checked: bool = False
     transfer_checked: bool = False
+    route_to_next: RouteEstimate | None = None
+    verification: ActivityVerification
 
 
 class PlannedDay(ItineraryDay):
@@ -243,12 +269,16 @@ class PlannedDay(ItineraryDay):
 class PublishedItinerary(TripItinerary):
     days: ItineraryDays[PlannedDay]
     budget_assessment: BudgetAssessment
+    feasibility: FeasibilityAssessment
     venue_sources: dict[str, VenueSource] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def validate_references(self) -> Self:
         for day in self.days:
             for activity in day.activities:
+                if activity.attraction_id and activity.source_ids != [activity.attraction_id]:
+                    raise ValueError("Attraction must match the published source.")
+
                 for source_id in activity.source_ids:
                     source = self.venue_sources.get(source_id)
                     if (

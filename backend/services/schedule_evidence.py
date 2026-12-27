@@ -5,15 +5,18 @@ from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError, model_validator
+from pydantic import Field, TypeAdapter, ValidationError, model_validator
 
-from models.travels import Clock, ValidationIssue, time_to_minutes
+from gaurdrails.visit_duration import check_visit_duration
+from models.attraction import VisitGuidance
+from models.travels import Clock, Label, ValidationIssue, time_to_minutes
 
 
-class Venue(BaseModel):
-    destination: str
+class Venue(VisitGuidance):
+    provider_place_id: Label | None = None
+    destination: Label
     destination_aliases: list[str] = Field(default_factory=list)
-    location: str
+    location: Label
     lat: float = Field(ge=-90, le=90)
     lng: float = Field(ge=-180, le=180)
     hours: dict[date, list[tuple[Clock, Clock]]] = Field(default_factory=dict)
@@ -61,7 +64,61 @@ def same_destination(requested: str, generated: str) -> bool:
     return len(choices) == 1 and choices == canonical(generated)
 
 
-def check_schedule(plan, intent, *, snapshot_id=None):
+def resolve_visit(activity, destination, candidates, venues, snapshot_id):
+    """Return the selected venue, its reference and any matching error."""
+    name = destination_key(activity.location)
+    if activity.attraction_id:
+        selected = candidates.get(activity.attraction_id)
+        if (
+            not selected
+            or activity.overnight
+            or destination_key(selected[0].name) != name
+        ):
+            return None, None, "INVALID_ATTRACTION"
+        return selected[1], activity.attraction_id, None
+
+    if activity.overnight:
+        return None, None, None
+
+    matches = [
+        (item, key)
+        for key, (_, item) in candidates.items()
+        if destination_key(item.location) == name
+    ]
+    if len(matches) == 1:
+        venue, key = matches[0]
+        return venue, key, None
+    if matches:
+        return None, None, "AMBIGUOUS_ATTRACTION"
+
+    known = [
+        (index, item)
+        for index, item in enumerate(venues, 1)
+        if destination_key(item.location) == name
+    ]
+    local = [
+        (index, item) for index, item in known
+        if matches_destination(item, destination)
+    ]
+    if known and not local:
+        return None, None, "VENUE_DESTINATION"
+    if len(local) == 1:
+        index, venue = local[0]
+        return venue, f"{snapshot_id}:V{index}" if snapshot_id else None, None
+    return None, None, None
+
+
+MATCH_ERRORS = {
+    "INVALID_ATTRACTION": "Choose a supplied attraction ID with its exact location.",
+    "VENUE_DESTINATION": "Choose a venue in the requested destination.",
+    "AMBIGUOUS_ATTRACTION": "Specify the supplied ID for the intended venue.",
+    "EXCLUDED_ATTRACTION": "Choose a location outside the places to avoid.",
+}
+
+
+def check_schedule(plan, intent, *, snapshot_id=None, candidates=None):
+    candidates = candidates or {}
+    excluded = {destination_key(name) for name in intent.places_to_avoid}
     venues = configured_venues()
     issues = []
     days = []
@@ -71,27 +128,32 @@ def check_schedule(plan, intent, *, snapshot_id=None):
         output["date"] = local_date
         for index, activity in enumerate(day.activities):
             field = f"days.{day.day - 1}.activities.{index}"
-            if activity.overnight:
+            record = output["activities"][index]
+            venue, source_id, error = resolve_visit(
+                activity, intent.destination, candidates, venues, snapshot_id
+            )
+            if destination_key(activity.location) in excluded:
+                error = "EXCLUDED_ATTRACTION"
+            if error:
+                issues.append(
+                    ValidationIssue(code=error, field=field, message=MATCH_ERRORS[error])
+                )
                 continue
 
-            matches = [
-                venue for venue in venues
-                if venue.location.casefold() == activity.location.casefold()
-            ]
-            if not matches:
+            issue = check_visit_duration(
+                activity, venue, intent.travel_pace, record, field
+            )
+            if issue:
+                issues.append(issue)
+
+            if venue is None:
                 continue
-            local = [v for v in matches if matches_destination(v, intent.destination)]
-            if not local:
-                issues.append(ValidationIssue(code="VENUE_DESTINATION", field=field,
-                                              message="Choose a venue in the requested destination."))
-                continue
-            if len(local) != 1:
-                continue
-            venue = local[0]
-            record = output["activities"][index]
+
             record.update(lat=venue.lat, lng=venue.lng)
-            if snapshot_id:
-                record["source_ids"] = [f"{snapshot_id}:V{venues.index(venue) + 1}"]
+            if source_id:
+                record["source_ids"] = [source_id]
+                record["attraction_id"] = source_id
+                record["location"] = venue.location
 
             if local_date in venue.hours:
                 record["hours_checked"] = True
