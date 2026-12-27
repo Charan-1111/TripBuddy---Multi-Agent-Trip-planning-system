@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Overpass+Mono:wght@500;600&family=Overpass:wght@400;500;600;700;800&display=swap");
 
 /* =========================================================================
    TRIPBUDDY DESIGN SYSTEM: WARM LINEN & PINE (LIGHT) & MIDNIGHT PINE (DARK)
@@ -6,6 +6,9 @@
 
 :root,
 [data-theme="light"] {
+  --font-display: "Lora", Georgia, serif;
+  --font-sans: "Overpass", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "Overpass Mono", "Overpass", ui-monospace, monospace;
   --bg-canvas: #F6F2EB;
   --bg-surface: #FFFDF9;
   --bg-subtle: #EBE4D8;
@@ -88,9 +91,10 @@ body {
   flex-direction: column;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.5;
+  letter-spacing: -0.005em;
   -webkit-tap-highlight-color: transparent;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -152,12 +156,24 @@ body {
 }
 
 .font-serif-display {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.font-serif-display.font-bold {
+  font-weight: 600;
+}
+
+.font-brand {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .font-mono-num {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
 }
 
 /* Semantic Utilities */
@@ -353,18 +369,20 @@ body {
 }
 
 .tb-brand-wordmark {
-  font-weight: 800;
-  font-size: 20px;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 0.96;
+  letter-spacing: -0.02em;
 }
 
 .tb-brand-sub {
-  font-size: 10px;
+  font-size: 9px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.18em;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: 3px;
   display: none;
 }
 
@@ -652,12 +670,12 @@ body {
 }
 
 .tb-hero-title {
-  font-family: "Fraunces", Georgia, serif;
-  font-size: clamp(1.75rem, 5.2vw, 3.5rem);
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 5.2vw, 3.25rem);
+  font-weight: 500;
   color: #F6F2EB;
   line-height: 1.08;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.018em;
   margin: 0;
   max-width: 672px;
 }
@@ -1951,6 +1969,7 @@ body {
   position: relative;
   width: 0;
   height: 0;
+  overflow: visible;
 }
 
 .vh-pin-anchor.is-active,
@@ -2012,9 +2031,9 @@ body {
   background-color: #11382B;
   color: #FFFDF9;
   border: 2.5px solid #FFFDF9;
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2044,6 +2063,12 @@ body {
 }
 
 /* MapLibre & Leaflet Theme Popups, Controls & Attribution */
+.vh-map-shell .leaflet-container,
+.vh-map-shell .maplibregl-popup-content,
+.vh-map-shell .leaflet-popup-content-wrapper {
+  font-family: var(--font-sans) !important;
+}
+
 .vh-map-shell .maplibregl-popup-content,
 .vh-map-shell .leaflet-popup-content-wrapper {
   background-color: var(--bg-surface);
@@ -2052,7 +2077,6 @@ body {
   border-radius: 16px;
   box-shadow: var(--shadow-elevated);
   padding: 12px 14px;
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
 .vh-map-shell .leaflet-popup-content {
@@ -2107,7 +2131,8 @@ body {
 .vh-map-shell .leaflet-control-attribution {
   background-color: color-mix(in srgb, var(--bg-surface) 78%, transparent);
   color: var(--text-muted);
-  font-size: 10px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
   border-radius: 8px;
   padding: 2px 6px;
   backdrop-filter: blur(4px);
@@ -2134,6 +2159,7 @@ body {
   top: -6px;
   bottom: -6px;
   width: 0;
+  flex-shrink: 0;
   border-left: 2px dashed var(--border-strong);
   pointer-events: none;
 }
@@ -2773,6 +2799,7 @@ body {
 .tb-app .text-left { text-align: left; }
 .tb-app .text-center { text-align: center; }
 .tb-app .text-right { text-align: right; }
+.tb-app .italic { font-style: italic; }
 .tb-app .line-through { text-decoration: line-through; }
 .tb-app .opacity-60 { opacity: 0.6; }
 .tb-app .opacity-80 { opacity: 0.8; }
@@ -3044,40 +3071,49 @@ body {
 }
 
 .md-brief h1,
-.md-brief h2,
-.md-brief h3 {
-  font-family: "Fraunces", Georgia, serif;
+.md-brief h2 {
+  font-family: var(--font-display);
   color: var(--text-primary);
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: -0.014em;
   margin-top: 1.35rem;
   margin-bottom: 0.55rem;
 }
 
 .md-brief h1 { font-size: 1.5rem; }
 .md-brief h2 {
-  font-size: 1.25rem;
+  font-size: 1.38rem;
   padding-bottom: 0.35rem;
   border-bottom: 1px solid var(--border-warm);
 }
-.md-brief h3 { font-size: 1.05rem; }
+.md-brief h3 {
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  font-size: 0.96rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  margin-top: 1.25rem;
+  margin-bottom: 0.45rem;
+}
 
 .md-brief p {
   margin: 0.55rem 0;
-  line-height: 1.65;
+  line-height: 1.68;
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .md-brief ul,
 .md-brief ol {
   margin: 0.5rem 0 0.85rem 1.35rem;
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
 }
 
 .md-brief ul { list-style-type: disc; }
 .md-brief ol { list-style-type: decimal; }
-.md-brief li { margin: 0.3rem 0; line-height: 1.55; }
+.md-brief li { margin: 0.3rem 0; line-height: 1.6; }
 
 .md-brief hr {
   border: 0;
@@ -4704,8 +4740,12 @@ a:hover > .row-chevron {
 @media print {
   .tb-header,
   .tb-mobile-bottom-nav,
-  .tb-footer {
+  .tb-footer,
+  .tb-toast-root {
     display: none !important;
+  }
+  .tb-main {
+    padding-bottom: 0 !important;
   }
   .tb-app {
     background: #FFFFFF !important;

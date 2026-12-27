@@ -227,17 +227,17 @@ function buildPopupHtml(info: MarkerEntryInfo, currency: CurrencyCode): string {
     const itemsHtml = info.stops
       .map(
         (s) =>
-          `<div style="font-size:11px;margin-top:4px;line-height:1.35;"><span style="font-family:'JetBrains Mono',monospace;color:var(--accent-primary);font-weight:700;">${escapeHtml(s.time)}</span> · ${escapeHtml(s.title)}</div>`,
+          `<div style="font-size:11px;margin-top:4px;line-height:1.35;"><span style="font-family:var(--font-mono);color:var(--accent-primary);font-weight:600;">${escapeHtml(s.time)}</span> · ${escapeHtml(s.title)}</div>`,
       )
       .join("");
     return `
       <div>
-        <div style="font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:700;color:#0F766E;letter-spacing:0.04em;">${badgeLabel}</div>
-        <div style="font-weight:700;font-size:13px;margin-top:3px;">${stayName}</div>
+        <div style="font-size:10px;font-family:var(--font-mono);font-weight:600;color:#0F766E;letter-spacing:0.04em;">${badgeLabel}</div>
+        <div class="font-serif-display" style="font-weight:600;font-size:14px;margin-top:3px;line-height:1.28;">${stayName}</div>
         ${itemsHtml}
         ${
           gmapsUrl
-            ? `<a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;font-size:11px;font-weight:700;color:var(--accent-primary);text-decoration:none;">Open in Google Maps ↗</a>`
+            ? `<a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:8px;font-size:11px;font-weight:600;color:var(--accent-primary);text-decoration:none;">Open in Google Maps ↗</a>`
             : ""
         }
       </div>
@@ -255,16 +255,16 @@ function buildPopupHtml(info: MarkerEntryInfo, currency: CurrencyCode): string {
   return `
     <div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <span style="font-size:10px;font-family:'JetBrains Mono',monospace;font-weight:700;color:${info.isHotel ? "#0F766E" : "#EA6542"};">${badgeLabel}</span>
-        <span style="font-size:10px;font-family:'JetBrains Mono',monospace;color:var(--text-muted);">${escapeHtml(first.time)}</span>
+        <span style="font-size:10px;font-family:var(--font-mono);font-weight:600;color:${info.isHotel ? "#0F766E" : "#EA6542"};">${badgeLabel}</span>
+        <span style="font-size:10px;font-family:var(--font-mono);color:var(--text-muted);">${escapeHtml(first.time)}</span>
       </div>
-      <div style="font-weight:700;font-size:13px;margin-top:4px;line-height:1.3;">${escapeHtml(first.title)}</div>
+      <div class="font-serif-display" style="font-weight:600;font-size:14.5px;margin-top:4px;line-height:1.28;">${escapeHtml(first.title)}</div>
       ${subtitle ? `<div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">${subtitle}</div>` : ""}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;">
-        <span style="font-size:11px;font-family:'JetBrains Mono',monospace;font-weight:700;">${costText}</span>
+        <span style="font-size:11px;font-family:var(--font-mono);font-weight:600;">${costText}</span>
         ${
           gmapsUrl
-            ? `<a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;font-weight:700;color:var(--accent-primary);text-decoration:none;">Open in Google Maps ↗</a>`
+            ? `<a href="${escapeHtml(gmapsUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:11px;font-weight:600;color:var(--accent-primary);text-decoration:none;">Open in Google Maps ↗</a>`
             : ""
         }
       </div>
@@ -363,22 +363,20 @@ function computeGroupSpanKm(groups: MarkerEntryInfo[]): {
   avgLng: number;
 } {
   if (groups.length === 0) return { spanKm: 0, avgLat: 0, avgLng: 0 };
-  let minLat = Infinity;
-  let maxLat = -Infinity;
-  let minLng = Infinity;
-  let maxLng = -Infinity;
+  let maxPairKm = 0;
   let sumLat = 0;
   let sumLng = 0;
-  for (const g of groups) {
-    minLat = Math.min(minLat, g.lat);
-    maxLat = Math.max(maxLat, g.lat);
-    minLng = Math.min(minLng, g.lng);
-    maxLng = Math.max(maxLng, g.lng);
-    sumLat += g.lat;
-    sumLng += g.lng;
+  for (let i = 0; i < groups.length; i++) {
+    const a = groups[i];
+    sumLat += a.lat;
+    sumLng += a.lng;
+    for (let j = i + 1; j < groups.length; j++) {
+      const b = groups[j];
+      maxPairKm = Math.max(maxPairKm, haversineKm(a.lat, a.lng, b.lat, b.lng));
+    }
   }
   return {
-    spanKm: groups.length < 2 ? 0 : haversineKm(minLat, minLng, maxLat, maxLng),
+    spanKm: groups.length < 2 ? 0 : maxPairKm,
     avgLat: sumLat / groups.length,
     avgLng: sumLng / groups.length,
   };
@@ -587,6 +585,10 @@ export function RouteMap({
       const match = Boolean(activeId) && ids.includes(activeId);
       anchor.classList.toggle("is-active", match);
       anchor.querySelector(".vh-pin")?.classList.toggle("vh-pin-active", match);
+      const markerEl = anchor.closest<HTMLElement>(".maplibregl-marker, .leaflet-marker-icon");
+      if (markerEl) {
+        markerEl.style.zIndex = match ? "900" : "";
+      }
     });
   }, []);
 
@@ -980,9 +982,11 @@ export function RouteMap({
       if (mapLibreRef.current) {
         mapLibreRef.current.resize();
         if (becameVisible) syncDataToEngine(true);
+        else applySpiderfySeparation();
       } else if (leafletMapRef.current) {
         leafletMapRef.current.invalidateSize(false);
         if (becameVisible) syncDataToEngine(true);
+        else applySpiderfySeparation();
       }
     });
 
@@ -991,7 +995,7 @@ export function RouteMap({
       observer.disconnect();
       destroyEngines();
     };
-  }, [destroyEngines, mountPrimaryEngine, syncDataToEngine]);
+  }, [applySpiderfySeparation, destroyEngines, mountPrimaryEngine, syncDataToEngine]);
 
   // Observe Warm Linen / Midnight Pine theme attribute transitions
   useEffect(() => {
@@ -1225,7 +1229,7 @@ export function RouteMap({
               </span>
               {!hasValidCoords(activeStop) && (
                 <span className="px-1.5 py-0.5 rounded-full bg-amber-soft text-10 font-bold shrink-0">
-                  Unmapped stop — no GPS pin yet
+                  No GPS pin yet for this stop
                 </span>
               )}
             </div>

@@ -125,9 +125,9 @@ export function Header({
           <div>
             <div className="tb-brand-wordmark">
               <span className="wordmark-trip">Vihaa</span>
-              <span className="wordmark-buddy">rii</span>
+              <span className="wordmark-buddy italic font-medium">rii</span>
             </div>
-            <div className="tb-brand-sub font-mono-num">AI TRAVEL STUDIO</div>
+            <div className="tb-brand-sub font-mono-num">Travel Studio</div>
           </div>
         </button>
 
