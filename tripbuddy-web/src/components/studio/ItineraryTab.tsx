@@ -65,6 +65,8 @@ interface ItineraryTabProps {
     tripId: string,
     coordsByStopId: Record<string, GeoCacheHit>,
   ) => void;
+  hasBookingsSection?: boolean;
+  onViewBookings?: () => void;
   currency: CurrencyCode;
 }
 
@@ -84,6 +86,8 @@ export function ItineraryTab({
   onToggleRecommendation,
   onOptimizeDay,
   onMergeStopCoords,
+  hasBookingsSection = false,
+  onViewBookings,
   currency,
 }: ItineraryTabProps) {
   const [refineInput, setRefineInput] = useState("");
@@ -197,6 +201,59 @@ export function ItineraryTab({
     if (!trimmed) return;
     onQuickRefineAi(trimmed);
     setRefineInput("");
+  }
+
+  if (trip.days.length === 0) {
+    return (
+      <div className="space-y-5">
+        <div className="card-tactile rounded-3xl p-6 sm:p-8 space-y-4">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-soft text-amber text-11 font-mono-num font-bold">
+            Itinerary validation pending
+          </div>
+          <div className="space-y-1.5">
+            <h3 className="font-serif-display font-bold text-xl sm:text-2xl text-primary m-0">
+              Day-by-day itinerary not finalized yet for {trip.destination}
+            </h3>
+            <p className="text-xs sm:text-sm text-secondary m-0 leading-relaxed max-w-2xl">
+              The backend returned your trip requirements
+              {hasBookingsSection ? " along with flight & stay research" : ""},
+              but could not validate a day-by-day schedule on this turn. You can
+              retry generating the itinerary now, review Flights &amp; Stays, or
+              add days manually.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() =>
+                onQuickRefineAi(
+                  "Generate a complete validated day-by-day itinerary",
+                )
+              }
+              className="btn-primary px-4 py-2.5 rounded-xl text-xs font-bold"
+            >
+              Retry Itinerary Generation
+            </button>
+            {hasBookingsSection && onViewBookings && (
+              <button
+                type="button"
+                onClick={onViewBookings}
+                className="px-4 py-2.5 rounded-xl bg-surface border border-warm hover:border-strong text-xs font-bold text-primary transition"
+              >
+                View Flights &amp; Stays Research →
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onAddDay}
+              className="px-4 py-2.5 rounded-xl bg-subtle border border-warm hover:border-strong text-xs font-bold text-primary transition"
+            >
+              + Add Day Manually
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (

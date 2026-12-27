@@ -19,6 +19,7 @@ import {
 import {
   classifyTravelResponse,
   formatFlightTimestamp,
+  hydratePartialTripFromBackend,
   hydrateTripFromBackend,
 } from "../src/utils/travelResponse";
 import {
@@ -627,4 +628,31 @@ test("Formats ISO flight timestamps preserving original timezone offsets", () =>
     timeLabel: "14:30",
     timezoneLabel: "UTC+05:30",
   });
+});
+
+test("hydratePartialTripFromBackend syncs Trip Studio workspace to new destination when itinerary is null", () => {
+  const partialResp = makeCompletedResponse({
+    thread_id: "user_ooty_partial",
+    answer: "Flights and hotels found. I couldn't validate the itinerary. Please try again.",
+    travel_intent: makeBaseIntent({
+      origin: "Mumbai",
+      destination: "Udhagamandalam",
+      departure_date: "2026-12-30",
+      return_date: "2027-01-03",
+      adults: 2,
+      total_budget: null,
+    }),
+    itinerary: null,
+  });
+
+  const classified = classifyTravelResponse(partialResp, 200);
+  assert.equal(classified.kind, "incomplete");
+
+  const partialTrip = hydratePartialTripFromBackend(partialResp);
+  assert.equal(partialTrip.destination, "Udhagamandalam");
+  assert.equal(partialTrip.title, "5-Day Udhagamandalam Trip");
+  assert.equal(partialTrip.days.length, 0);
+  assert.equal(partialTrip.apiSource, "Partial Backend");
+  assert.ok(partialTrip.hotelResults);
+  assert.equal(partialTrip.travelIntent?.origin, "Mumbai");
 });

@@ -50,7 +50,10 @@ export function Header({
   onOpenFeedback,
   onOpenReportIssue,
 }: HeaderProps) {
-  const studioBadge = `${activeTrip.destination} · ${activeTrip.days.length}D`;
+  const studioBadge =
+    activeTrip.days.length > 0
+      ? `${activeTrip.destination} · ${activeTrip.days.length}D`
+      : `${activeTrip.destination} · Draft`;
   const currencyConfig = getCurrencyConfig(currency);
   const firstName = accountProfile.name.trim().split(/\s+/)[0] || "Account";
   const navRef = useRef<HTMLElement | null>(null);

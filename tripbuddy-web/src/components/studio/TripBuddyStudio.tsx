@@ -386,6 +386,25 @@ function TripBuddyStudioWorkspace({
     }
   }, [switchViewSmooth]);
 
+  const handleTripIncomplete = useCallback((partialTrip: Trip) => {
+    setTrips((prev) => {
+      const idx = prev.findIndex(
+        (t) =>
+          t.id === partialTrip.id ||
+          (Boolean(partialTrip.threadId) && t.threadId === partialTrip.threadId),
+      );
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = partialTrip;
+        return next;
+      }
+      return [partialTrip, ...prev];
+    });
+    setActiveTripId(partialTrip.id);
+    setActiveDayIndex(0);
+    setSelectedStopId(partialTrip.days[0]?.stops[0]?.id ?? "");
+  }, []);
+
   const {
     conversation,
     inspector,
@@ -404,6 +423,7 @@ function TripBuddyStudioWorkspace({
     accountScope,
     trips,
     onTripCompleted: handleTripCompleted,
+    onTripIncomplete: handleTripIncomplete,
     onNotify: addToast,
   });
 
@@ -815,33 +835,41 @@ function TripBuddyStudioWorkspace({
   }
 
   function handleAddGemToActiveTrip(gem: CommunityGem) {
-    const dayIdx = Math.min(activeDayIndex, activeTrip.days.length - 1);
+    const dayIdx = Math.max(0, Math.min(activeDayIndex, activeTrip.days.length - 1));
     const targetDayNum = activeTrip.days[dayIdx]?.day ?? 1;
     const stopId = `gem-${Date.now()}`;
     updateActiveTrip((trip) => {
+      const makeGemStop = (existingCount: number) =>
+        attachCoordsToStop(
+          {
+            id: stopId,
+            time: "16:30",
+            category: gem.category,
+            neighborhood: gem.location,
+            title: gem.name,
+            tip: gem.tip,
+            costInr: gem.costInr,
+            booked: false,
+            x: 30 + ((existingCount * 19) % 52),
+            y: 34 + ((existingCount * 17) % 42),
+          },
+          trip,
+        );
+      if (trip.days.length === 0) {
+        return {
+          ...trip,
+          days: [
+            {
+              day: 1,
+              title: `${trip.destination} Day 1`,
+              stops: [makeGemStop(0)],
+            },
+          ],
+        };
+      }
       const nextDays = trip.days.map((d, idx) =>
         idx === dayIdx
-          ? {
-              ...d,
-              stops: [
-                ...d.stops,
-                attachCoordsToStop(
-                  {
-                    id: stopId,
-                    time: "16:30",
-                    category: gem.category,
-                    neighborhood: gem.location,
-                    title: gem.name,
-                    tip: gem.tip,
-                    costInr: gem.costInr,
-                    booked: false,
-                    x: 30 + ((d.stops.length * 19) % 52),
-                    y: 34 + ((d.stops.length * 17) % 42),
-                  },
-                  trip,
-                ),
-              ],
-            }
+          ? { ...d, stops: [...d.stops, makeGemStop(d.stops.length)] }
           : d,
       );
       return { ...trip, days: nextDays };
@@ -1280,36 +1308,46 @@ function TripBuddyStudioWorkspace({
   }
 
   function handleAddRecommendedPlace(place: RecommendedPlace) {
-    const dayIdx = Math.min(activeDayIndex, activeTrip.days.length - 1);
+    const dayIdx = Math.max(0, Math.min(activeDayIndex, activeTrip.days.length - 1));
     const targetDayNum = activeTrip.days[dayIdx]?.day ?? 1;
-    updateActiveTrip((trip) => ({
-      ...trip,
-      days: trip.days.map((d, idx) =>
-        idx === dayIdx
-          ? {
-              ...d,
-              stops: [
-                ...d.stops,
-                attachCoordsToStop(
-                  {
-                    id: `place-${Date.now()}`,
-                    time: "16:00",
-                    category: place.category,
-                    neighborhood: place.neighborhood,
-                    title: place.name,
-                    tip: place.tip,
-                    costInr: place.costInr,
-                    booked: false,
-                    x: 34 + ((d.stops.length * 19) % 48),
-                    y: 36 + ((d.stops.length * 17) % 42),
-                  },
-                  trip,
-                ),
-              ],
-            }
-          : d,
-      ),
-    }));
+    updateActiveTrip((trip) => {
+      const makeRecStop = (existingCount: number) =>
+        attachCoordsToStop(
+          {
+            id: `place-${Date.now()}`,
+            time: "16:00",
+            category: place.category,
+            neighborhood: place.neighborhood,
+            title: place.name,
+            tip: place.tip,
+            costInr: place.costInr,
+            booked: false,
+            x: 34 + ((existingCount * 19) % 48),
+            y: 36 + ((existingCount * 17) % 42),
+          },
+          trip,
+        );
+      if (trip.days.length === 0) {
+        return {
+          ...trip,
+          days: [
+            {
+              day: 1,
+              title: `${trip.destination} Day 1`,
+              stops: [makeRecStop(0)],
+            },
+          ],
+        };
+      }
+      return {
+        ...trip,
+        days: trip.days.map((d, idx) =>
+          idx === dayIdx
+            ? { ...d, stops: [...d.stops, makeRecStop(d.stops.length)] }
+            : d,
+        ),
+      };
+    });
     addToast(
       `Added "${place.name}" to ${activeTrip.destination} Day ${targetDayNum}!`,
     );

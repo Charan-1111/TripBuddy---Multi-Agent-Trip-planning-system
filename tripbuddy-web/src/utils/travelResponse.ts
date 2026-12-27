@@ -24,7 +24,11 @@ import type {
 } from "../components/studio/types";
 import { DEFAULT_FLIGHT_CAPABILITIES } from "./flightCapabilities";
 import { attachCoordsToTrip } from "./mapGeo";
-import { formatDateOnly, parseDecimalValue } from "./travelIntent";
+import {
+  computeNightsAndDays,
+  formatDateOnly,
+  parseDecimalValue,
+} from "./travelIntent";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1069,6 +1073,89 @@ export function hydrateTripFromBackend(
   };
 
   return attachCoordsToTrip(base);
+}
+
+/**
+ * Hydrates a partial Trip Studio workspace when the backend returns travel_intent,
+ * flights, or hotels without a finalized day-by-day itinerary (itinerary === null),
+ * so Trip Studio reflects the active conversation's destination instead of a stale trip.
+ */
+export function hydratePartialTripFromBackend(
+  data: TravelApiResponse,
+  existingTrip?: Trip | null,
+): Trip {
+  const intent = data.travel_intent;
+  const destinationLabel =
+    intent?.destination?.trim() ||
+    existingTrip?.locationLabel ||
+    "Planned Trip";
+  const shortDestination =
+    destinationLabel.split(",")[0].trim() || destinationLabel;
+
+  const computedRange = computeNightsAndDays(
+    intent?.departure_date,
+    intent?.return_date,
+  );
+  const plannedDays = computedRange?.days ?? (existingTrip?.days.length || 1);
+
+  const { squad, mode } = buildSquadFromIntent(intent, existingTrip?.squad);
+
+  const vibes: string[] = [];
+  if (intent?.travel_style) {
+    vibes.push(intent.travel_style);
+  }
+  if (intent?.cabin_class) {
+    vibes.push(intent.cabin_class.replace(/_/g, " "));
+  }
+  if (intent?.non_stop) {
+    vibes.push("Non-stop");
+  }
+
+  const preserveExistingDays =
+    Boolean(existingTrip) &&
+    existingTrip?.threadId === data.thread_id &&
+    (existingTrip?.days.length ?? 0) > 0;
+
+  return {
+    id: existingTrip?.id ?? `trip-${data.thread_id}`,
+    destination: shortDestination,
+    locationLabel: destinationLabel,
+    title:
+      computedRange?.days && computedRange.days > 0
+        ? `${computedRange.days}-Day ${shortDestination} Trip`
+        : `${shortDestination} Trip Plan`,
+    dateRange: formatDateRangeFromIntent(intent, plannedDays),
+    status: existingTrip?.status ?? "upcoming",
+    artwork: inferArtwork(destinationLabel),
+    depCityCode: intent?.origin ?? "",
+    arrCityCode: "",
+    travelerMode: mode,
+    vibes,
+    days: preserveExistingDays && existingTrip ? existingTrip.days : [],
+    selectedFlightId: "",
+    flightOptions: [],
+    selectedStayId: "",
+    stayOptions: [],
+    squad,
+    consensus: existingTrip?.consensus ?? [],
+    polls: existingTrip?.polls ?? [],
+    expenses: existingTrip?.expenses ?? [],
+    settledKeys: existingTrip?.settledKeys ?? [],
+    saved: existingTrip?.saved ?? false,
+    isSample: false,
+    apiSource: "Partial Backend",
+    llmCalls: data.llm_calls,
+    threadId: data.thread_id,
+    travelIntent: intent,
+    rawAnswer: data.answer,
+    flightResults: data.flight_results,
+    hotelResults: data.hotel_results,
+    legacyFlightResultsText: data.legacy_flight_results_text ?? null,
+    legacyHotelResultsText: data.legacy_hotel_results_text ?? null,
+    itineraryCurrency: intent?.currency ?? "INR",
+    apiEstimatedTotal: null,
+    recommendations: [],
+  };
 }
 
 export function classifyTravelResponse(
