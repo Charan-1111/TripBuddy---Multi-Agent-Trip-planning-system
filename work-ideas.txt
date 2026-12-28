@@ -3,3 +3,14 @@
 - Can have the history of the past plans
 - Why we only need to find the airport, can we suggest the bus or train travel as well
 - Agent orchestration
+
+
+Pending works
+
+- Multi-agent collaboration
+- Dynamic LLM tool calling
+- Human-in-the-loop
+- Hallucination detection
+- Token and cost tracking
+- LLM evaluation
+- Streaming response
