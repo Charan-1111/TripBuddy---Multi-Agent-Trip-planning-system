@@ -558,10 +558,14 @@ export interface AccountFriendRequest {
 export interface AccountProfileExtras {
   name?: string;
   email?: string;
+  user_id?: string;
   handle: string;
   phone: string;
   homeCity: string;
   travelStyle: string;
+  tripPace?: "Relaxed" | "Balanced" | "Packed";
+  budgetStyle?: "Budget" | "Balanced" | "Luxury";
+  theme?: ThemeMode;
   bio: string;
   avatarColor: string;
   memberSince: string;

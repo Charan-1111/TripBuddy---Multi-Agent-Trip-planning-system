@@ -11,6 +11,7 @@ import {
   validateHotelResearchRecord,
 } from "./travelResponse";
 import { attachCoordsToTrip } from "./mapGeo";
+import { sanitizeAccountExtras } from "./authPreferences";
 
 const CONVERSATION_STORAGE_PREFIX = "tripbuddy_conv_v2:";
 const TRIPS_STORAGE_PREFIX = "tripbuddy_trips_v2:";
@@ -317,9 +318,13 @@ export function saveAccountWorkspace(
   if (!store) return;
 
   try {
+    const sanitized: AccountWorkspaceState = {
+      ...state,
+      profile: sanitizeAccountExtras(state.profile),
+    };
     store.setItem(
       `${ACCOUNT_WORKSPACE_PREFIX}${accountScope}`,
-      JSON.stringify(state),
+      JSON.stringify(sanitized),
     );
   } catch {
     // ignore

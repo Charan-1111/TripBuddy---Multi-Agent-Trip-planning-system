@@ -99,12 +99,16 @@ export function createInitialAccountWorkspace(
     profile: {
       name: accountProfile?.authenticated ? displayName : "Guest Explorer",
       email: accountProfile?.email || "",
+      user_id: "",
       handle: accountProfile?.authenticated
         ? `@${handleBase || "explorer"}`
         : "@guest.explorer",
       phone: accountProfile?.mobileNumber || "",
       homeCity: "BOM",
       travelStyle: realInterests,
+      tripPace: "Balanced",
+      budgetStyle: "Balanced",
+      theme: "light",
       bio: "Always chasing quiet coastal sunsets, great espresso spots, and smooth weekend getaways.",
       avatarColor: "#EA6542",
       memberSince: accountProfile?.authenticated ? "Jan 2026" : "Guest",

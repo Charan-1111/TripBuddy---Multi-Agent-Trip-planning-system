@@ -29,7 +29,9 @@ interface HeaderProps {
   currency: CurrencyCode;
   theme: ThemeMode;
   accountProfile: AccountUserProfile;
+  authMode?: boolean;
   onSwitchView: (view: ViewMode) => void;
+  onOpenAuth?: () => void;
   onOpenCurrencyModal: () => void;
   onToggleTheme: () => void;
   onNewTrip: () => void;
@@ -43,7 +45,9 @@ export function Header({
   currency,
   theme,
   accountProfile,
+  authMode = false,
   onSwitchView,
+  onOpenAuth,
   onOpenCurrencyModal,
   onToggleTheme,
   onNewTrip,
@@ -114,7 +118,7 @@ export function Header({
   ];
 
   return (
-    <header className="tb-header">
+    <header className={`tb-header${authMode ? " is-auth-mode" : ""}`}>
       <div className="tb-header-inner">
         <button
           type="button"
@@ -134,64 +138,81 @@ export function Header({
           </div>
         </button>
 
-        <nav ref={navRef} className="tb-nav" aria-label="Main Navigation">
-          <div
-            aria-hidden="true"
-            className={`tb-nav-slider ${sliderStyle.ready ? "is-ready" : ""}`}
-            style={{
-              width: sliderStyle.width,
-              transform: `translate3d(${sliderStyle.left}px, 0, 0)`,
-              opacity: sliderStyle.visible ? 1 : 0,
-            }}
-          />
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              ref={(el) => {
-                pillRefs.current[item.id] = el;
+        {!authMode && (
+          <nav ref={navRef} className="tb-nav" aria-label="Main Navigation">
+            <div
+              aria-hidden="true"
+              className={`tb-nav-slider ${sliderStyle.ready ? "is-ready" : ""}`}
+              style={{
+                width: sliderStyle.width,
+                transform: `translate3d(${sliderStyle.left}px, 0, 0)`,
+                opacity: sliderStyle.visible ? 1 : 0,
               }}
-              type="button"
-              onClick={() => onSwitchView(item.id)}
-              className={`nav-pill ${activeView === item.id ? "is-active" : ""}`}
-            >
-              <span>{item.label}</span>
-              {item.badge && (
-                <span className="tb-nav-badge font-mono-num bg-accent-soft">
-                  {item.badge}
-                </span>
-              )}
-            </button>
-          ))}
-        </nav>
+            />
+            {navItems.map((item) => (
+              <button
+                key={item.id}
+                ref={(el) => {
+                  pillRefs.current[item.id] = el;
+                }}
+                type="button"
+                onClick={() => onSwitchView(item.id)}
+                className={`nav-pill ${activeView === item.id ? "is-active" : ""}`}
+              >
+                <span>{item.label}</span>
+                {item.badge && (
+                  <span className="tb-nav-badge font-mono-num bg-accent-soft">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+        )}
 
         <div className="tb-header-actions">
-          <button
-            type="button"
-            id="feedback-btn"
-            onClick={onOpenFeedback}
-            className="tb-chip-btn hidden sm:inline-flex"
-            title="Share experience feedback"
-            aria-label="Share experience feedback"
-          >
-            <span className="text-accent flex items-center">
-              <FeedbackIcon className="w-4 h-4" />
-            </span>
-            <span className="hidden 2xl:inline">Feedback</span>
-          </button>
+          {authMode && (
+            <button
+              type="button"
+              id="hdr-auth-back-btn"
+              onClick={() => onSwitchView("discover")}
+              className="tb-chip-btn"
+            >
+              <span>← Back to Explore</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            id="report-issue-btn"
-            onClick={onOpenReportIssue}
-            className="tb-chip-btn hidden sm:inline-flex"
-            title="Report an issue to GitHub"
-            aria-label="Report an issue to GitHub"
-          >
-            <span className="text-accent flex items-center">
-              <IssueBugIcon className="w-4 h-4" />
-            </span>
-            <span className="hidden 2xl:inline">Report Issue</span>
-          </button>
+          {!authMode && (
+            <>
+              <button
+                type="button"
+                id="feedback-btn"
+                onClick={onOpenFeedback}
+                className="tb-chip-btn hidden sm:inline-flex"
+                title="Share experience feedback"
+                aria-label="Share experience feedback"
+              >
+                <span className="text-accent flex items-center">
+                  <FeedbackIcon className="w-4 h-4" />
+                </span>
+                <span className="hidden 2xl:inline">Feedback</span>
+              </button>
+
+              <button
+                type="button"
+                id="report-issue-btn"
+                onClick={onOpenReportIssue}
+                className="tb-chip-btn hidden sm:inline-flex"
+                title="Report an issue to GitHub"
+                aria-label="Report an issue to GitHub"
+              >
+                <span className="text-accent flex items-center">
+                  <IssueBugIcon className="w-4 h-4" />
+                </span>
+                <span className="hidden 2xl:inline">Report Issue</span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -229,41 +250,51 @@ export function Header({
             </span>
           </button>
 
-          <button
-            type="button"
-            id="account-btn"
-            onClick={() => onSwitchView("account")}
-            className={`tb-account-btn hidden md:inline-flex chip-press ${
-              activeView === "account" ? "is-active" : ""
-            }`}
-            title={
-              accountProfile.authenticated
-                ? `Account: ${accountProfile.name}`
-                : "Sign In & Account Settings"
-            }
-            aria-label="Open Account & Profile"
-            aria-current={activeView === "account" ? "page" : undefined}
-          >
-            <span className="tb-header-avatar-badge font-mono-num" aria-hidden="true">
-              {accountProfile.authenticated ? (
-                getInitials(accountProfile.name || accountProfile.email)
-              ) : (
-                <UserIcon className="w-3.5 h-3.5" />
-              )}
-            </span>
-            <span className="hidden xl:inline">
-              {accountProfile.authenticated ? firstName : "Sign In"}
-            </span>
-          </button>
+          {!authMode && (
+            <>
+              <button
+                type="button"
+                id="account-btn"
+                onClick={() => {
+                  if (!accountProfile.authenticated && onOpenAuth) {
+                    onOpenAuth();
+                  } else {
+                    onSwitchView("account");
+                  }
+                }}
+                className={`tb-account-btn hidden md:inline-flex chip-press ${
+                  activeView === "account" ? "is-active" : ""
+                }`}
+                title={
+                  accountProfile.authenticated
+                    ? `Account: ${accountProfile.name}`
+                    : "Sign In & Account Settings"
+                }
+                aria-label="Open Account & Profile"
+                aria-current={activeView === "account" ? "page" : undefined}
+              >
+                <span className="tb-header-avatar-badge font-mono-num" aria-hidden="true">
+                  {accountProfile.authenticated ? (
+                    getInitials(accountProfile.name || accountProfile.email)
+                  ) : (
+                    <UserIcon className="w-3.5 h-3.5" />
+                  )}
+                </span>
+                <span className="hidden xl:inline">
+                  {accountProfile.authenticated ? firstName : "Sign In"}
+                </span>
+              </button>
 
-          <button
-            type="button"
-            onClick={onNewTrip}
-            className="btn-primary btn-sheen tb-new-trip-btn"
-          >
-            <span className="sm:hidden">+ New</span>
-            <span className="hidden sm:inline">+ New Trip</span>
-          </button>
+              <button
+                type="button"
+                onClick={onNewTrip}
+                className="btn-primary btn-sheen tb-new-trip-btn"
+              >
+                <span className="sm:hidden">+ New</span>
+                <span className="hidden sm:inline">+ New Trip</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
     </header>

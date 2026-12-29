@@ -9,6 +9,7 @@ import {
 import type {
   AccountFriend,
   AccountNotificationPrefs,
+  AccountProfileExtras,
   AccountUserProfile,
   AccountWorkspaceState,
   CommunityReview,
@@ -21,6 +22,11 @@ import {
   ACCOUNT_HOME_CITIES,
   getCurrencyConfig,
 } from "./data";
+import {
+  checkUserIdOptional,
+  deriveHandleFromEmailOrId,
+} from "../../utils/authPreferences";
+import { AuthSplitStudio, type CompletedSignupPayload } from "./AuthSplitStudio";
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -35,8 +41,8 @@ import {
   PinIcon,
   SearchIcon,
   ShieldIcon,
+  SunIcon,
   TrashIcon,
-  TripBuddyLogoSvg,
   UserIcon,
   UserPlusIcon,
   UsersIcon,
@@ -62,8 +68,14 @@ interface AccountViewProps {
   onOpenAddFriendModal: () => void;
   onOpenLogoutModal: () => void;
   onSelectTheme: (target: ThemeMode) => void;
+  onSelectCurrency: (target: CurrencyCode) => void;
+  onSwitchToDiscover: () => void;
   onSwitchToTrips: () => void;
   onSwitchToCommunity: () => void;
+  onSyncBuilderPreferences: (
+    extras: AccountProfileExtras,
+    currency: CurrencyCode,
+  ) => void;
   onAddFriendToActiveTrip: (friend: AccountFriend) => void;
   onResetThread: () => void;
   onCopyThreadId: (text: string) => void;
@@ -106,8 +118,11 @@ export function AccountView({
   onOpenAddFriendModal,
   onOpenLogoutModal,
   onSelectTheme,
+  onSelectCurrency,
+  onSwitchToDiscover,
   onSwitchToTrips,
   onSwitchToCommunity,
+  onSyncBuilderPreferences,
   onAddFriendToActiveTrip,
   onResetThread,
   onCopyThreadId,
@@ -133,19 +148,13 @@ export function AccountView({
     ACCOUNT_HOME_CITIES[0];
 
   const [draftName, setDraftName] = useState(resolvedName);
-  const [draftHandle, setDraftHandle] = useState(extras.handle);
+  const [draftUserId, setDraftUserId] = useState(extras.user_id ?? "");
   const [draftEmail, setDraftEmail] = useState(resolvedEmail);
   const [draftPhone, setDraftPhone] = useState(extras.phone);
   const [draftCity, setDraftCity] = useState(extras.homeCity);
   const [draftStyle, setDraftStyle] = useState(extras.travelStyle);
   const [draftBio, setDraftBio] = useState(extras.bio);
   const [draftColor, setDraftColor] = useState(extras.avatarColor);
-
-  // Signed-out login state
-  const [signInEmail, setSignInEmail] = useState(profile.email || "");
-  const [signInPassword, setSignInPassword] = useState("");
-  const [authBusy, setAuthBusy] = useState(false);
-  const [authNotice, setAuthNotice] = useState("");
 
   function handleSwitchTab(nextTab: AccountTab) {
     if (activeTab === nextTab && !editingProfile) return;
@@ -161,7 +170,12 @@ export function AccountView({
   function handleOpenEditProfile(open: boolean) {
     if (open) {
       setDraftName(resolvedName);
-      setDraftHandle(extras.handle);
+      setDraftUserId(
+        extras.user_id ??
+          (extras.handle && extras.handle !== "@guest.explorer"
+            ? extras.handle.replace(/^@+/, "")
+            : ""),
+      );
       setDraftEmail(resolvedEmail);
       setDraftPhone(extras.phone);
       setDraftCity(extras.homeCity);
@@ -178,18 +192,23 @@ export function AccountView({
   function handleSaveProfileChanges(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const cleanedName = draftName.trim() || resolvedName;
-    let cleanedHandle = draftHandle.trim() || extras.handle;
-    if (cleanedHandle && !cleanedHandle.startsWith("@")) {
-      cleanedHandle = `@${cleanedHandle}`;
+    const cleanedEmail = draftEmail.trim() || resolvedEmail;
+    const uidRes = checkUserIdOptional(draftUserId);
+    if (!uidRes.valid) {
+      onToast(uidRes.message || "Invalid User ID");
+      return;
     }
+
+    const nextHandle = deriveHandleFromEmailOrId(cleanedEmail, uidRes.normalized);
 
     onUpdateWorkspace((prev) => ({
       ...prev,
       profile: {
         ...prev.profile,
         name: cleanedName,
-        handle: cleanedHandle,
-        email: draftEmail.trim() || resolvedEmail,
+        user_id: uidRes.normalized,
+        handle: nextHandle,
+        email: cleanedEmail,
         phone: draftPhone.trim(),
         homeCity: draftCity || prev.profile.homeCity,
         travelStyle: draftStyle.trim(),
@@ -295,52 +314,52 @@ export function AccountView({
     onToast(nextVal ? "Setting turned on" : "Setting turned off");
   }
 
-  async function handleSignInSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const trimmedEmail = signInEmail.trim();
-    if (!trimmedEmail || !signInPassword) {
-      setAuthNotice("Enter both your email address and password.");
-      return;
-    }
+  async function handleAuthSignInSuccess(email: string) {
+    onUpdateWorkspace((prev) => ({
+      ...prev,
+      loggedOutLocally: false,
+      profile: {
+        ...prev.profile,
+        email,
+      },
+    }));
+    await onProfileRefresh();
+    onToast(`Welcome back, ${resolvedName.split(" ")[0]}!`);
+  }
 
-    setAuthBusy(true);
-    setAuthNotice("");
+  async function handleAuthCompleteSignup(payload: CompletedSignupPayload) {
+    const nextExtras: AccountProfileExtras = {
+      ...extras,
+      name: payload.userId || payload.email.split("@")[0] || "Explorer",
+      email: payload.email,
+      user_id: payload.userId,
+      handle: payload.handle,
+      phone: payload.mobileNumber,
+      homeCity: payload.homeCity,
+      travelStyle: payload.interests.join(", "),
+      tripPace: payload.pace,
+      budgetStyle: payload.budgetStyle,
+      theme: payload.theme,
+      memberSince: payload.cloudVerified ? "Verified" : "Explorer",
+      prefs: payload.prefs,
+    };
 
-    try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: trimmedEmail,
-          password: signInPassword,
-        }),
-      });
-      const payload = (await response.json().catch(() => ({}))) as {
-        message?: string;
-      };
-      if (!response.ok) {
-        throw new Error(payload.message || "Unable to sign in right now.");
-      }
+    onUpdateWorkspace((prev) => ({
+      ...prev,
+      loggedOutLocally: false,
+      profile: nextExtras,
+    }));
 
-      onUpdateWorkspace((prev) => ({
-        ...prev,
-        loggedOutLocally: false,
-        profile: {
-          ...prev.profile,
-          email: trimmedEmail,
-        },
-      }));
+    onSelectTheme(payload.theme);
+    onSelectCurrency(payload.currency);
+    onSyncBuilderPreferences(nextExtras, payload.currency);
+
+    if (payload.cloudVerified) {
       await onProfileRefresh();
-      setSignInPassword("");
-      onToast(`Welcome back, ${resolvedName.split(" ")[0]}!`);
-    } catch (err) {
-      setAuthNotice(
-        err instanceof Error ? err.message : "Unable to sign in right now.",
-      );
-    } finally {
-      setAuthBusy(false);
     }
+
+    onToast("Your Vihaarii pass & preferences are ready!");
+    onSwitchToDiscover();
   }
 
   function handleContinueLocalSession() {
@@ -352,112 +371,27 @@ export function AccountView({
     onToast(`Welcome back, ${resolvedName.split(" ")[0]}!`);
   }
 
-  // Signed-out card view (when logged out locally or unauthenticated & explicitly signed out)
+  // Signed-out Two-Column Split Auth Studio
   if (workspace.loggedOutLocally) {
     return (
-      <div className="tb-signed-out-wrap view-enter">
-        <div className="card-tactile rounded-3xl overflow-hidden shadow-lg">
-          <div className="relative bg-hero tb-signed-out-hero text-center text-[#F6F2EB] overflow-hidden">
-            <div className="relative">
-              <div className="tb-signed-out-logo logo-wrap shadow-md">
-                <TripBuddyLogoSvg className="w-12 h-12" planeMotion="hover" />
-              </div>
-              <h1 className="font-serif-display text-2xl sm:text-3xl font-bold m-0">
-                Welcome back
-              </h1>
-              <p className="text-xs sm:text-sm text-white/75 mt-1 mb-0">
-                Sign in to see your trips, friends, and preferences.
-              </p>
-            </div>
-          </div>
-
-          <div className="p-6 space-y-4">
-            <form onSubmit={handleSignInSubmit} className="space-y-3.5">
-              <div>
-                <label
-                  htmlFor="tb-acc-signin-email"
-                  className="block text-11 font-semibold text-secondary mb-1"
-                >
-                  Email
-                </label>
-                <input
-                  id="tb-acc-signin-email"
-                  type="email"
-                  required
-                  value={signInEmail}
-                  onChange={(e) => setSignInEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="input-tactile w-full tb-acc-input rounded-xl px-3.5 text-sm"
-                />
-              </div>
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label
-                    htmlFor="tb-acc-signin-pass"
-                    className="block text-11 font-semibold text-secondary"
-                  >
-                    Password
-                  </label>
-                  <Link
-                    href="/password-reset"
-                    className="text-11 font-bold text-accent hover:underline"
-                  >
-                    Forgot password?
-                  </Link>
-                </div>
-                <input
-                  id="tb-acc-signin-pass"
-                  type="password"
-                  required
-                  value={signInPassword}
-                  onChange={(e) => setSignInPassword(e.target.value)}
-                  placeholder="Enter password"
-                  className="input-tactile w-full tb-acc-input rounded-xl px-3.5 text-sm"
-                />
-              </div>
-
-              {authNotice && (
-                <div className="p-3 rounded-xl bg-amber-soft text-amber text-xs font-semibold">
-                  {authNotice}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={authBusy}
-                className="btn-primary btn-sheen w-full tb-acc-pill-cta rounded-full text-sm font-bold flex items-center justify-center gap-2"
-              >
-                <LogInIcon className="w-4 h-4" />
-                <span>{authBusy ? "Signing In..." : "Sign In"}</span>
-              </button>
-            </form>
-
-            <div className="tb-acc-or-divider">
-              <span className="tb-acc-or-line" />
-              <span className="text-10 font-semibold uppercase text-muted">
-                or
-              </span>
-              <span className="tb-acc-or-line" />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={handleContinueLocalSession}
-                className="chip-press w-full tb-acc-secondary-btn rounded-full bg-subtle border border-warm hover:border-strong text-xs font-bold text-primary"
-              >
-                Continue as {resolvedName}
-              </button>
-              <Link
-                href="/signup"
-                className="chip-press w-full tb-acc-secondary-btn rounded-full bg-canvas border border-warm hover:border-strong text-xs font-bold text-secondary flex items-center justify-center"
-              >
-                Create New Vihaarii Account
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
+      <AuthSplitStudio
+        initialMode="signup"
+        initialEmail={profile.email || extras.email || ""}
+        initialHomeCity={extras.homeCity || "BOM"}
+        initialInterests={parseStyleTags(extras.travelStyle)}
+        initialPace={extras.tripPace || "Balanced"}
+        initialBudgetStyle={extras.budgetStyle || "Balanced"}
+        initialPrefs={extras.prefs}
+        theme={theme}
+        currency={currency}
+        guestName={resolvedName}
+        onSelectTheme={onSelectTheme}
+        onSelectCurrency={onSelectCurrency}
+        onSignInSuccess={handleAuthSignInSuccess}
+        onCompleteSignup={(payload) => void handleAuthCompleteSignup(payload)}
+        onContinueAsGuest={handleContinueLocalSession}
+        onToast={onToast}
+      />
     );
   }
 
@@ -545,6 +479,16 @@ export function AccountView({
       actionLabel: "Change",
       onAction: onOpenCurrencyModal,
       mono: false,
+    },
+    {
+      id: "theme",
+      icon: <SunIcon className="w-4 h-4" />,
+      label: "Theme",
+      value: theme === "dark" ? "Midnight Pine" : "Warm Linen",
+      actionLabel: "Switch",
+      onAction: () => onSelectTheme(theme === "dark" ? "light" : "dark"),
+      mono: false,
+      valueId: "prof-theme-val",
     },
   ];
 
@@ -844,16 +788,16 @@ export function AccountView({
                 </div>
                 <div>
                   <label
-                    htmlFor="tb-prof-handle"
+                    htmlFor="tb-prof-uid"
                     className="block text-11 font-semibold text-secondary mb-1"
                   >
-                    Username
+                    User ID <span className="text-muted">(leave blank to use email)</span>
                   </label>
                   <input
-                    id="tb-prof-handle"
-                    required
-                    value={draftHandle}
-                    onChange={(e) => setDraftHandle(e.target.value)}
+                    id="tb-prof-uid"
+                    value={draftUserId}
+                    onChange={(e) => setDraftUserId(e.target.value)}
+                    placeholder="e.g. kabir.m"
                     className="input-tactile w-full tb-acc-input rounded-xl px-3.5 text-sm font-mono-num"
                   />
                 </div>
@@ -994,6 +938,7 @@ export function AccountView({
                       <div className="min-w-0">
                         <div className="text-11 text-muted">{row.label}</div>
                         <div
+                          id={"valueId" in row ? row.valueId : undefined}
                           className={`text-sm font-semibold text-primary truncate ${
                             row.mono ? "font-mono-num" : ""
                           }`}

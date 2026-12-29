@@ -44,6 +44,7 @@ import {
 } from "../../utils/conversationStorage";
 import { attachCoordsToStop, type GeoCacheHit } from "../../utils/mapGeo";
 import { optimizeDayStops } from "../../utils/mapRouting";
+import { syncPreferencesToBuilderPatch } from "../../utils/authPreferences";
 import {
   buildBuilderPrompt,
   type ClarificationFormValues,
@@ -467,6 +468,26 @@ function TripBuddyStudioWorkspace({
             : prev.friendRequests,
           loggedOutLocally: Boolean(storedWorkspace.loggedOutLocally),
         }));
+        if (storedWorkspace.profile?.theme === "light" || storedWorkspace.profile?.theme === "dark") {
+          setTheme(storedWorkspace.profile.theme);
+        }
+        if (storedWorkspace.profile?.budgetStyle || storedWorkspace.profile?.homeCity) {
+          const patch = syncPreferencesToBuilderPatch(
+            {
+              budgetStyle: storedWorkspace.profile.budgetStyle,
+              homeCity: storedWorkspace.profile.homeCity ?? "BOM",
+              travelStyle: storedWorkspace.profile.travelStyle ?? "",
+            },
+            savedCurrency ?? "INR",
+          );
+          setBuilder((prev) => ({
+            ...prev,
+            origin: prev.origin || patch.origin || "",
+            budget: prev.budget || patch.budget,
+            currency: patch.currency,
+            travelStyle: prev.travelStyle || patch.travelStyle,
+          }));
+        }
       }
     });
     return () => {
@@ -551,6 +572,13 @@ function TripBuddyStudioWorkspace({
   function handleToggleTheme() {
     const next: ThemeMode = theme === "light" ? "dark" : "light";
     setTheme(next);
+    setAccountWorkspace((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        theme: next,
+      },
+    }));
     addToast(
       next === "dark"
         ? "Midnight Pine dark theme"
@@ -561,11 +589,40 @@ function TripBuddyStudioWorkspace({
   function handleSelectTheme(target: ThemeMode) {
     if (theme === target) return;
     setTheme(target);
+    setAccountWorkspace((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        theme: target,
+      },
+    }));
     addToast(
       target === "dark"
         ? "Midnight Pine dark theme"
         : "Warm Linen light theme",
     );
+  }
+
+  function handleSyncBuilderPreferences(
+    profileExtras: AccountWorkspaceState["profile"],
+    nextCurrency: CurrencyCode,
+  ) {
+    const patch = syncPreferencesToBuilderPatch(profileExtras, nextCurrency);
+    setBuilder((prev) => ({
+      ...prev,
+      origin: patch.origin ?? prev.origin,
+      budget: patch.budget,
+      currency: patch.currency,
+      travelStyle: patch.travelStyle,
+    }));
+  }
+
+  function handleOpenAuthStudio() {
+    setAccountWorkspace((prev) => ({
+      ...prev,
+      loggedOutLocally: true,
+    }));
+    switchViewSmooth("account");
   }
 
   function handleSelectCurrency(next: CurrencyCode) {
@@ -1428,6 +1485,9 @@ function TripBuddyStudioWorkspace({
           : "tb-main tb-view-enter-left"
         : "tb-main";
 
+  const isAuthMode =
+    activeView === "account" && accountWorkspace.loggedOutLocally;
+
   return (
     <div className="tb-app">
       <Header
@@ -1436,7 +1496,9 @@ function TripBuddyStudioWorkspace({
         currency={currency}
         theme={theme}
         accountProfile={accountProfile}
+        authMode={isAuthMode}
         onSwitchView={switchViewSmooth}
+        onOpenAuth={handleOpenAuthStudio}
         onOpenCurrencyModal={() => setShowCurrencyModal(true)}
         onToggleTheme={handleToggleTheme}
         onNewTrip={handleStartNewTrip}
@@ -1444,7 +1506,10 @@ function TripBuddyStudioWorkspace({
         onOpenReportIssue={() => setSupportModalMode("issue")}
       />
 
-      <main id="app-viewport" className={viewportTransitionClass}>
+      <main
+        id="app-viewport"
+        className={isAuthMode ? "tb-main p-0" : viewportTransitionClass}
+      >
         {activeView === "discover" && (
           <DiscoverView
             plannerTab={plannerTab}
@@ -1575,8 +1640,11 @@ function TripBuddyStudioWorkspace({
             onOpenAddFriendModal={() => setShowAddFriendModal(true)}
             onOpenLogoutModal={() => setShowLogoutModal(true)}
             onSelectTheme={handleSelectTheme}
+            onSelectCurrency={handleSelectCurrency}
+            onSwitchToDiscover={() => switchViewSmooth("discover")}
             onSwitchToTrips={() => switchViewSmooth("trips")}
             onSwitchToCommunity={() => switchViewSmooth("community")}
+            onSyncBuilderPreferences={handleSyncBuilderPreferences}
             onAddFriendToActiveTrip={handleAddFriendToActiveTrip}
             onResetThread={handleResetChatSession}
             onCopyThreadId={(txt) => copyToClipboard(txt, "Chat ID")}
@@ -1588,7 +1656,8 @@ function TripBuddyStudioWorkspace({
         )}
       </main>
 
-      <footer className="tb-footer">
+      {!isAuthMode && (
+        <footer className="tb-footer">
         <div className="tb-footer-inner">
           <div className="flex items-center gap-2.5 logo-wrap">
             <span className="tb-footer-emblem-box">
@@ -1622,6 +1691,7 @@ function TripBuddyStudioWorkspace({
           </div>
         </div>
       </footer>
+      )}
 
       {/* Modals & Drawers */}
       {showBuilderOverlay && isBusy && (
@@ -1757,10 +1827,12 @@ function TripBuddyStudioWorkspace({
         />
       )}
 
-      <MobileBottomNav
-        activeView={navIndicatorView}
-        onSwitchView={switchViewSmooth}
-      />
+      {!isAuthMode && (
+        <MobileBottomNav
+          activeView={navIndicatorView}
+          onSwitchView={switchViewSmooth}
+        />
+      )}
 
       <ToastStack toasts={toasts} />
     </div>
