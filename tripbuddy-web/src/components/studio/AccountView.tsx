@@ -362,13 +362,17 @@ export function AccountView({
     onSwitchToDiscover();
   }
 
-  function handleContinueLocalSession() {
+  function handleContinueAsGuest() {
     onUpdateWorkspace((prev) => ({
       ...prev,
       loggedOutLocally: false,
+      profile: {
+        ...prev.profile,
+        memberSince: profile.authenticated ? prev.profile.memberSince : "Guest",
+      },
     }));
-    setActiveTab("profile");
-    onToast(`Welcome back, ${resolvedName.split(" ")[0]}!`);
+    onToast("Continuing as Guest — explore & plan freely.");
+    onSwitchToDiscover();
   }
 
   // Signed-out Two-Column Split Auth Studio
@@ -389,7 +393,7 @@ export function AccountView({
         onSelectCurrency={onSelectCurrency}
         onSignInSuccess={handleAuthSignInSuccess}
         onCompleteSignup={(payload) => void handleAuthCompleteSignup(payload)}
-        onContinueAsGuest={handleContinueLocalSession}
+        onContinueAsGuest={handleContinueAsGuest}
         onToast={onToast}
       />
     );
