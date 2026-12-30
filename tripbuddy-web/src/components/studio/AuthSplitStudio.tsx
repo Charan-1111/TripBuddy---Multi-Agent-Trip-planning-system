@@ -63,7 +63,7 @@ interface AuthSplitStudioProps {
 }
 
 export function AuthSplitStudio({
-  initialMode = "signup",
+  initialMode = "signin",
   initialEmail = "",
   initialHomeCity = "BOM",
   initialInterests = ["Local Food", "Sightseeing"],
@@ -85,9 +85,18 @@ export function AuthSplitStudio({
   onToast,
 }: AuthSplitStudioProps) {
   const [authMode, setAuthMode] = useState<AuthModeTab>(initialMode);
+  const [dir, setDir] = useState<"next" | "prev">("next");
   const [signupStage, setSignupStage] = useState<1 | 2>(1);
   const [previewDest, setPreviewDest] = useState<AuthPreviewDest>("manali");
   const [shaking, setShaking] = useState(false);
+
+  function switchAuthMode(next: AuthModeTab) {
+    if (next === authMode) return;
+    setDir(next === "signup" ? "next" : "prev");
+    setAuthMode(next);
+    setSignInNotice("");
+    setSuNotice("");
+  }
 
   // Sign In state
   const [signInEmail, setSignInEmail] = useState(initialEmail);
@@ -261,6 +270,7 @@ export function AuthSplitStudio({
     }
 
     setSuNotice("");
+    setDir("next");
     setSignupStage(2);
   }
 
@@ -411,9 +421,13 @@ export function AuthSplitStudio({
     }
   }
 
-  const miniPath = preview.stops
-    .map((s, idx) => `${idx === 0 ? "M" : "L"} ${s.x} ${s.y}`)
-    .join(" ");
+  const miniPath = (() => {
+    const [p0, p1, p2] = preview.stops;
+    if (!p0 || !p1 || !p2) return "";
+    const cx = Math.round(2 * p1.x - 0.5 * (p0.x + p2.x));
+    const cy = Math.round(2 * p1.y - 0.5 * (p0.y + p2.y));
+    return `M ${p0.x} ${p0.y} Q ${cx} ${cy} ${p2.x} ${p2.y}`;
+  })();
 
   return (
     <div className="auth-scene">
@@ -639,30 +653,30 @@ export function AuthSplitStudio({
           aria-label="Authentication and preferences form"
         >
           <div className="auth-form-head">
-            <div className="auth-mode-tabs" role="tablist" aria-label="Sign in or create account">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={authMode === "signup"}
-                onClick={() => {
-                  setAuthMode("signup");
-                  setSignInNotice("");
-                }}
-                className={`auth-mode-tab ${authMode === "signup" ? "is-active" : ""}`}
-              >
-                Create Account
-              </button>
+            <div
+              className="auth-switch"
+              data-active={authMode}
+              role="tablist"
+              aria-label="Account access"
+            >
+              <div className="auth-switch-pill" aria-hidden="true" />
               <button
                 type="button"
                 role="tab"
                 aria-selected={authMode === "signin"}
-                onClick={() => {
-                  setAuthMode("signin");
-                  setSuNotice("");
-                }}
-                className={`auth-mode-tab ${authMode === "signin" ? "is-active" : ""}`}
+                onClick={() => switchAuthMode("signin")}
+                className={`auth-switch-btn ${authMode === "signin" ? "is-active" : ""}`}
               >
                 Sign In
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={authMode === "signup"}
+                onClick={() => switchAuthMode("signup")}
+                className={`auth-switch-btn ${authMode === "signup" ? "is-active" : ""}`}
+              >
+                Create Account
               </button>
             </div>
 
@@ -679,6 +693,10 @@ export function AuthSplitStudio({
             )}
           </div>
 
+          <div
+            key={`${authMode}-${authMode === "signup" ? signupStage : "0"}`}
+            className={`auth-panel-slot ${dir === "next" ? "auth-panel-next" : "auth-panel-prev"}`}
+          >
           {authMode === "signin" ? (
             <div className="auth-pane-scroll space-y-4">
               <div>
@@ -1000,6 +1018,7 @@ export function AuthSplitStudio({
                   <button
                     type="button"
                     onClick={() => {
+                      setDir("prev");
                       setSignupStage(1);
                       setSuNotice("");
                     }}
@@ -1212,6 +1231,7 @@ export function AuthSplitStudio({
               </div>
             </form>
           )}
+          </div>
         </section>
       </div>
 

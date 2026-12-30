@@ -379,7 +379,7 @@ export function AccountView({
   if (workspace.loggedOutLocally) {
     return (
       <AuthSplitStudio
-        initialMode="signup"
+        initialMode="signin"
         initialEmail={profile.email || extras.email || ""}
         initialHomeCity={extras.homeCity || "BOM"}
         initialInterests={parseStyleTags(extras.travelStyle)}
