@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type CSSProperties, type RefObject } from "react";
+import type { CSSProperties, RefObject } from "react";
 import type {
   CabinClass,
   CommunityGem,
@@ -17,12 +17,7 @@ import {
   TRENDING_GEMS,
   formatMoney,
 } from "./data";
-import {
-  getEmptyDateSnapshot,
-  getTodayIsoDate,
-  subscribeNoop,
-  type ClarificationFormValues,
-} from "../../utils/travelIntent";
+import type { ClarificationFormValues } from "../../utils/travelIntent";
 import {
   DestinationBannerSvg,
   HeroBackdropSvg,
@@ -30,6 +25,7 @@ import {
   SparkleIcon,
 } from "./Artwork";
 import { TravelConversation } from "./TravelConversation";
+import { VihaariiDateRangePicker } from "./VihaariiDateRangePicker";
 
 export interface VisualBuilderState {
   origin: string;
@@ -126,11 +122,6 @@ export function DiscoverView({
   itineraryCurrency,
   onGoToCommunity,
 }: DiscoverViewProps) {
-  const today = useSyncExternalStore(
-    subscribeNoop,
-    getTodayIsoDate,
-    getEmptyDateSnapshot,
-  );
   const hasInvalidDateOrder =
     Boolean(builder.departureDate) &&
     builder.tripType === "ROUND_TRIP" &&
@@ -378,39 +369,19 @@ export function DiscoverView({
 
               {/* Dates & Passengers Row */}
               <div className="tb-builder-grid">
-                <div className="tb-col-3">
-                  <label className="tb-field-label" htmlFor="tb-dep-date">
-                    Departure Date
-                  </label>
-                  <input
-                    id="tb-dep-date"
-                    type="date"
-                    min={today || undefined}
-                    value={builder.departureDate}
-                    onChange={(e) =>
-                      onUpdateBuilder({ departureDate: e.target.value })
+                <div className="tb-col-6">
+                  <VihaariiDateRangePicker
+                    tripType={builder.tripType === "ONE_WAY" ? "oneway" : "roundtrip"}
+                    departureDate={builder.departureDate}
+                    returnDate={builder.returnDate}
+                    onChange={({ departureDate, returnDate }) =>
+                      onUpdateBuilder({ departureDate, returnDate })
                     }
-                    className="input-tactile tb-select-input font-mono-num"
+                    onRequestRoundTrip={() =>
+                      onUpdateBuilder({ tripType: "ROUND_TRIP" })
+                    }
                   />
                 </div>
-
-                {builder.tripType === "ROUND_TRIP" && (
-                  <div className="tb-col-3">
-                    <label className="tb-field-label" htmlFor="tb-ret-date">
-                      Return Date
-                    </label>
-                    <input
-                      id="tb-ret-date"
-                      type="date"
-                      min={builder.departureDate || today || undefined}
-                      value={builder.returnDate}
-                      onChange={(e) =>
-                        onUpdateBuilder({ returnDate: e.target.value })
-                      }
-                      className="input-tactile tb-select-input font-mono-num"
-                    />
-                  </div>
-                )}
 
                 <div className="tb-col-2">
                   <span className="tb-field-label">Adults</span>
