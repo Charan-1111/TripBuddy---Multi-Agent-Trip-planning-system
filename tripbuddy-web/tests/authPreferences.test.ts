@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
+  AUTH_DEST_PREVIEWS,
   BUDGET_BY_STYLE,
   checkMobileOptional,
   checkUserIdOptional,
@@ -10,6 +13,7 @@ import {
   isValidEmail,
   syncPreferencesToBuilderPatch,
 } from "../src/utils/authPreferences";
+import { AuthSplitStudio } from "../src/components/studio/AuthSplitStudio";
 import {
   loadAccountWorkspace,
   saveAccountWorkspace,
@@ -106,4 +110,59 @@ test("saveAccountWorkspace strips any accidental password property from persiste
   const loaded = loadAccountWorkspace("guest", store);
   assert.ok(loaded?.profile);
   assert.equal("password" in (loaded.profile as unknown as Record<string, unknown>), false);
+});
+
+test("AUTH_DEST_PREVIEWS places Manali, Goa, and Kyoto pins clear of mini-map badges", () => {
+  for (const dest of Object.values(AUTH_DEST_PREVIEWS)) {
+    assert.equal(dest.stops.length, 3);
+    for (const stop of dest.stops) {
+      assert.ok(stop.y >= 28 && stop.y <= 58, `${dest.id} pin y=${stop.y} risks badge overlap`);
+      assert.ok(stop.x >= 50 && stop.x <= 270, `${dest.id} pin x=${stop.x} out of safe corridor`);
+    }
+  }
+});
+
+test("AuthSplitStudio renders Sign In first with gliding pill switch and guest access", () => {
+  const noop = () => {};
+  const asyncNoop = async () => {};
+
+  const signInHtml = renderToStaticMarkup(
+    createElement(AuthSplitStudio, {
+      theme: "light",
+      currency: "INR",
+      guestName: "Guest Explorer",
+      onSelectTheme: noop,
+      onSelectCurrency: noop,
+      onSignInSuccess: asyncNoop,
+      onCompleteSignup: noop,
+      onContinueAsGuest: noop,
+      onToast: noop,
+    }),
+  );
+
+  const signInIdx = signInHtml.indexOf(">Sign In<");
+  const createIdx = signInHtml.indexOf(">Create Account<");
+  assert.ok(signInIdx !== -1 && createIdx !== -1 && signInIdx < createIdx);
+  assert.match(signInHtml, /class="auth-switch"[^>]*data-active="signin"/);
+  assert.match(signInHtml, /class="auth-switch-pill"/);
+  assert.match(signInHtml, /Continue as Guest/);
+
+  const signUpHtml = renderToStaticMarkup(
+    createElement(AuthSplitStudio, {
+      initialMode: "signup",
+      theme: "light",
+      currency: "INR",
+      guestName: "Guest Explorer",
+      onSelectTheme: noop,
+      onSelectCurrency: noop,
+      onSignInSuccess: asyncNoop,
+      onCompleteSignup: noop,
+      onContinueAsGuest: noop,
+      onToast: noop,
+    }),
+  );
+  assert.match(signUpHtml, /class="auth-switch"[^>]*data-active="signup"/);
+  assert.match(signUpHtml, /id="su-terms"/);
+  assert.match(signUpHtml, /Terms &amp; Conditions/);
+  assert.match(signUpHtml, /Continue as Guest/);
 });
