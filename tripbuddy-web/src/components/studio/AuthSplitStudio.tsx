@@ -446,7 +446,7 @@ export function AuthSplitStudio({
         <aside className="auth-showcase" aria-label="Vihaarii preview showcase">
           <div className="auth-showcase-glow" aria-hidden="true" />
 
-          <div className="relative space-y-5">
+          <div className="relative space-y-3.5">
             <span className="auth-showcase-eyebrow">
               <span className="auth-showcase-dot" aria-hidden="true" />
               <span>AI Travel Studio</span>
@@ -483,23 +483,23 @@ export function AuthSplitStudio({
                 </span>
               </div>
 
-              <div className="auth-mini-map">
+              <div className="auth-mini-map" style={{ backgroundColor: miniMapBg }}>
                 <svg
-                  viewBox="0 0 280 132"
+                  viewBox="0 0 320 110"
                   preserveAspectRatio="xMidYMid slice"
                   className="w-full h-full block"
                   aria-hidden="true"
                 >
-                  <rect width="280" height="132" fill={miniMapBg} />
+                  <rect width="320" height="110" fill={miniMapBg} />
                   <path
-                    d="M-10 38 Q 70 18 140 44 T 290 26"
+                    d="M-10 32 Q 80 14 160 36 T 330 22"
                     fill="none"
                     stroke={miniMapInk}
                     strokeOpacity="0.1"
                     strokeWidth="1.2"
                   />
                   <path
-                    d="M-10 92 Q 95 72 180 98 T 290 82"
+                    d="M-10 78 Q 105 58 205 84 T 330 68"
                     fill="none"
                     stroke={miniMapInk}
                     strokeOpacity="0.08"
@@ -592,7 +592,7 @@ export function AuthSplitStudio({
             </div>
           </div>
 
-          <div className="relative space-y-3 pt-4">
+          <div className="relative space-y-2.5 pt-2">
             <div className="auth-pillars">
               <div className="auth-pillar">
                 <div className="font-bold text-xs text-[#F6F2EB]">Real Maps</div>
@@ -671,7 +671,7 @@ export function AuthSplitStudio({
           </div>
 
           {authMode === "signin" ? (
-            <div className="space-y-4">
+            <div className="auth-pane-scroll space-y-4">
               <div>
                 <h2 className="font-serif-display text-2xl font-bold text-primary m-0">
                   Welcome back
@@ -760,7 +760,7 @@ export function AuthSplitStudio({
               </button>
             </div>
           ) : signupStage === 1 ? (
-            <form onSubmit={handleContinueToStage2} className="space-y-3.5">
+            <form onSubmit={handleContinueToStage2} className="auth-pane-scroll space-y-3.5">
               <div>
                 <h2 className="font-serif-display text-2xl font-bold text-primary m-0">
                   Create your Vihaarii pass
@@ -883,7 +883,7 @@ export function AuthSplitStudio({
                     />
                   ))}
                 </div>
-                <div className="flex flex-wrap gap-1.5 mt-2">
+                <div className="auth-pw-rules flex flex-wrap gap-1.5 mt-2">
                   {[
                     { key: "length8", label: "8+ chars", met: pwStrength.rules.length8 },
                     { key: "upper", label: "Uppercase", met: pwStrength.rules.upper },
@@ -948,217 +948,223 @@ export function AuthSplitStudio({
               </p>
             </form>
           ) : (
-            <form onSubmit={handleSubmitStage2} className="space-y-4">
-              {/* Stage 1 Summary Bar */}
-              <div className="auth-stage-summary">
-                <div className="min-w-0">
-                  <div className="text-xs font-bold text-primary truncate">{suEmail}</div>
-                  <div className="text-11 font-mono-num text-muted">
-                    {uidCheck.normalized ? `@${uidCheck.normalized}` : "ID skipped"}
-                    {mobileCheck.normalized ? ` · ${mobileCheck.normalized}` : ""}
+            <form onSubmit={handleSubmitStage2} className="auth-stage2-form">
+              {/* Internally scrollable preferences body */}
+              <div className="auth-prefs-scroll space-y-3.5">
+                {/* Stage 1 Summary Bar */}
+                <div className="auth-stage-summary">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-primary truncate">{suEmail}</div>
+                    <div className="text-11 font-mono-num text-muted">
+                      {uidCheck.normalized ? `@${uidCheck.normalized}` : "ID skipped"}
+                      {mobileCheck.normalized ? ` · ${mobileCheck.normalized}` : ""}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSignupStage(1);
+                      setSuNotice("");
+                    }}
+                    className="text-xs font-bold text-accent bg-transparent border-0 p-0 hover:underline shrink-0"
+                  >
+                    Edit
+                  </button>
+                </div>
+
+                {/* Travel Interests (9 multi-select chips) */}
+                <div>
+                  <div className="text-11 font-bold uppercase tracking-wider text-muted mb-2">
+                    Travel Interests
+                  </div>
+                  <div className="auth-vibe-grid">
+                    {SIGNUP_INTEREST_OPTIONS.map((tag) => {
+                      const active = interests.includes(tag);
+                      return (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => toggleInterest(tag)}
+                          className={`auth-vibe-chip chip-press ${active ? "is-active" : ""}`}
+                          aria-pressed={active}
+                        >
+                          {tag}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSignupStage(1);
-                    setSuNotice("");
-                  }}
-                  className="text-xs font-bold text-accent bg-transparent border-0 p-0 hover:underline shrink-0"
-                >
-                  Edit
-                </button>
-              </div>
 
-              {/* Travel Interests (9 multi-select chips) */}
-              <div>
-                <div className="text-11 font-bold uppercase tracking-wider text-muted mb-2">
-                  Travel Interests
+                {/* Pace & Budget Style */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-11 font-bold uppercase tracking-wider text-muted mb-1.5">
+                      Pace
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {SIGNUP_PACE_OPTIONS.map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setPace(p)}
+                          className={`auth-choice-card ${pace === p ? "is-active" : ""}`}
+                        >
+                          <span className="text-11 font-bold text-primary">{p}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-11 font-bold uppercase tracking-wider text-muted mb-1.5">
+                      Budget Style
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {SIGNUP_BUDGET_STYLES.map((b) => (
+                        <button
+                          key={b}
+                          type="button"
+                          onClick={() => setBudgetStyle(b)}
+                          className={`auth-choice-card ${budgetStyle === b ? "is-active" : ""}`}
+                        >
+                          <span className="text-11 font-bold text-primary">{b}</span>
+                          <span className="text-10 font-mono-num text-muted">
+                            {formatCompactBudget(BUDGET_BY_STYLE[b], currency)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-                <div className="auth-vibe-grid">
-                  {SIGNUP_INTEREST_OPTIONS.map((tag) => {
-                    const active = interests.includes(tag);
+
+                {/* Theme Selector */}
+                <div>
+                  <div className="text-11 font-bold uppercase tracking-wider text-muted mb-1.5">
+                    Reading Theme
+                  </div>
+                  <div className="auth-theme-grid">
+                    <button
+                      type="button"
+                      onClick={() => onSelectTheme("light")}
+                      className={`auth-theme-card chip-press ${theme === "light" ? "is-active" : ""}`}
+                    >
+                      <span
+                        className="auth-theme-swatch"
+                        style={{ background: "linear-gradient(135deg,#F6F2EB 50%,#11382B 50%)" }}
+                      />
+                      <span className="text-xs font-bold text-primary">Warm Linen</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSelectTheme("dark")}
+                      className={`auth-theme-card chip-press ${theme === "dark" ? "is-active" : ""}`}
+                    >
+                      <span
+                        className="auth-theme-swatch"
+                        style={{ background: "linear-gradient(135deg,#0B1612 50%,#EA6542 50%)" }}
+                      />
+                      <span className="text-xs font-bold text-primary">Midnight Pine</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Home City & Currency */}
+                <div className="auth-row-2">
+                  <div>
+                    <label htmlFor="su-city" className="block text-11 font-semibold text-secondary mb-1">
+                      Home City
+                    </label>
+                    <select
+                      id="su-city"
+                      value={homeCity}
+                      onChange={(e) => setHomeCity(e.target.value)}
+                      className="input-tactile w-full tb-acc-input rounded-xl px-3 text-xs font-semibold"
+                    >
+                      {ACCOUNT_HOME_CITIES.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="su-curr" className="block text-11 font-semibold text-secondary mb-1">
+                      Currency
+                    </label>
+                    <select
+                      id="su-curr"
+                      value={currency}
+                      onChange={(e) => onSelectCurrency(e.target.value as CurrencyCode)}
+                      className="input-tactile w-full tb-acc-input rounded-xl px-3 text-xs font-mono-num font-semibold"
+                    >
+                      {CURRENCY_OPTIONS.map((opt) => (
+                        <option key={opt.code} value={opt.code}>
+                          {opt.flag} {opt.code} ({opt.symbol})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* 3 Notification Switches */}
+                <div className="space-y-2 pt-1">
+                  {(
+                    [
+                      { key: "emailNotifs", label: "Itinerary & flight alerts" },
+                      { key: "splitReminders", label: "Expense settlement nudges" },
+                      { key: "publicProfile", label: "Public traveler profile" },
+                    ] as const
+                  ).map((item) => {
+                    const isOn = prefs[item.key];
                     return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => toggleInterest(tag)}
-                        className={`auth-vibe-chip chip-press ${active ? "is-active" : ""}`}
-                        aria-pressed={active}
-                      >
-                        {tag}
-                      </button>
+                      <div key={item.key} className="auth-pref-row">
+                        <span className="text-xs font-semibold text-primary">
+                          {item.label}
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={isOn}
+                          aria-label={item.label}
+                          onClick={() =>
+                            setPrefs((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
+                          }
+                          className="switch-track tb-switch-track shrink-0"
+                          style={{
+                            backgroundColor: isOn ? "var(--accent-primary)" : "var(--border-warm)",
+                          }}
+                        >
+                          <span
+                            className="switch-thumb tb-switch-thumb"
+                            style={{
+                              transform: `translate3d(${isOn ? "20px" : "0px"}, 0, 0)`,
+                            }}
+                          />
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Pace & Budget Style */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <div className="text-11 font-bold uppercase tracking-wider text-muted mb-1.5">
-                    Pace
+              {/* Sticky Stage 2 Action Footer */}
+              <div className="auth-form-footer space-y-2">
+                {suNotice && (
+                  <div className="p-3 rounded-xl bg-amber-soft text-amber text-xs font-semibold" role="alert">
+                    {suNotice}
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {SIGNUP_PACE_OPTIONS.map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => setPace(p)}
-                        className={`auth-choice-card ${pace === p ? "is-active" : ""}`}
-                      >
-                        <span className="text-11 font-bold text-primary">{p}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                )}
 
-                <div>
-                  <div className="text-11 font-bold uppercase tracking-wider text-muted mb-1.5">
-                    Budget Style
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {SIGNUP_BUDGET_STYLES.map((b) => (
-                      <button
-                        key={b}
-                        type="button"
-                        onClick={() => setBudgetStyle(b)}
-                        className={`auth-choice-card ${budgetStyle === b ? "is-active" : ""}`}
-                      >
-                        <span className="text-11 font-bold text-primary">{b}</span>
-                        <span className="text-10 font-mono-num text-muted">
-                          {formatCompactBudget(BUDGET_BY_STYLE[b], currency)}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <button
+                  type="submit"
+                  disabled={suSubmitting}
+                  className="btn-primary btn-sheen btn-arrow-nudge w-full tb-acc-pill-cta rounded-full text-sm font-bold"
+                >
+                  {suSubmitting ? "Setting up your pass..." : "Complete Setup & Explore"}{" "}
+                  <span className="arrow-glyph">→</span>
+                </button>
               </div>
-
-              {/* Theme Selector */}
-              <div>
-                <div className="text-11 font-bold uppercase tracking-wider text-muted mb-1.5">
-                  Reading Theme
-                </div>
-                <div className="auth-theme-grid">
-                  <button
-                    type="button"
-                    onClick={() => onSelectTheme("light")}
-                    className={`auth-theme-card chip-press ${theme === "light" ? "is-active" : ""}`}
-                  >
-                    <span
-                      className="auth-theme-swatch"
-                      style={{ background: "linear-gradient(135deg,#F6F2EB 50%,#11382B 50%)" }}
-                    />
-                    <span className="text-xs font-bold text-primary">Warm Linen</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTheme("dark")}
-                    className={`auth-theme-card chip-press ${theme === "dark" ? "is-active" : ""}`}
-                  >
-                    <span
-                      className="auth-theme-swatch"
-                      style={{ background: "linear-gradient(135deg,#0B1612 50%,#EA6542 50%)" }}
-                    />
-                    <span className="text-xs font-bold text-primary">Midnight Pine</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Home City & Currency */}
-              <div className="auth-row-2">
-                <div>
-                  <label htmlFor="su-city" className="block text-11 font-semibold text-secondary mb-1">
-                    Home City
-                  </label>
-                  <select
-                    id="su-city"
-                    value={homeCity}
-                    onChange={(e) => setHomeCity(e.target.value)}
-                    className="input-tactile w-full tb-acc-input rounded-xl px-3 text-xs font-semibold"
-                  >
-                    {ACCOUNT_HOME_CITIES.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label htmlFor="su-curr" className="block text-11 font-semibold text-secondary mb-1">
-                    Currency
-                  </label>
-                  <select
-                    id="su-curr"
-                    value={currency}
-                    onChange={(e) => onSelectCurrency(e.target.value as CurrencyCode)}
-                    className="input-tactile w-full tb-acc-input rounded-xl px-3 text-xs font-mono-num font-semibold"
-                  >
-                    {CURRENCY_OPTIONS.map((opt) => (
-                      <option key={opt.code} value={opt.code}>
-                        {opt.flag} {opt.code} ({opt.symbol})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* 3 Notification Switches */}
-              <div className="space-y-2 pt-1">
-                {(
-                  [
-                    { key: "emailNotifs", label: "Itinerary & flight alerts" },
-                    { key: "splitReminders", label: "Expense settlement nudges" },
-                    { key: "publicProfile", label: "Public traveler profile" },
-                  ] as const
-                ).map((item) => {
-                  const isOn = prefs[item.key];
-                  return (
-                    <div key={item.key} className="auth-pref-row">
-                      <span className="text-xs font-semibold text-primary">
-                        {item.label}
-                      </span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={isOn}
-                        aria-label={item.label}
-                        onClick={() =>
-                          setPrefs((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
-                        }
-                        className="switch-track tb-switch-track shrink-0"
-                        style={{
-                          backgroundColor: isOn ? "var(--accent-primary)" : "var(--border-warm)",
-                        }}
-                      >
-                        <span
-                          className="switch-thumb tb-switch-thumb"
-                          style={{
-                            transform: `translate3d(${isOn ? "20px" : "0px"}, 0, 0)`,
-                          }}
-                        />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {suNotice && (
-                <div className="p-3 rounded-xl bg-amber-soft text-amber text-xs font-semibold" role="alert">
-                  {suNotice}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={suSubmitting}
-                className="btn-primary btn-sheen btn-arrow-nudge w-full tb-acc-pill-cta rounded-full text-sm font-bold"
-              >
-                {suSubmitting ? "Setting up your pass..." : "Complete Setup & Explore"}{" "}
-                <span className="arrow-glyph">→</span>
-              </button>
             </form>
           )}
         </section>
