@@ -73,9 +73,9 @@ export const AUTH_DEST_PREVIEWS: Record<AuthPreviewDest, AuthDestPreviewConfig> 
     routeMeta: "Road 4.8 km · 16 min",
     routePathLabel: "Simsa Village → Mall Road → Old Manali",
     stops: [
-      { x: 68, y: 66, badge: "H", isHotel: true },
-      { x: 162, y: 42, badge: "2" },
-      { x: 254, y: 64, badge: "3" },
+      { x: 74, y: 46, badge: "H", isHotel: true },
+      { x: 162, y: 34, badge: "2" },
+      { x: 250, y: 52, badge: "3" },
     ],
   },
   goa: {
@@ -86,9 +86,9 @@ export const AUTH_DEST_PREVIEWS: Record<AuthPreviewDest, AuthDestPreviewConfig> 
     routeMeta: "Coast 42 km · 1h 20m",
     routePathLabel: "Chapora → Anjuna → Agonda Cove",
     stops: [
-      { x: 62, y: 44, badge: "1" },
-      { x: 158, y: 64, badge: "H", isHotel: true },
-      { x: 256, y: 50, badge: "3" },
+      { x: 70, y: 42, badge: "1" },
+      { x: 158, y: 54, badge: "H", isHotel: true },
+      { x: 248, y: 44, badge: "3" },
     ],
   },
   kyoto: {
@@ -99,9 +99,9 @@ export const AUTH_DEST_PREVIEWS: Record<AuthPreviewDest, AuthDestPreviewConfig> 
     routeMeta: "JR 14.2 km · 38 min",
     routePathLabel: "Arashiyama → Kiyomizu → Fushimi",
     stops: [
-      { x: 64, y: 48, badge: "1" },
-      { x: 166, y: 60, badge: "H", isHotel: true },
-      { x: 254, y: 42, badge: "3" },
+      { x: 72, y: 44, badge: "1" },
+      { x: 164, y: 54, badge: "H", isHotel: true },
+      { x: 246, y: 40, badge: "3" },
     ],
   },
 };

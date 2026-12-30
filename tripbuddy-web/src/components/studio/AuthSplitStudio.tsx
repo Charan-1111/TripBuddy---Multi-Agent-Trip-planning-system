@@ -102,6 +102,7 @@ export function AuthSplitStudio({
   const [suMobile, setSuMobile] = useState("");
   const [suPassword, setSuPassword] = useState("");
   const [suPwVisible, setSuPwVisible] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(true);
   const [suNotice, setSuNotice] = useState("");
 
   // DOM refs so browser autofill values are read accurately even without onChange
@@ -251,6 +252,14 @@ export function AuthSplitStudio({
       return;
     }
 
+    if (!termsAccepted) {
+      setSuNotice(
+        "Please accept Vihaarii’s Terms & Conditions and Privacy Policy to continue.",
+      );
+      triggerShake();
+      return;
+    }
+
     setSuNotice("");
     setSignupStage(2);
   }
@@ -299,7 +308,7 @@ export function AuthSplitStudio({
           name: displayName,
           email: suEmail.trim(),
           password: suPassword,
-          isTermsAccepted: true,
+          isTermsAccepted: termsAccepted,
           mobileNum: cleanMobile,
           notificationsOptIn: prefs.emailNotifs ? ["email"] : [],
         }),
@@ -756,11 +765,14 @@ export function AuthSplitStudio({
                 onClick={onContinueAsGuest}
                 className="chip-press w-full tb-acc-secondary-btn rounded-full bg-subtle border border-warm hover:border-strong text-xs font-bold text-primary"
               >
-                Continue as {guestName || "Guest Explorer"}
+                Continue as Guest
               </button>
+              <p className="auth-guest-note">
+                Explore &amp; plan immediately · {guestName ? `${guestName} mode` : "Guest mode"}
+              </p>
             </div>
           ) : signupStage === 1 ? (
-            <form onSubmit={handleContinueToStage2} className="auth-pane-scroll space-y-3.5">
+            <form onSubmit={handleContinueToStage2} className="auth-pane-scroll space-y-3">
               <div>
                 <h2 className="font-serif-display text-2xl font-bold text-primary m-0">
                   Create your Vihaarii pass
@@ -900,6 +912,48 @@ export function AuthSplitStudio({
                 </div>
               </div>
 
+              {/* Terms & Conditions Consent Row */}
+              <div className="auth-terms-row">
+                <label className="auth-terms-check-label">
+                  <input
+                    id="su-terms"
+                    type="checkbox"
+                    checked={termsAccepted}
+                    onChange={(e) => {
+                      setTermsAccepted(e.target.checked);
+                      if (e.target.checked && suNotice.includes("Terms")) {
+                        setSuNotice("");
+                      }
+                    }}
+                    className="auth-terms-checkbox"
+                  />
+                  <span className="text-11 text-secondary leading-snug">
+                    I agree to the{" "}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setLegalTab("terms");
+                      }}
+                      className="auth-terms-link"
+                    >
+                      Terms &amp; Conditions
+                    </button>{" "}
+                    and{" "}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setLegalTab("privacy");
+                      }}
+                      className="auth-terms-link"
+                    >
+                      Privacy Policy
+                    </button>
+                  </span>
+                </label>
+              </div>
+
               {suNotice && (
                 <div className="p-3 rounded-xl bg-amber-soft text-amber text-xs font-semibold" role="alert">
                   {suNotice}
@@ -924,27 +978,10 @@ export function AuthSplitStudio({
                 onClick={onContinueAsGuest}
                 className="chip-press w-full tb-acc-secondary-btn rounded-full bg-subtle border border-warm hover:border-strong text-xs font-bold text-primary"
               >
-                Continue as Guest Explorer
+                Continue as Guest
               </button>
-
-              <p className="text-11 text-muted text-center m-0">
-                By continuing, you agree to Vihaarii’s{" "}
-                <button
-                  type="button"
-                  onClick={() => setLegalTab("terms")}
-                  className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
-                >
-                  Terms
-                </button>{" "}
-                &amp;{" "}
-                <button
-                  type="button"
-                  onClick={() => setLegalTab("privacy")}
-                  className="text-accent font-bold bg-transparent border-0 p-0 hover:underline"
-                >
-                  Privacy
-                </button>
-                .
+              <p className="auth-guest-note">
+                Explore &amp; plan immediately without signing up right now.
               </p>
             </form>
           ) : (
@@ -1164,6 +1201,14 @@ export function AuthSplitStudio({
                   {suSubmitting ? "Setting up your pass..." : "Complete Setup & Explore"}{" "}
                   <span className="arrow-glyph">→</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={onContinueAsGuest}
+                  className="auth-guest-inline-btn"
+                >
+                  Skip signup for now — Continue as Guest
+                </button>
               </div>
             </form>
           )}
@@ -1235,17 +1280,22 @@ export function AuthSplitStudio({
           className="tb-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label={legalTab === "terms" ? "Terms of Service" : "Privacy Policy"}
+          aria-label={legalTab === "terms" ? "Terms & Conditions" : "Privacy Policy"}
           onClick={() => setLegalTab(null)}
         >
           <div
             className="card-tactile tb-modal-card p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-warm">
-              <h3 className="font-serif-display font-bold text-xl m-0">
-                {legalTab === "terms" ? "Terms of Service" : "Privacy Policy"}
-              </h3>
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-warm">
+              <div>
+                <span className="text-10 font-mono-num font-bold uppercase tracking-wider text-accent">
+                  Vihaarii Legal · Updated Dec 2026
+                </span>
+                <h3 className="font-serif-display font-bold text-xl m-0 mt-0.5">
+                  {legalTab === "terms" ? "Terms & Conditions" : "Privacy Policy"}
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setLegalTab(null)}
@@ -1255,41 +1305,116 @@ export function AuthSplitStudio({
                 <CloseIcon className="w-4 h-4" />
               </button>
             </div>
-            <div className="text-xs sm:text-sm text-secondary space-y-2.5 leading-relaxed">
+
+            {/* Segmented Tab Switcher */}
+            <div className="auth-legal-tabs" role="tablist" aria-label="Legal document selector">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={legalTab === "terms"}
+                onClick={() => setLegalTab("terms")}
+                className={`auth-legal-tab ${legalTab === "terms" ? "is-active" : ""}`}
+              >
+                Terms &amp; Conditions
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={legalTab === "privacy"}
+                onClick={() => setLegalTab("privacy")}
+                className={`auth-legal-tab ${legalTab === "privacy" ? "is-active" : ""}`}
+              >
+                Privacy Policy
+              </button>
+            </div>
+
+            <div className="auth-legal-body space-y-2.5">
               {legalTab === "terms" ? (
                 <>
-                  <p className="m-0">
-                    Vihaarii provides AI-assisted travel itineraries, route previews,
-                    and flight/hotel research summaries. Scheduled times and estimated
-                    expenses are informational unless confirmed directly with an airline
-                    or property.
-                  </p>
-                  <p className="m-0">
-                    You remain responsible for verifying visas, fares, and bookings before
-                    traveling.
-                  </p>
+                  <div className="auth-legal-card">
+                    <div className="text-xs font-bold text-primary mb-1">
+                      1. AI Itineraries &amp; Travel Briefs
+                    </div>
+                    <p className="text-xs text-secondary m-0 leading-relaxed">
+                      Vihaarii generates AI-assisted day plans, route estimates, and
+                      research briefs. Timings, venue hours, and distances are planning
+                      guides and should be confirmed locally before departure.
+                    </p>
+                  </div>
+                  <div className="auth-legal-card">
+                    <div className="text-xs font-bold text-primary mb-1">
+                      2. Flight Status &amp; Stay Research
+                    </div>
+                    <p className="text-xs text-secondary m-0 leading-relaxed">
+                      Flight status entries and hotel research links do not represent live
+                      fares, seat availability, or confirmed bookings. Verify ticket
+                      pricing, visas, and cancellation policies directly with providers.
+                    </p>
+                  </div>
+                  <div className="auth-legal-card">
+                    <div className="text-xs font-bold text-primary mb-1">
+                      3. Guest Access &amp; Account Upgrades
+                    </div>
+                    <p className="text-xs text-secondary m-0 leading-relaxed">
+                      You may browse and plan as a Guest without an account. Future updates
+                      may introduce guest session limits; signed-in accounts keep
+                      cross-device sync and collaborative trips unlocked.
+                    </p>
+                  </div>
                 </>
               ) : (
                 <>
-                  <p className="m-0">
-                    Your preferences (home city, display currency, reading theme, and
-                    travel interests) are stored in your browser workspace and synced
-                    with your Vihaarii profile when signed in.
-                  </p>
-                  <p className="m-0">
-                    Passwords are never written to browser storage. Location sharing is
-                    optional and only sent when explicitly enabled.
-                  </p>
+                  <div className="auth-legal-card">
+                    <div className="text-xs font-bold text-primary mb-1">
+                      1. Saved Travel DNA &amp; Preferences
+                    </div>
+                    <p className="text-xs text-secondary m-0 leading-relaxed">
+                      Your home city, currency, reading theme, travel pace, and
+                      interests are saved locally in your browser workspace and synced
+                      to your Vihaarii profile when signed in.
+                    </p>
+                  </div>
+                  <div className="auth-legal-card">
+                    <div className="text-xs font-bold text-primary mb-1">
+                      2. Credential &amp; Storage Hygiene
+                    </div>
+                    <p className="text-xs text-secondary m-0 leading-relaxed">
+                      Passwords are never written to browser local storage and are sent
+                      strictly over authenticated signup or login endpoints.
+                    </p>
+                  </div>
+                  <div className="auth-legal-card">
+                    <div className="text-xs font-bold text-primary mb-1">
+                      3. Optional Location &amp; Controls
+                    </div>
+                    <p className="text-xs text-secondary m-0 leading-relaxed">
+                      Location sharing is strictly opt-in for automatic origin detection.
+                      You can clear your local workspace or switch accounts anytime from
+                      Account Settings.
+                    </p>
+                  </div>
                 </>
               )}
             </div>
-            <div className="flex justify-end pt-1">
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-warm">
               <button
                 type="button"
                 onClick={() => setLegalTab(null)}
-                className="btn-primary px-5 py-2 rounded-xl text-xs font-bold"
+                className="chip-press px-4 py-2 rounded-xl bg-subtle border border-warm text-xs font-bold text-primary"
               >
                 Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTermsAccepted(true);
+                  if (suNotice.includes("Terms")) setSuNotice("");
+                  setLegalTab(null);
+                }}
+                className="btn-primary px-5 py-2 rounded-xl text-xs font-bold"
+              >
+                Accept &amp; Continue
               </button>
             </div>
           </div>

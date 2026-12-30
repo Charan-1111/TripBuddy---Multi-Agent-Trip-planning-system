@@ -8,7 +8,6 @@
 Pending works
 
 - Multi-agent collaboration
-- Dynamic LLM tool calling
 - Human-in-the-loop
 - Hallucination detection
 - Token and cost tracking
