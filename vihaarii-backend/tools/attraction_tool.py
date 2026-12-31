@@ -10,7 +10,7 @@ from services import schedule_evidence as catalog
 
 
 def fetch_venues(destination: str) -> list[catalog.Venue]:
-    url = os.getenv("TRIPBUDDY_ATTRACTIONS_URL")
+    url = os.getenv("VIHAARII_ATTRACTIONS_URL")
     if not url:
         return []
 

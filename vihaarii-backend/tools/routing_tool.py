@@ -74,7 +74,7 @@ class RouteCache:
     def __init__(self, mode: TravelMode, snapshot: str):
         self.mode = mode
         self.snapshot = snapshot
-        self.url = os.getenv(f"TRIPBUDDY_{mode}_TABLE_URL")
+        self.url = os.getenv(f"VIHAARII_{mode}_TABLE_URL")
         self.routes = {}
         self.attempted = set()
 

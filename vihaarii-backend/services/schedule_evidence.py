@@ -46,7 +46,7 @@ def matches_destination(venue: Venue, destination: str) -> bool:
 
 
 def configured_venues():
-    path = os.getenv("TRIPBUDDY_VENUES_FILE")
+    path = os.getenv("VIHAARII_VENUES_FILE")
     try:
         return load_venues(path) if path else []
     except (OSError, ValidationError):

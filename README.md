@@ -1,17 +1,17 @@
-# TripBuddy AI
+# Vihaarii AI
 
-TripBuddy AI is a full-stack, multi-agent travel planning application. It combines a natural-language chat interface with live flight data, hotel and destination research, structured itinerary generation, and PostgreSQL-backed conversation state.
+Vihaarii AI is a full-stack, multi-agent travel planning application. It combines a natural-language chat interface with live flight data, hotel and destination research, structured itinerary generation, and PostgreSQL-backed conversation state.
 
 The project contains several applications:
 
 - `frontend/`: Next.js 15 and React 19 interface
 - `backend/`: FastAPI API and LangGraph multi-agent workflow
 - `accounts-service/`: Go and Fiber API for registration, authentication, and account details
-- `tripbuddy-web/`: Standalone Next.js account UI prototype
+- `vihaarii-web/`: Standalone Next.js account UI prototype
 
 ## Why this project is useful
 
-Planning a trip usually requires checking many separate sources and manually coordinating flights, lodging, timing, budget, and destinations. TripBuddy reduces that work by turning one natural-language request into a single, practical travel plan.
+Planning a trip usually requires checking many separate sources and manually coordinating flights, lodging, timing, budget, and destinations. Vihaarii reduces that work by turning one natural-language request into a single, practical travel plan.
 
 Key capabilities include:
 
@@ -23,7 +23,7 @@ Key capabilities include:
 - **Conversational continuity:** Stores graph state in PostgreSQL and keeps a `thread_id` in browser local storage so follow-up requests can retain context.
 - **Web-ready output:** Renders the final plan as Markdown and supports copying or printing/saving it as a PDF.
 
-TripBuddy is intended as a planning assistant, not a booking engine. AviationStack's data is primarily live flight/status data and may not include ticket prices. The final response clearly distinguishes available live data from recommendations and estimates.
+Vihaarii is intended as a planning assistant, not a booking engine. AviationStack's data is primarily live flight/status data and may not include ticket prices. The final response clearly distinguishes available live data from recommendations and estimates.
 
 ## Features
 
@@ -58,7 +58,7 @@ TripBuddy is intended as a planning assistant, not a booking engine. AviationSta
 ## Project structure
 
 ```text
-TripBuddy/
+Vihaarii/
 ├── frontend/
 │   ├── app/
 │   │   ├── page.tsx
@@ -82,7 +82,7 @@ TripBuddy/
 │   ├── internal/            # Handlers, logic, stores, JWT, mail, and database code
 │   ├── postman/             # Example API collection and environment
 │   └── Dockerfile
-├── tripbuddy-web/           # Standalone account UI prototype
+├── vihaarii-web/           # Standalone account UI prototype
 ├── compose.yaml
 └── README.md
 ```
@@ -109,8 +109,8 @@ For Docker setup:
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Charan-1111/TripBuddy---Multi-Agent-Trip-planning-system.git
-cd TripBuddy---Multi-Agent-Trip-planning-system
+git clone https://github.com/Charan-1111/Vihaarii.git
+cd Vihaarii
 ```
 
 ### 2. Configure environment variables
@@ -239,7 +239,7 @@ The accounts API listens on `http://localhost:8000`, the same port used by the P
 The standalone account UI can be started separately:
 
 ```bash
-cd tripbuddy-web
+cd vihaarii-web
 npm install
 npm run dev -- --port 3001
 ```
@@ -309,7 +309,7 @@ The travel handler uses the browser's latitude and longitude to find the nearest
 
 For a destination included in the user's message, the handler extracts the destination name, resolves it to coordinates through the configured `LOCATION_API` forward-geocoding endpoint, then applies the same nearest-airport search to those coordinates. The resulting destination IATA code is passed to the flight-search workflow. If the geocoder returns no matching location, no destination airport is supplied, so the flight tool can continue with its own route parsing and location-to-airport matching.
 
-`LOCATION_API` must be set for requests that include a destination to geocode. The example uses the Nominatim search endpoint; the backend sends requests with a `TripBuddy` User-Agent and applies connection and response timeouts.
+`LOCATION_API` must be set for requests that include a destination to geocode. The example uses the Nominatim search endpoint; the backend sends requests with a `Vihaarii` User-Agent and applies connection and response timeouts.
 
 The main API endpoints are:
 

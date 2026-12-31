@@ -1,6 +1,6 @@
-# TripBuddy Web
+# Vihaarii Web
 
-This is a standalone, component-based Next.js frontend for the TripBuddy travel planner. It lives alongside the existing `frontend/` application so the sign-in, signup, verification, and password recovery screens can be developed independently.
+This is a standalone, component-based Next.js frontend for the Vihaarii travel planner. It lives alongside the existing `frontend/` application so the sign-in, signup, verification, and password recovery screens can be developed independently.
 
 ## Requirements
 
@@ -23,8 +23,8 @@ Open [http://localhost:3001](http://localhost:3001). The alternate port avoids c
 Build and run the production image from this directory:
 
 ```bash
-docker build -t tripbuddy-web .
-docker run --rm -p 3001:3000 tripbuddy-web
+docker build -t vihaarii-web .
+docker run --rm -p 3001:3000 vihaarii-web
 ```
 
 Open [http://localhost:3001](http://localhost:3001). The container listens on port `3000` and runs the standalone Next.js server as a non-root user.
@@ -77,7 +77,7 @@ src/
     │   ├── SignupProfile.ts
     │   ├── SignupProgress.tsx
     │   ├── TravelDNASection.tsx
-    │   ├── TripBuddyPromise.tsx
+    │   ├── VihaariiPromise.tsx
     │   └── WelcomePassCard.tsx
     └── verification/
         ├── VerificationCard.tsx

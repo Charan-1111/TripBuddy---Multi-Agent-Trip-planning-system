@@ -36,7 +36,7 @@ def trip(start="10:30"):
 class FeasibilityTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, {
-            "TRIPBUDDY_DRIVING_TABLE_URL": "https://example.org/table/v1/driving",
+            "VIHAARII_DRIVING_TABLE_URL": "https://example.org/table/v1/driving",
             "ROUTE_BUFFER_MINUTES": "5",
         }))
         self.enterContext(patch(

@@ -4,7 +4,7 @@ import logging
 import time
 from contextlib import contextmanager
 
-logger = logging.getLogger("tripbuddy.planning")
+logger = logging.getLogger("vihaarii.planning")
 
 
 def metric(name: str, value: float = 1, **labels: str) -> None:
