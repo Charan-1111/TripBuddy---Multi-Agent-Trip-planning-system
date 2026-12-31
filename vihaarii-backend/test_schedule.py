@@ -56,7 +56,7 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(result.missing_categories, ["flight", "hotel"])
         self.assertEqual(result.status, "PARTIALLY_VERIFIED")
 
-    @patch.dict(os.environ, TRIPBUDDY_VENUES_FILE="test")
+    @patch.dict(os.environ, VIHAARII_VENUES_FILE="test")
     @patch("services.schedule_evidence.load_venues")
     def test_venue_evidence(self, loader):
         loader.return_value = [Venue(destination="Goa", location="Museum", lat=15, lng=74,
@@ -93,7 +93,7 @@ class ScheduleTests(unittest.TestCase):
         self.assertEqual(str(response.itinerary.days[0].date), INTENT["departure_date"])
         self.assertEqual(response.itinerary.budget_assessment.status, "NO_BUDGET")
 
-    @patch.dict(os.environ, TRIPBUDDY_VENUES_FILE="test")
+    @patch.dict(os.environ, VIHAARII_VENUES_FILE="test")
     @patch("services.schedule_evidence.load_venues", side_effect=OSError)
     def test_missing_venue_file(self, loader):
         days, issues = check_schedule(TripItinerary(**PLAN), TravelIntent(**INTENT))

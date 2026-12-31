@@ -1,6 +1,6 @@
-# TripBuddy backend
+# Vihaarii backend
 
-TripBuddy turns a natural-language travel request into a conversation, a set of search results, or a day-by-day itinerary. A FastAPI endpoint runs a LangGraph workflow and saves conversation state in PostgreSQL. Clients can request flights, hotels, an itinerary, or any combination in one message.
+Vihaarii turns a natural-language travel request into a conversation, a set of search results, or a day-by-day itinerary. A FastAPI endpoint runs a LangGraph workflow and saves conversation state in PostgreSQL. Clients can request flights, hotels, an itinerary, or any combination in one message.
 
 | Service | What the API returns | What to expect |
 | --- | --- | --- |
@@ -26,12 +26,12 @@ python -m pip install -r requirements.txt
 Use an existing database or start a disposable development instance with Docker. This example binds PostgreSQL to the local machine and removes the container when stopped. Use a persistent database for conversations you want to keep.
 
 ```bash
-docker run --name tripbuddy-dev-db --rm -d \
-  -e POSTGRES_DB=tripbuddy \
-  -e POSTGRES_USER=tripbuddy \
+docker run --name vihaarii-dev-db --rm -d \
+  -e POSTGRES_DB=vihaarii \
+  -e POSTGRES_USER=vihaarii \
   -e POSTGRES_PASSWORD=localdev \
   -p 127.0.0.1:5432:5432 postgres:16
-docker exec tripbuddy-dev-db pg_isready -U tripbuddy -d tripbuddy
+docker exec vihaarii-dev-db pg_isready -U vihaarii -d vihaarii
 ```
 
 Wait for PostgreSQL to accept connections. On startup, `AsyncPostgresSaver.setup()` creates or updates the checkpoint tables. The database role needs permission to create and update those objects.
@@ -41,7 +41,7 @@ Wait for PostgreSQL to accept connections. On startup, `AsyncPostgresSaver.setup
 Create or update `backend/.env` for a local Python run. Replace the placeholders with your own credentials and geocoding endpoint. Keep credentials out of version control.
 
 ```dotenv
-DATABASE_URL=postgresql://tripbuddy:localdev@127.0.0.1:5432/tripbuddy?sslmode=disable
+DATABASE_URL=postgresql://vihaarii:localdev@127.0.0.1:5432/vihaarii?sslmode=disable
 GROQ_API_KEY=replace_me
 TAVILY_API_KEY=replace_me
 AVIATIONSTACK_API_KEY=replace_me
@@ -214,7 +214,7 @@ A repair receives the accepted requirements, the same evidence, up to five field
 
 The current flight and hotel result envelopes report `price: null` and `availability: "UNKNOWN"`. A future quote adapter must be registered in [offer policy](services/offer_policy.py) with a maximum age, bind its price to the accepted intent fingerprint and current evidence snapshot, and supply timezone-aware retrieval and expiry timestamps. The allowlist is empty.
 
-Enable INFO logging for `tripbuddy.planning` to collect duration spans and log-based metrics. Use request IDs for correlation only. Model prompts and provider payloads are excluded from these events. External trace exporters require separate configuration and privacy review.
+Enable INFO logging for `vihaarii.planning` to collect duration spans and log-based metrics. Use request IDs for correlation only. Model prompts and provider payloads are excluded from these events. External trace exporters require separate configuration and privacy review.
 
 ### Validation rules
 
@@ -274,7 +274,7 @@ The response includes `itinerary.budget_assessment`. Decimal amounts are seriali
 
 #### Optional venue checks
 
-Set `TRIPBUDDY_VENUES_FILE` to a trusted local JSON file and restart the backend when it changes. This illustrative fixture shows the format.
+Set `VIHAARII_VENUES_FILE` to a trusted local JSON file and restart the backend when it changes. This illustrative fixture shows the format.
 
 ```json
 [
@@ -296,9 +296,9 @@ Each published activity has a `source_ids` list. A unique match in the venue cat
 
 ### Attraction research and visit duration
 
-Before generating the itinerary, TripBuddy ranks matching catalog venues by the
+Before generating the itinerary, Vihaarii ranks matching catalog venues by the
 traveler's interests, excludes named places to avoid and supplies up to 20 candidates.
-If the destination has no catalog entries, an optional `TRIPBUDDY_ATTRACTIONS_URL`
+If the destination has no catalog entries, an optional `VIHAARII_ATTRACTIONS_URL`
 can point to a trusted HTTP adapter. It receives a GET with `destination` and
 `limit=50` and must return a JSON array of venue records in the format above.
 No external feed is enabled by default. The planner reuses candidates across retries.
@@ -323,12 +323,12 @@ that supports duration and distance matrices. For example, a local driving deplo
 could use the following settings.
 
 ```dotenv
-TRIPBUDDY_DRIVING_TABLE_URL=http://localhost:5000/table/v1/driving
+VIHAARII_DRIVING_TABLE_URL=http://localhost:5000/table/v1/driving
 ROUTE_BUFFER_MINUTES=5
 ```
 
-Use the corresponding `TRIPBUDDY_WALKING_TABLE_URL`, `TRIPBUDDY_CYCLING_TABLE_URL`
-or `TRIPBUDDY_TRANSIT_TABLE_URL` only with a service that implements that mode.
+Use the corresponding `VIHAARII_WALKING_TABLE_URL`, `VIHAARII_CYCLING_TABLE_URL`
+or `VIHAARII_TRANSIT_TABLE_URL` only with a service that implements that mode.
 Driving is the default. Transit requires a compatible adapter. No external route
 request runs without configuration. The default additional buffer is zero.
 

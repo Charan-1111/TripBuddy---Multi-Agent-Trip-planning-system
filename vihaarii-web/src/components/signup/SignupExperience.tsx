@@ -7,7 +7,7 @@ import { PersonalizationPreview } from "@/components/signup/PersonalizationPrevi
 import { SignupIntro } from "@/components/signup/SignupIntro";
 import { SignupForm } from "@/components/signup/SignupForm";
 import type { SignupProfile } from "@/components/signup/SignupProfile";
-import { TripBuddyPromise } from "@/components/signup/TripBuddyPromise";
+import { VihaariiPromise } from "@/components/signup/VihaariiPromise";
 import { WelcomePassCard } from "@/components/signup/WelcomePassCard";
 import { VerificationCodeInput } from "@/components/verification/VerificationCodeInput";
 
@@ -283,7 +283,7 @@ export function SignupExperience() {
             selectedStyles={profile.selectedStyles}
             stay={profile.stay}
           />
-          <TripBuddyPromise />
+          <VihaariiPromise />
         </aside>
       </div>
 

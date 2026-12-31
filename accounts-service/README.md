@@ -1,6 +1,6 @@
-# TripBuddy Accounts Service
+# Vihaarii Accounts Service
 
-A Go service for TripBuddy account registration, email verification, login, password reset, logout, and account profile management.
+A Go service for Vihaarii account registration, email verification, login, password reset, logout, and account profile management.
 
 ## Features
 
@@ -49,7 +49,7 @@ The service listens on port `8000`.
 Create `accounts-service/.env` for local development:
 
 ```dotenv
-DB_URL=postgresql://username:password@localhost:5432/tripbuddy
+DB_URL=postgresql://username:password@localhost:5432/vihaarii
 REDIS_URL=redis://localhost:6379
 JWT_SECRET=replace_with_a_long_random_secret
 OTP_SECRET=replace_with_a_long_random_secret
@@ -102,8 +102,8 @@ go test ./...
 
 ```bash
 cd accounts-service
-docker build -t tripbuddy-accounts .
-docker run --rm --env-file .env -p 8000:8000 tripbuddy-accounts
+docker build -t vihaarii-accounts .
+docker run --rm --env-file .env -p 8000:8000 vihaarii-accounts
 ```
 
 The container does not provide PostgreSQL or Redis. Supply reachable `DB_URL` and `REDIS_URL` values in `.env`.
