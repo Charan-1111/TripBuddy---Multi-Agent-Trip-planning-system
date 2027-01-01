@@ -1,1 +1,1 @@
-"""TripBuddy Python backend package."""
+"""Vihaarii Python backend package."""

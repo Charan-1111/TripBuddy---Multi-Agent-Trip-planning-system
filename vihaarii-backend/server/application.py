@@ -20,7 +20,7 @@ load_dotenv()
 class Application:
     def __init__(self, airports=None):
         self.app = FastAPI(
-            title="TripBuddy AI API",
+            title="Vihaarii AI API",
             description="API for the LangGraph multi-agent travel planner",
             version="1.0.0",
             lifespan=self.lifespan,
@@ -53,7 +53,7 @@ class Application:
 
             async with httpx.AsyncClient(
                 timeout=httpx.Timeout(15.0, connect=5.0),
-                headers={"User-Agent": "TripBuddy/0.1 (contact: charanavvaru11@gmail.com)"},
+                headers={"User-Agent": "Vihaarii/0.1 (contact: charanavvaru11@gmail.com)"},
             ) as client:
                 app.state.http_client = client
                 app.state.travel_graph = build_travel_agent(

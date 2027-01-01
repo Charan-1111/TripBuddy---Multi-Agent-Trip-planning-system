@@ -7,7 +7,7 @@ const promises = [
   { icon: "check" as const, label: "You choose what fits your trip" },
 ];
 
-export function TripBuddyPromise() {
+export function VihaariiPromise() {
   return (
     <section className="promise-card" aria-labelledby="promise-title">
       <h2 id="promise-title">The Vihaarii approach</h2>
