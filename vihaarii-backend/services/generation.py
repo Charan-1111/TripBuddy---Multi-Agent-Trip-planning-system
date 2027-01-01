@@ -15,7 +15,7 @@ from pydantic import ValidationError
 
 from gaurdrails.generation_errors import generation_failure, schema_issues
 from models.travels import ValidationIssue
-from services.telemetry import metric, span
+from services.telemetry import metric, record_itinerary_attempt, span
 
 logger = logging.getLogger(__name__)
 CALL_SECONDS = 15
@@ -45,6 +45,9 @@ class Generation:
     request_id: str
     attempts: int = 0
     errors: list[ValidationIssue] = field(default_factory=list)
+    graph_recovery: bool = False
+    attempt_started: float | None = None
+    retry_at: float | None = None
 
     def fail(self, code: str, repairable: bool = False):
         self.errors = [ValidationIssue(
@@ -55,8 +58,8 @@ class Generation:
     async def run(self, model, schema, policy, payload, validate, limit):
         candidate = None
         feedback = []
-        started = time.monotonic()
         while self.attempts < limit:
+            started = time.monotonic()
             data = dict(payload)
             if feedback:
                 data["validation_errors"] = feedback
@@ -74,9 +77,10 @@ class Generation:
                 self.fail("DEADLINE_EXCEEDED")
                 break
 
-            if self.attempts and self.agent == "itinerary":
+            if self.errors and self.agent == "itinerary":
                 metric("itinerary_repair_attempts_total", reason=self.errors[0].code)
             self.attempts += 1
+            self.attempt_started = started
             delay = 0
             result = None
             retry = True
@@ -134,7 +138,12 @@ class Generation:
             outcome = codes[0] if codes else "success"
             metric("llm_invocations_total", agent=self.agent, outcome=outcome)
             if self.agent == "itinerary":
-                metric("itinerary_generation_attempts_total", outcome=outcome)
+                record_itinerary_attempt(
+                    self.request_id, self.attempts, outcome,
+                    int((time.monotonic() - started) * 1000),
+                    bool(self.errors) and retry and all(e.repairable for e in self.errors),
+                )
+            self.attempt_started = None
             if not delay:
                 for code in codes:
                     metric(f"{self.agent}_validation_failures_total", code=code)
@@ -149,7 +158,12 @@ class Generation:
             if not retry or self.attempts >= limit or any(not e.repairable for e in self.errors):
                 break
             if delay:
-                if time.monotonic() + delay >= self.deadline:
+                retry_at = time.monotonic() + delay
+                if retry_at >= self.deadline:
+                    break
+                # Keep private correction context local once a draft needs repair.
+                if self.graph_recovery and not feedback:
+                    self.retry_at = retry_at
                     break
                 await asyncio.sleep(delay)
             else:

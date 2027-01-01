@@ -1,8 +1,12 @@
+from functools import partial
+
 from langgraph.graph import StateGraph, START, END
 from .state import TravelState
 
 from .routing import (
     route_after_location,
+    route_search_recovery,
+    route_after_itinerary,
     route_after_validation,
     route_after_search
 )
@@ -49,7 +53,7 @@ def build_travel_agent(
     # Agent nodes
     graph.add_node("flight_agent", flight_agent.flight_agent)
     graph.add_node("hotel_agent", hotel_agent)
-    graph.add_node("itinerary_agent", itinerary_agent)
+    graph.add_node("itinerary_agent", partial(itinerary_agent, graph_recovery=True))
     graph.add_node("final_agent", final_agent)
 
     # Search synchronization node
@@ -85,15 +89,14 @@ def build_travel_agent(
         }
     )
 
-    # Collect completed searches
-    graph.add_edge(
-        "flight_agent",
-        "search_complete"
-    )
-
-    graph.add_edge(
-        "hotel_agent",
-        "search_complete"
+    # Both parallel branches finish their current attempt before routing again.
+    graph.add_node("review_searches", lambda state: {})
+    graph.add_edge("flight_agent", "review_searches")
+    graph.add_edge("hotel_agent", "review_searches")
+    graph.add_conditional_edges(
+        "review_searches",
+        route_search_recovery,
+        ["flight_agent", "hotel_agent", "search_complete"],
     )
 
     # Determining whether the itinerary is required
@@ -106,9 +109,10 @@ def build_travel_agent(
         }
     )
 
-    graph.add_edge(
+    graph.add_conditional_edges(
         "itinerary_agent",
-        "final_agent"
+        route_after_itinerary,
+        ["itinerary_agent", "final_agent"],
     )
 
     graph.add_node("validate_response", validate_response)

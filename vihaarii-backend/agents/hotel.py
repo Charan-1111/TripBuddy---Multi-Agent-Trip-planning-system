@@ -12,6 +12,7 @@ from services.agent_execution import (
     has_retryable_error,
     map_provider_status,
 )
+from services.telemetry import record_search_attempt
 
 from langchain_core.messages import AIMessage
 
@@ -63,10 +64,11 @@ def build_hotel_query(intent: TravelIntent) -> str:
 def hotel_agent(state: TravelState):
     intent = TravelIntent.model_validate(state["travel_intent"])
 
-    result = execute_hotel_search(
-        intent= intent,
-        request_id= state["request_id"]
-    )
+    result = execute_hotel_search(intent=intent, request_id=state["request_id"])
+    attempts = state.get("hotel_attempts", 0) + 1
+    record_search_attempt(state["request_id"], result, attempts)
+    if attempts > 1:
+        result.execution_time_ms += state["hotel_agent_result"]["execution_time_ms"]
 
     return {
         "hotel_agent_result" : result.model_dump(
@@ -77,6 +79,7 @@ def hotel_agent(state: TravelState):
             if result.data is not None
             else None
         ),
+        "hotel_attempts" : attempts,
         "messages" : [
             AIMessage(
                 content= f"Hotel search: {result.status}"
@@ -114,6 +117,14 @@ def execute_hotel_search(
     status = map_provider_status(
         hotels_data.status
     )
+
+    if (
+        hotels_data.results
+        and (
+            intent.requires_live_hotel_prices
+        )
+    ):
+        status = "PARTIAL_SUCCESS"
 
     errors = [
         error.code

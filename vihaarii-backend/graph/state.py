@@ -46,6 +46,11 @@ class TravelState(TypedDict):
     clarification_agent_result : dict | None
     final_agent_result : dict | None
 
+    itinerary_attempts : int
+    output_attempts : int
+    hotel_attempts : int
+    flight_attempts : int
+
     travel_evidence: dict | None
     itinerary_validation_errors: list[dict]
     response_validation_errors: list[str]
@@ -53,8 +58,8 @@ class TravelState(TypedDict):
     public_thread_id: str
     request_id: str
     request_deadline: float
-    itinerary_attempts: int
-    output_attempts: int
+    itinerary_deadline: float | None
+    itinerary_retry_at: float | None
     validated_answer: str | None
     final_draft: dict | None
     planning_status: str | None

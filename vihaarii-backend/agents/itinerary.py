@@ -17,10 +17,17 @@ from services.evidence_builder import current_evidence
 from services.expense_reconciliation import assess_budget
 from services.generation import Generation, ITINERARY_SECONDS
 from services.schedule_evidence import check_schedule
-from services.telemetry import metric
+from services.retry_policy import MAX_ITINERARY_ATTEMPTS
+from services.telemetry import metric, record_itinerary_attempt
 from tools.attraction_tool import research_attractions
 from tools.routing_tool import RouteCache
 from utils.flight_constraints import get_flight_constraints
+from models.agent_types import ItineraryAgentResult
+from services.agent_execution import (
+    build_task_id,
+    elapsed_ms,
+)
+
 
 
 structured_llm = llm.with_structured_output(TripItinerary, method="json_schema")
@@ -67,15 +74,23 @@ def publish_itinerary(
     return PublishedItinerary.model_validate(output).model_dump(mode="json")
 
 
-async def itinerary_agent(state: TravelState):
+async def itinerary_agent(state: TravelState, *, graph_recovery: bool = False):
     started = time.monotonic()
     deadline = min(
-        state.get("request_deadline", float("inf")), started + ITINERARY_SECONDS
+        state.get("request_deadline", float("inf")),
+        state.get("itinerary_deadline") or started + ITINERARY_SECONDS,
     )
-    run = Generation("itinerary", deadline, state.get("request_id", "-"))
+    previous = state.get("itinerary_attempts", 0)
+    run = Generation(
+        "itinerary", deadline, state.get("request_id", "-"),
+        attempts=previous, graph_recovery=graph_recovery,
+    )
     itinerary = None
     try:
         async with asyncio.timeout(deadline - time.monotonic()):
+            retry_at = state.get("itinerary_retry_at")
+            if retry_at:
+                await asyncio.sleep(max(0, retry_at - time.monotonic()))
             itinerary = await generate_itinerary(state, run)
     except TimeoutError:
         run.fail("DEADLINE_EXCEEDED")
@@ -85,17 +100,68 @@ async def itinerary_agent(state: TravelState):
         )
         run.fail("INTERNAL_VALIDATION_ERROR")
 
+    # The outer stage timeout can interrupt Generation before it emits its event.
+    if run.attempt_started is not None and run.errors:
+        record_itinerary_attempt(
+            run.request_id, run.attempts, run.errors[0].code, elapsed_ms(run.attempt_started), False
+        )
+
     metric(
         "itinerary_generation_duration_seconds",
         time.monotonic() - started,
         outcome="success" if itinerary else "failed",
     )
 
+    errors = [
+        issue.code
+        for issue in run.errors
+    ]
+
+    published_itinerary = (
+        PublishedItinerary.model_validate(itinerary)
+        if itinerary is not None
+        else None
+    )
+
+    if published_itinerary is None and not errors:
+        errors.append("ITINERARY_GENERATION_FAILED")
+
+    result = ItineraryAgentResult(
+        agent_name= "itinerary_agent",
+        task_id= build_task_id(
+            request_id=run.request_id,
+            agent_name= "itinerary_agent"
+        ),
+        status= (
+            "SUCCESS"
+            if published_itinerary is not None
+            else "FAILED"
+        ),
+        data= published_itinerary,
+        errors= errors,
+        execution_time_ms=elapsed_ms(started) + (
+            state.get("itinerary_agent_result") or {}
+        ).get("execution_time_ms", 0),
+        retryable=run.retry_at is not None,
+    )
+
     return {
-        "itinerary": itinerary,
+        "itinerary_agent_result" : result.model_dump(mode= "json"),
+        "itinerary" : (
+            published_itinerary.model_dump(mode= "json")
+            if published_itinerary is not None
+            else None
+        ),
         "itinerary_attempts": run.attempts,
-        "itinerary_validation_errors": [issue.model_dump() for issue in run.errors[:10]],
-        "llm_calls": state.get("llm_calls", 0) + run.attempts,
+        "itinerary_deadline": deadline,
+        "itinerary_retry_at": run.retry_at,
+        "itinerary_validation_errors" : [
+            issue.model_dump()
+            for issue in run.errors[:10]
+        ],
+        "llm_calls" : (
+            state.get("llm_calls", 0) + (run.attempts - previous)
+        ),
     }
 
 
@@ -225,4 +291,6 @@ async def generate_itinerary(state: TravelState, run: Generation):
         )
         return itinerary, []
 
-    return await run.run(structured_llm, TripItinerary, policy, payload, validate, limit=3)
+    return await run.run(
+        structured_llm, TripItinerary, policy, payload, validate, limit=MAX_ITINERARY_ATTEMPTS
+    )

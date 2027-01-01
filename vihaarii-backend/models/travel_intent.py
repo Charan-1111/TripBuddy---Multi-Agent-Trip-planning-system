@@ -94,6 +94,9 @@ class TravelIntent(BaseModel):
 
     requires_live_fares: bool | None = None
 
+    requires_live_hotel_prices : bool | None = None
+    requires_hotel_availability : bool | None = None
+
     requested_services : list[
         Literal["flight", "hotel", "itinerary"]
     ] | None = None

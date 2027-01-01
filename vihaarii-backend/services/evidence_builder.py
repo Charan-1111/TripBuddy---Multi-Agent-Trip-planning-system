@@ -7,7 +7,7 @@ from models.evidence import FlightEvidence, HotelResearchEvidence, TravelEvidenc
 from models.flight import FlightCapabilities
 from services.offer_policy import current_offer, fingerprint
 from services.telemetry import metric
-
+from models.agent_types import HotelAgentResult, FlightAgentResult
 
 def normalize_searches(state: dict) -> dict:
     """Keep the public provider lists and turn-local source indices aligned."""
@@ -83,6 +83,32 @@ def normalize_searches(state: dict) -> dict:
                 for index, _ in enumerate(result.results, 1)
             ]
         output[key] = result.model_dump(mode="json")
+
+    raw_agent_result = state.get("hotel_agent_result")
+
+    if "hotel" in requested and raw_agent_result is not None:
+        hotel_result = HotelAgentResult.model_validate(
+            raw_agent_result
+        )
+
+        evidence_ids = [
+            record.source_id
+            for record in evidence.hotel_research
+        ]
+
+        normalized_data = output.get("hotel_results")
+
+        if normalized_data is not None:
+            updated_result = HotelAgentResult.model_validate({
+                **hotel_result.model_dump(mode= "json"),
+                "data": normalized_data,
+                "evidence_ids": evidence_ids
+            })
+
+            output["hotel_agent_result"] = (
+                updated_result.model_dump(mode= "json")
+            )
+            
     output["travel_evidence"] = evidence.model_dump(mode="json")
     return output
 

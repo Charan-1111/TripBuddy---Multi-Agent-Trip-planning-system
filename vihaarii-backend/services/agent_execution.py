@@ -26,7 +26,7 @@ def has_retryable_error(
 ) -> bool:
     return any(
         error.code in RETRYABLE_PROVIDER_ERRORS
-        for error in RETRYABLE_PROVIDER_ERRORS
+        for error in errors
     )
 
 
