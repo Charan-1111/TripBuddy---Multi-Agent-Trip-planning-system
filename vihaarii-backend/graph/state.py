@@ -38,6 +38,14 @@ class TravelState(TypedDict):
     hotel_results : dict | None
     itinerary : dict | None
 
+    # Standardized agent execution results
+    hotel_agent_result : dict | None
+    flight_agent_result : dict | None
+    itinerary_agent_result : dict | None
+    intent_agent_result : dict | None
+    clarification_agent_result : dict | None
+    final_agent_result : dict | None
+
     travel_evidence: dict | None
     itinerary_validation_errors: list[dict]
     response_validation_errors: list[str]
