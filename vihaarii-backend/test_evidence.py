@@ -35,7 +35,7 @@ FLIGHTS = dict(provider="aviationstack", status="SUCCESS", data_type="FLIGHT_STA
 
 class EvidenceTests(unittest.TestCase):
     def setUp(self):
-        self.state = dict(user_query="SECRET_QUERY", travel_intent=dict(
+        self.state = dict(request_id="test", user_query="SECRET_QUERY", travel_intent=dict(
             INTENT, requested_services=["flight", "hotel", "itinerary"]),
             flight_results=FLIGHTS, hotel_results=HOTELS)
         self.evidence = build_travel_evidence(self.state)

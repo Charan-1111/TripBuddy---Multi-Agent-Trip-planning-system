@@ -169,6 +169,33 @@ class OutputGraphTests(unittest.IsolatedAsyncioTestCase):
             AirportData("GOI", "Goa", "Goa", "IN", 15, 74, "large_airport"),
         ], None, InMemorySaver())
 
+    async def test_itinerary_transport_recovery_then_semantic_repair(self):
+        self.extract.return_value = TravelIntent(**INTENT)
+        self.planner.ainvoke.side_effect = [
+            TimeoutError("private"), dict(PLAN, destination="Wrong"), PLAN,
+        ]
+        with patch("services.generation.retry_delay", return_value=0.001), \
+                self.assertLogs("tripbuddy.planning", level="INFO") as logs:
+            result = await run_travel_agent(self.graph, "plan")
+        self.assertEqual(result["planning_status"], "COMPLETE")
+        self.assertEqual(result["itinerary_attempts"], 3)
+        self.assertEqual(result["llm_calls"], 4)
+        trace = "\n".join(logs.output)
+        for attempt, status in enumerate(["FAILED", "FAILED", "SUCCESS"], 1):
+            self.assertEqual(trace.count(f"stage=itinerary_agent attempt={attempt} status={status}"), 1)
+        self.assertNotIn("private", trace)
+        self.assertNotIn("Wrong", trace)
+        self.extract.assert_awaited_once()
+
+    async def test_itinerary_transport_exhaustion(self):
+        self.extract.return_value = TravelIntent(**INTENT)
+        self.planner.ainvoke.side_effect = TimeoutError()
+        with patch("services.generation.retry_delay", return_value=0.001):
+            result = await run_travel_agent(self.graph, "plan")
+        self.assertEqual(self.planner.ainvoke.await_count, 3)
+        self.assertEqual(result["itinerary_attempts"], 3)
+        self.assertIsNone(result["itinerary"])
+
     async def test_exhaustion_preserves_searches_then_resets(self):
         self.extract.side_effect = [
             TravelIntent(**dict(INTENT, origin="HYD", destination="GOI", return_date="2099-02-02",

@@ -73,7 +73,7 @@ class HotelTests(unittest.TestCase):
         intent = dict(destination="New Delhi", adults=2, children=1, infants=2, rooms=2,
                       room_type="double", departure_date="2030-01-01", return_date="2030-01-04",
                       hotel_budget=10000, currency="INR", hotel_budget_scope="PER_PERSON")
-        result = hotel_agent(TravelState(travel_intent=intent))["hotel_results"]
+        result = hotel_agent(TravelState(travel_intent=intent, request_id="test"))["hotel_results"]
         self.assertEqual(result["status"], "SUCCESS")
         self.assertEqual(result["results"][0]["url"], RECORD["url"])
         self.assertEqual(self.post.call_args.kwargs["json"]["query"],
