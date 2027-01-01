@@ -1,6 +1,17 @@
+import time
+
 from graph import TravelState
 from models import TravelIntent
 from tools import tavily_search
+
+from models.agent_types import HotelAgentResult
+
+from services.agent_execution import (
+    build_task_id,
+    elapsed_ms,
+    has_retryable_error,
+    map_provider_status,
+)
 
 from langchain_core.messages import AIMessage
 
@@ -51,11 +62,26 @@ def build_hotel_query(intent: TravelIntent) -> str:
 
 def hotel_agent(state: TravelState):
     intent = TravelIntent.model_validate(state["travel_intent"])
-    hotels_data = tavily_search(query=build_hotel_query(intent))
+
+    result = execute_hotel_search(
+        intent= intent,
+        request_id= state["request_id"]
+    )
 
     return {
-        "hotel_results": hotels_data.model_dump(mode="json"),
-        "messages": [AIMessage(content=f"Hotel search: {hotels_data.status}")],
+        "hotel_agent_result" : result.model_dump(
+            mode= "json"
+        ),
+        "hotel_results" : (
+            result.data.model_dump(mode= "json")
+            if result.data is not None
+            else None
+        ),
+        "messages" : [
+            AIMessage(
+                content= f"Hotel search: {result.status}"
+            )
+        ]
     }
 
 
@@ -63,3 +89,72 @@ def hotel_agent(state: TravelState):
     Tavily results should be informational
     until we integrate actual hotel inventory and pricing
 """
+
+
+
+def execute_hotel_search(
+    intent : TravelIntent,
+    request_id : str
+) -> HotelAgentResult:
+    started = time.monotonic()
+
+    agent_name = "hotel_agent"
+
+    task_id = build_task_id(
+        request_id,
+        agent_name
+    )
+
+    hotel_search_query = build_hotel_query(intent)
+
+    hotels_data = tavily_search(
+        query= hotel_search_query
+    )
+
+    status = map_provider_status(
+        hotels_data.status
+    )
+
+    errors = [
+        error.code
+        for error in hotels_data.errors
+    ]
+
+    warnings = []
+
+    if hotels_data.results:
+        warnings.append(
+            "Hotel prices and availability are unverified."
+        )
+
+    if hotels_data.status == "PARTIAL_SUCCESS":
+        warnings.append(
+            "Some hotel research records were invalid."
+        )
+
+    if hotels_data.status == "NO_RESULTS":
+        warnings.append(
+            "No matching hotel research records were found."
+        )
+
+    if status == "FAILED" and not errors:
+        errors.append(
+            "HOTEL_SEARCH_FAILED"
+        )
+
+    retryable = (
+        status == "FAILED"
+        and has_retryable_error(hotels_data.errors)
+    )
+
+    return HotelAgentResult(
+        agent_name= agent_name,
+        task_id= task_id,
+        status= status,
+        data= hotels_data,
+        evidence_ids= [],
+        warnings= warnings,
+        errors= errors,
+        execution_time_ms= elapsed_ms(started),
+        retryable= retryable,
+    )

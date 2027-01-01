@@ -67,17 +67,21 @@ def tavily_search(query: str, limit: int = 5) -> ProviderResult[HotelSearchResul
             content = item.get("content")
             if content is None or content == "":
                 content = item.get("snippet", "")
-            results.append(HotelSearchResult(
-                title=item.get("title"),
-                url=item.get("url"),
-                description=content,
-                relevance_score=item.get("score"),
-            ))
+            results.append(
+                HotelSearchResult(
+                    title=item.get("title"),
+                    url=item.get("url"),
+                    description=content,
+                    relevance_score=item.get("score"),
+                )
+            )
         except ValueError:
-            errors.append(ProviderError(
-                code="INVALID_SEARCH_RESULT",
-                message="Invalid hotel research record.",
-            ))
+            errors.append(
+                ProviderError(
+                    code="INVALID_SEARCH_RESULT",
+                    message="Invalid hotel research record.",
+                )
+            )
 
     if results:
         status = "PARTIAL_SUCCESS" if errors else "SUCCESS"

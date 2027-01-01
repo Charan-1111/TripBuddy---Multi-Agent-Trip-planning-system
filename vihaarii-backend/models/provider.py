@@ -3,6 +3,13 @@ from pydantic import BaseModel, Field
 
 T = TypeVar("T")
 
+PROVIDER_STATUS = Literal[
+        "SUCCESS",
+        "PARTIAL_SUCCESS",
+        "NO_RESULTS",
+        "FAILED"
+    ]
+
 
 class ProviderError(BaseModel):
     code : str
@@ -12,12 +19,7 @@ class ProviderError(BaseModel):
 
 class ProviderResult(BaseModel, Generic[T]):
     provider : str
-    status : Literal[
-        "SUCCESS",
-        "PARTIAL_SUCCESS",
-        "NO_RESULTS",
-        "FAILED"
-    ]
+    status : PROVIDER_STATUS
 
     results : list[T] = Field(default_factory= list)
 
