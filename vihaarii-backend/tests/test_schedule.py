@@ -11,7 +11,7 @@ from gaurdrails.generation_errors import schema_issues
 from gaurdrails.itinerary_validator import assess_budget
 from models import TravelIntent, TripItinerary, TravelResponse
 from services.schedule_evidence import Venue, check_schedule
-from test_evidence import INTENT, PLAN
+from tests.test_evidence import INTENT, PLAN
 
 
 def stop(time, duration, transfer=0, cost=0, location="Museum"):

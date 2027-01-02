@@ -21,7 +21,7 @@ from models import AirportData, TravelIntent, TravelResponse
 from models.expense import ProviderPrice
 from services.evidence_builder import current_evidence, normalize_searches
 from services.offer_policy import TRUSTED_OFFERS, current_offer, fingerprint
-from test_evidence import FLIGHTS, HOTELS, INTENT, PLAN
+from tests.test_evidence import FLIGHTS, HOTELS, INTENT, PLAN
 
 
 class RetryTests(unittest.IsolatedAsyncioTestCase):

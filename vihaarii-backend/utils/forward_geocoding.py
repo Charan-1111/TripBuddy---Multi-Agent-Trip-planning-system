@@ -26,6 +26,8 @@ async def get_geolocation_for_provided_place(
         return _failed("INVALID_LOCATION_QUERY", "Enter a place name of up to 300 characters.")
 
     params = {"q": place.strip(), "format": "jsonv2", "limit": 5, "addressdetails": 1}
+    # Request readable labels and retain localized names for exact matching.
+    params.update({"accept-language": "en", "namedetails": 1})
     if country_code:
         params["countrycodes"] = country_code.lower()
     try:

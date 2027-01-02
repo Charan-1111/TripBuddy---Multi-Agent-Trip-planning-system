@@ -9,9 +9,9 @@ from agents.itinerary import itinerary_agent
 from gaurdrails.feasibility_validator import validate_time_windows
 from models import TravelIntent, TripItinerary
 from services.schedule_evidence import Venue
-from test_evidence import INTENT
+from tests.test_evidence import INTENT
 from tools.routing_tool import RouteCache
-from test_schedule import draft, stop
+from tests.test_schedule import draft, stop
 
 
 def matrix(seconds=600.1):

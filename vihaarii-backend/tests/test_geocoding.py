@@ -75,6 +75,56 @@ class GeocodingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.resolver.resolve_place("Salem")).status, "RESOLVED")
         self.assertEqual((await self.resolver.resolve_place("Seattle")).status, "AMBIGUOUS")
 
+    async def test_tokyo_japan_resolves_localized_prefecture(self):
+        tokyo = {
+            "lat": 35.69, "lon": 139.69, "display_name": "東京都, 日本",
+            "addresstype": "state", "address": {"country_code": "jp"},
+            "namedetails": {"name:en": "Tokyo"},
+        }
+        self.payload = [tokyo]
+        airports = [
+            AirportData("HND", "Haneda", "Tokyo", "JP", 35.55, 139.78, "large_airport"),
+            AirportData("BOM", "Mumbai", "Mumbai", "IN", 19.09, 72.87, "large_airport"),
+        ]
+        resolver = LocationResolver(airports, self.client)
+        result = await resolver.resolve({"travel_intent": {
+            "origin": "BOM", "destination": "Tokyo", "destination_country_code": "JP",
+        }})
+        self.assertFalse(result["clarification_required"])
+        self.assertEqual(result["destination_iata"], "HND")
+
+        for payload in (
+            [tokyo, None],
+            [tokyo, dict(tokyo, lat=35.8)],
+            [dict(tokyo, addresstype="station")],
+            [dict(tokyo, namedetails=None)],
+        ):
+            self.payload = payload
+            match = await resolver.resolve_place("Tokyo", "JP")
+            self.assertEqual(match.status, "AMBIGUOUS")
+
+    async def test_region_requires_matching_airport_city_and_country(self):
+        self.payload = [dict(SALEM, addresstype="administrative")]
+        match = await self.resolver.resolve_place("Salem")
+        self.assertEqual(match.status, "RESOLVED")
+
+        self.payload = [dict(SALEM, addresstype="state", display_name="Tamil Nadu, India")]
+        match = await self.resolver.resolve_place("Tamil Nadu")
+        self.assertEqual(match.status, "AMBIGUOUS")
+
+        self.payload = [dict(SALEM, addresstype="state", address={"country_code": "us"})]
+        match = await self.resolver.resolve_place("Salem")
+        self.assertEqual(match.status, "AMBIGUOUS")
+
+    async def test_localized_city_matches_english_name(self):
+        self.payload = [{
+            "lat": 48.14, "lon": 11.58, "display_name": "München, Deutschland",
+            "addresstype": "city", "address": {"country_code": "de"},
+            "namedetails": {"name:en": "Munich"},
+        }]
+        match = await self.resolver.resolve_place("Munich", "DE")
+        self.assertEqual(match.status, "RESOLVED")
+
     async def test_direct_airports_and_radius(self):
         self.payload = {}
         state = {"travel_intent": {"origin": "hyd", "destination": "SXV"}}

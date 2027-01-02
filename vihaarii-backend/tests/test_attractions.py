@@ -8,8 +8,8 @@ import httpx
 
 from agents.itinerary import itinerary_agent
 from services.schedule_evidence import Venue
-from test_evidence import INTENT
-from test_schedule import draft, stop
+from tests.test_evidence import INTENT
+from tests.test_schedule import draft, stop
 
 
 class AttractionTests(unittest.TestCase):

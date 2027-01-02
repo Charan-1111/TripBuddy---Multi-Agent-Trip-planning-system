@@ -233,10 +233,16 @@ At startup, [the application](server/application.py) loads [airports.csv](airpor
 
 ## Development and troubleshooting
 
-Run the full mocked suite from `backend/` with the configured environment active.
+Run the [mocked backend tests](tests/) from `vihaarii-backend/` with the configured environment active.
 
 ```bash
 LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false python -m unittest discover -v
+```
+
+From the repository root, specify the test directory and backend import path.
+
+```bash
+LANGSMITH_TRACING=false LANGCHAIN_TRACING_V2=false python -m unittest discover -s vihaarii-backend/tests -t vihaarii-backend -v
 ```
 
 The tests exercise validation and clarification logic without starting the server. Imports still initialize provider clients. To check the running integration, try the itinerary request above, then a combined request and inspect both provider statuses. Live requests may consume provider quotas.
