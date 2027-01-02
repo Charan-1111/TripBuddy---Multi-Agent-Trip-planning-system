@@ -1,3 +1,4 @@
+from constants.search_limits import MAX_DISPLAY_FLIGHTS, MAX_DISPLAY_HOTELS
 from gaurdrails.generation_errors import itinerary_failure_message
 from gaurdrails.evidence_validator import validate_claims
 from models.evidence import TravelEvidence
@@ -21,7 +22,7 @@ def render_response(evidence: TravelEvidence, services: set[str], draft: FinalTr
             lines = ["**Flight status**"]
             if evidence.flight_status == "PARTIAL_SUCCESS":
                 lines.append("Some flight records could not be retrieved or validated.")
-            for flight in records[:3]:
+            for flight in records[:MAX_DISPLAY_FLIGHTS]:
                 lines.append(f"- {flight.flight_number} ({flight.origin_iata} → "
                              f"{flight.destination_iata}) was reported as {flight.operational_status}.")
             lines.append("Schedules for your dates, fares and seat availability are unverified.")
@@ -33,8 +34,11 @@ def render_response(evidence: TravelEvidence, services: set[str], draft: FinalTr
         elif not evidence.hotel_research:
             sections.append("I couldn't retrieve hotel research.")
         else:
-            indices = [str(i) for i, h in enumerate(evidence.hotel_research, 1)
-                       if not selected or h.source_id in selected][:3]
+            indices = [
+                str(i)
+                for i, hotel in enumerate(evidence.hotel_research, 1)
+                if not selected or hotel.source_id in selected
+            ][:MAX_DISPLAY_HOTELS]
             prefix = "Some sources could not be retrieved. " if evidence.hotel_status == "PARTIAL_SUCCESS" else ""
             sections.append(f"**Hotel research**\n{prefix}See search results {', '.join(indices)}. "
                             "Confirm rates and room availability with the property.")

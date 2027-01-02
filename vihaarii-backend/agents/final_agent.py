@@ -4,6 +4,7 @@ from langchain_core.messages import AIMessage
 
 from constants.agent_policies import COMMON_TRAVEL_POLICY
 from constants.final_respons_policies import FINAL_RESPONSE_POLICY
+from constants.search_limits import MAX_DISPLAY_FLIGHTS
 from gaurdrails.evidence_validator import selection_issues
 from graph import TravelState
 from llm.groq import llm
@@ -57,7 +58,7 @@ async def final_agent(state: TravelState):
         return candidate, selection_issues(candidate, evidence, services)
 
     # Preserve provider order when there is no useful ranking decision.
-    if "flight" in services and len(evidence.flights) > 3:
+    if "flight" in services and len(evidence.flights) > MAX_DISPLAY_FLIGHTS:
         payload = {
             "requested_services": sorted(services),
             "agent_outcomes": agent_context,

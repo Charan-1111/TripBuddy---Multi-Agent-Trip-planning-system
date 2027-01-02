@@ -1,3 +1,4 @@
+from constants.search_limits import MAX_DISPLAY_FLIGHTS, MAX_DISPLAY_HOTELS
 from models.evidence import TravelEvidence
 from models.final_response import FinalTravelDraft
 from models.travels import ValidationIssue
@@ -31,11 +32,18 @@ def selection_issues(
             continue
         issues.append(ValidationIssue(code=code, field=f"claims.{index}", message=message))
 
-    if not issues and (set(counts) != set(allowed.values()) or any(n > 3 for n in counts.values())):
+    exceeds_limit = (
+        counts.get("FLIGHT_STATUS", 0) > MAX_DISPLAY_FLIGHTS
+        or counts.get("HOTEL_RESEARCH", 0) > MAX_DISPLAY_HOTELS
+    )
+    if not issues and (set(counts) != set(allowed.values()) or exceeds_limit):
         issues.append(ValidationIssue(
             code="SELECTION_COUNT",
             field="claims",
-            message="Select one to three references for each available service.",
+            message=(
+                f"Select 1 to {MAX_DISPLAY_FLIGHTS} flight references and "
+                f"1 to {MAX_DISPLAY_HOTELS} hotel references when available."
+            ),
         ))
     return issues
 
