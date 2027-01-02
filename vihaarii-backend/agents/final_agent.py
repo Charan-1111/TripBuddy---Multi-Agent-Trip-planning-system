@@ -84,7 +84,8 @@ async def final_agent(state: TravelState):
 
     with span(run.request_id, "output.render"):
         answer, issues = render_response(
-            evidence, services, draft, state.get("itinerary")
+            evidence, services, draft, state.get("itinerary"),
+            itinerary_errors=state.get("itinerary_validation_errors"),
         )
 
     # Include trip details when flight selection falls back to provider order.

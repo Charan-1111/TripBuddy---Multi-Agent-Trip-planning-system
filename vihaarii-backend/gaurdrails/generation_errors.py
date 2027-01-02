@@ -51,5 +51,26 @@ def generation_failure(exc: Exception) -> tuple[str, bool]:
             return "RATE_LIMITED", True
         if status == 400 and getattr(exc, "code", None) in {"tool_use_failed", "json_validate_failed"}:
             return "INVALID_OUTPUT", True
+        if status == 413 or (status == 400 and getattr(exc, "code", None) == "context_length_exceeded"):
+            return "REQUEST_TOO_LARGE", False
+        if status == 400:
+            return "PROVIDER_REQUEST_REJECTED", False
         return "PROVIDER_ERROR", status >= 500 or status == 408
     return "GENERATION_ERROR", False
+
+
+
+def itinerary_failure_message(errors: list[dict]) -> str | None:
+    """Return a safe explanation for generation failures, leaving validation issues alone."""
+    if not errors:
+        return None
+    code = errors[0]["code"]
+    if code == "REQUEST_TOO_LARGE":
+        return "The itinerary request exceeded the generation limit. Try a shorter date range."
+    if code in {"RATE_LIMITED", "TRANSPORT_ERROR", "DEADLINE_EXCEEDED"}:
+        return "The itinerary service is temporarily unavailable. Please try again later."
+    if code in {"PROVIDER_REQUEST_REJECTED", "ACCESS_DENIED", "PROVIDER_ERROR"}:
+        return "The itinerary provider could not process this request. No itinerary was generated."
+    if code in {"GENERATION_ERROR", "INTERNAL_VALIDATION_ERROR", "ITINERARY_GENERATION_FAILED"}:
+        return "The planner could not finish generating the itinerary."
+    return None

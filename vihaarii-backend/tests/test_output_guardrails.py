@@ -169,6 +169,33 @@ class OutputGraphTests(unittest.IsolatedAsyncioTestCase):
             AirportData("GOI", "Goa", "Goa", "IN", 15, 74, "large_airport"),
         ], None, InMemorySaver())
 
+    async def test_provider_rejection_is_not_a_validation_failure(self):
+        self.extract.return_value = TravelIntent(**INTENT)
+        self.planner.ainvoke.side_effect = httpx.HTTPStatusError(
+            "PRIVATE_RESPONSE", request=httpx.Request("POST", "https://example.org"),
+            response=httpx.Response(400),
+        )
+        with self.assertLogs("services.generation", level="WARNING") as logs:
+            result = await run_travel_agent(self.graph, "plan")
+        self.assertIn("http_status=400", str(logs.output))
+        self.assertNotIn("PRIVATE_RESPONSE", str(logs.output) + str(result))
+        self.assertEqual(result["service_status"]["itinerary"], "FAILED")
+        self.assertEqual(result["itinerary_attempts"], 1)
+        self.assertIn("provider", result["answer"])
+
+    async def test_oversize_request_retries_with_smaller_payload(self):
+        self.extract.return_value = TravelIntent(**INTENT)
+        self.planner.ainvoke.side_effect = [
+            httpx.HTTPStatusError("large", request=httpx.Request("POST", "https://example.org"),
+                                  response=httpx.Response(413)),
+            PLAN,
+        ]
+        result = await run_travel_agent(self.graph, "plan")
+        self.assertEqual(result["planning_status"], "COMPLETE")
+        first, second = [call.args[0][1].content for call in self.planner.ainvoke.call_args_list]
+        self.assertLess(len(second), len(first))
+        self.assertEqual(json.loads(first)["travel_requirements"], json.loads(second)["travel_requirements"])
+
     async def test_itinerary_transport_recovery_then_semantic_repair(self):
         self.extract.return_value = TravelIntent(**INTENT)
         self.planner.ainvoke.side_effect = [

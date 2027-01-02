@@ -18,7 +18,7 @@ class AttractionTests(unittest.TestCase):
             patch("services.schedule_evidence.configured_venues", return_value=[])
         )
         self.model = self.enterContext(patch("agents.itinerary.structured_llm", ainvoke=AsyncMock()))
-        self.enterContext(patch.dict(os.environ, TRIPBUDDY_ATTRACTIONS_URL=""))
+        self.enterContext(patch.dict(os.environ, VIHAARII_ATTRACTIONS_URL=""))
         self.state = {
             "travel_intent": dict(INTENT, travel_pace="RELAXED"),
             "travel_evidence": {"snapshot_id": "a" * 32},
@@ -29,7 +29,7 @@ class AttractionTests(unittest.TestCase):
         )
 
     def test_lookup_once_and_retry_verified_minimum(self):
-        os.environ["TRIPBUDDY_ATTRACTIONS_URL"] = "https://example.org/places"
+        os.environ["VIHAARII_ATTRACTIONS_URL"] = "https://example.org/places"
         records = [
             None,
             dict(self.venue, destination="London"),
@@ -80,7 +80,7 @@ class AttractionTests(unittest.TestCase):
         self.assertEqual(visit["duration_status"], "ESTIMATED")
 
     def test_unavailable_feed_allows_uncited_activities(self):
-        os.environ["TRIPBUDDY_ATTRACTIONS_URL"] = "https://example.org/places"
+        os.environ["VIHAARII_ATTRACTIONS_URL"] = "https://example.org/places"
         self.model.ainvoke.return_value = draft(
             dict(stop("09:00", 15), category="museum"),
             dict(stop("12:00", 30, location="Hotel"), category="rest"),
