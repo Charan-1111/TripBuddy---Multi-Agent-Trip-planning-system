@@ -90,10 +90,10 @@ def get_accepted_hotels(
     }:
         return []
 
-    if result.data_provider != "tavily":
+    if result.data.provider != "tavily":
         return []
 
-    if result.task_id != f"{state['request_id']}":
+    if result.task_id != f"{state['request_id']}.hotel_agent":
         return []
 
     accepted_ids = [

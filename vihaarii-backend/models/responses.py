@@ -16,6 +16,16 @@ ServiceStatus = Literal[
 ]
 
 
+def search_service_status(service: str, status: str, intent: TravelIntent) -> str:
+    """A successful search cannot satisfy a request for verified live pricing."""
+    if status == "SUCCESS":
+        if service == "flight" and intent.requires_live_fares:
+            return "PARTIAL_SUCCESS"
+        if service == "hotel" and intent.requires_live_hotel_prices:
+            return "PARTIAL_SUCCESS"
+    return status
+
+
 class FlightStatusResults(FlightProviderResult):
     price: None = None
     availability: Literal["UNKNOWN"] = "UNKNOWN"
@@ -108,8 +118,7 @@ class TravelResponse(BaseModel):
             if result and result.results and result.provider != expected_provider:
                 raise ValueError("Unexpected source for provider records.")
             status = result.status if result else "FAILED"
-            if key == "flight" and intent.requires_live_fares and status == "SUCCESS":
-                status = "PARTIAL_SUCCESS"
+            status = search_service_status(key, status, intent)
             if self.service_status[key] != status:
                 raise ValueError("Provider outcome mismatch.")
             if result and bool(result.results) != (status in {"SUCCESS", "PARTIAL_SUCCESS"}):
