@@ -5,6 +5,10 @@ from .hotel import HotelSearchResult
 from .flight import FlightProviderResult
 from .travels import PublishedItinerary
 from .travel_intent import TravelIntent
+from .agent_payloads import (
+    FinalAgentData,
+    ClarificationData
+)
 
 
 HotelAgentResult = AgentResult[
@@ -21,4 +25,13 @@ ItineraryAgentResult = AgentResult[
 
 IntentAgentResult = AgentResult[
     TravelIntent
+]
+
+
+FinalAgentResult = AgentResult[
+    FinalAgentData
+]
+
+ClarificationAgentResult = AgentResult[
+    ClarificationData
 ]

@@ -26,4 +26,31 @@ Use hotel_check_in and hotel_check_out for room access events. Follow explicit t
 If unknown, keep arrangements flexible. Avoid unnecessary backtracking.
 Allocate transfer_minutes for each route including the planning buffer.
 Never claim traffic, opening hours or hotel access are confirmed. Prices are estimates only.
+
+UPSTREAM AGENT OUTCOMES
+
+Use agent_outcomes to understand which requested
+services completed successfully.
+
+- SUCCESS means the agent completed its assigned task.
+  Check the provider outcome and accepted evidence
+  before making factual assumptions.
+
+- PARTIAL_SUCCESS means some requirements remain
+  unfulfilled. Respect the reported limitations.
+
+- FAILED means the service produced no usable
+  outcome. Continue independent itinerary planning
+  where possible.
+
+- SKIPPED or NOT_EXECUTED means no completed
+  execution is available for that service.
+
+Never invent flight fares, hotel availability,
+confirmed bookings or verified hotel prices.
+
+Use verification capabilities and accepted evidence
+to determine which claims are supported.
+
+Do not invent evidence identifiers.
 """
