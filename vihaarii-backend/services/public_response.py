@@ -1,5 +1,6 @@
 import logging
 
+from gaurdrails.generation_errors import itinerary_failure_message
 from gaurdrails.budget_validator import normalize_budget
 from models import PublishedItinerary, TravelIntent
 from models.responses import BudgetSummary, TravelResponse, WarningMessage, outcome, search_service_status
@@ -92,14 +93,12 @@ def public_response(state: dict, thread_id: str) -> dict:
 
     # Recheck the published costs against the current evidence.
     if "itinerary" in services:
-        statuses["itinerary"] = "SUCCESS" if plan else "VALIDATION_FAILED"
-
         if not plan:
-            warn(
-                "ITINERARY_UNAVAILABLE",
-                "A valid itinerary could not be generated.",
-            )
+            failure = itinerary_failure_message(errors)
+            statuses["itinerary"] = "FAILED" if failure else "VALIDATION_FAILED"
+            warn("ITINERARY_UNAVAILABLE", failure or "A valid itinerary could not be generated.")
         else:
+            statuses["itinerary"] = "SUCCESS"
             published = PublishedItinerary.model_validate(plan)
             costs = published.budget_assessment
             checked = assess_budget(published, trip, evidence.selected_prices)

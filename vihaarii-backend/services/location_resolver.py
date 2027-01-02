@@ -1,3 +1,9 @@
+from constants.search_limits import (
+    AIRPORT_SEARCH_RADIUS_KM,
+    MAX_DESTINATION_AIRPORTS,
+    MAX_GPS_ORIGIN_AIRPORTS,
+    MAX_ORIGIN_AIRPORTS,
+)
 from graph import TravelState
 from logic import find_nearby_airports
 from models import (
@@ -88,7 +94,7 @@ class LocationResolver:
 
     def nearby_codes(self, coordinates, limit):
         return [airport.iata_code for airport, _ in find_nearby_airports(
-            coordinates, self.airports, limit=limit, max_radius=150
+            coordinates, self.airports, limit=limit, max_radius=AIRPORT_SEARCH_RADIUS_KM
         )]
 
     async def resolve(self, state: TravelState) -> dict:
@@ -110,7 +116,9 @@ class LocationResolver:
                     return self.ask(side, "not_found")
                 codes[side] = [code]
             elif side == "origin" and not place:
-                codes[side] = self.nearby_codes((state["latitude"], state["longitude"]), 1)
+                codes[side] = self.nearby_codes(
+                    (state["latitude"], state["longitude"]), MAX_GPS_ORIGIN_AIRPORTS
+                )
             else:
                 if side in confirmed:
                     location = GeocodingResult.model_validate(confirmed[side])
@@ -127,9 +135,8 @@ class LocationResolver:
                     if resolution.status == "AMBIGUOUS":
                         return self.ask(side, "ambiguous", resolution.candidates)
                     location = resolution.location
-                codes[side] = self.nearby_codes(
-                    (location.lat, location.lon), 3 if side == "origin" else 1
-                )
+                limit = MAX_ORIGIN_AIRPORTS if side == "origin" else MAX_DESTINATION_AIRPORTS
+                codes[side] = self.nearby_codes((location.lat, location.lon), limit)
             if not codes[side]:
                 return self.ask(side, "airport")
 

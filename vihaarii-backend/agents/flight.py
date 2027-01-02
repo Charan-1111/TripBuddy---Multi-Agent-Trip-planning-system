@@ -115,8 +115,11 @@ class FlightAgent:
         # Above code is for future
 
         result = await self.execute_flight_search(state)
+
         attempts = state.get("flight_attempts", 0) + 1
+        
         record_search_attempt(state["request_id"], result, attempts)
+        
         if attempts > 1:
             result.execution_time_ms += state["flight_agent_result"]["execution_time_ms"]
 
