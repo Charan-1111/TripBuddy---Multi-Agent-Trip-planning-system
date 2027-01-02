@@ -6,8 +6,8 @@ from models import TravelIntent, TripItinerary
 from models.evidence import TravelEvidence
 from models.expense import ProviderPrice
 from services.expense_reconciliation import assess_budget, reconcile_expenses
-from test_evidence import INTENT, PLAN
-from test_schedule import draft, stop
+from tests.test_evidence import INTENT, PLAN
+from tests.test_schedule import draft, stop
 
 
 class ExpenseTests(unittest.TestCase):

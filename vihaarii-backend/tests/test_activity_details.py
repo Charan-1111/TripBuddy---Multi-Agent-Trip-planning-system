@@ -10,8 +10,8 @@ from gaurdrails.itinerary_validator import validate_itinerary_requirements
 from models import TravelIntent, TripItinerary
 from models.travels import OvernightTransport, PublishedItinerary
 from services.schedule_evidence import Venue
-from test_evidence import INTENT
-from test_schedule import draft, stop
+from tests.test_evidence import INTENT
+from tests.test_schedule import draft, stop
 
 
 LEG = {

@@ -9,9 +9,9 @@ from agents.itinerary import itinerary_agent
 from gaurdrails.feasibility_validator import validate_time_windows
 from models import TravelIntent, TripItinerary
 from services.schedule_evidence import Venue
-from test_evidence import INTENT
+from tests.test_evidence import INTENT
 from tools.routing_tool import RouteCache
-from test_schedule import draft, stop
+from tests.test_schedule import draft, stop
 
 
 def matrix(seconds=600.1):
@@ -36,7 +36,7 @@ def trip(start="10:30"):
 class FeasibilityTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch.dict(os.environ, {
-            "VIHAARII_DRIVING_TABLE_URL": "https://example.org/table/v1/driving",
+            "TRIPBUDDY_DRIVING_TABLE_URL": "https://example.org/table/v1/driving",
             "ROUTE_BUFFER_MINUTES": "5",
         }))
         self.enterContext(patch(

@@ -34,6 +34,7 @@ class GeocodingResult(BaseModel):
     lon: float = Field(ge=-180, le=180)
     display_name: str = Field(min_length=1, max_length=500)
     name: str | None = None
+    namedetails: dict[str, str] | None = None
     importance: float | None = None
     addresstype: str | None = None
     address: GeocodingAddress | None = None
