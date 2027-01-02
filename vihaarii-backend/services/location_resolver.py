@@ -34,15 +34,45 @@ class LocationResolver:
 
         # Prominence can order choices but cannot establish the user's intent.
         choices = sorted(unique.values(), key=lambda c: c.importance or 0, reverse=True)
-        first = choices[0]
-        names = {first.display_name.casefold(), first.display_name.split(",")[0].strip().casefold()}
-        if first.name:
-            names.add(first.name.casefold())
-        exact = place.strip().casefold() in names
-        settlement = first.addresstype in (None, "city", "town", "village", "municipality")
-        if len(choices) == 1 and exact and settlement and not incomplete:
-            return LocationResolution(status="RESOLVED", location=first)
+        if len(choices) == 1 and not incomplete and self.matches_place(place, choices[0]):
+            return LocationResolution(status="RESOLVED", location=choices[0])
         return LocationResolution(status="AMBIGUOUS", candidates=choices)
+
+    def matches_place(self, place: str, candidate: GeocodingResult) -> bool:
+        query = place.strip().casefold()
+        names = {
+            candidate.display_name.casefold(),
+            candidate.display_name.split(",")[0].strip().casefold(),
+        }
+        if candidate.name:
+            names.add(candidate.name.casefold())
+        for key, value in (candidate.namedetails or {}).items():
+            if key == "name" or key.startswith("name:"):
+                names.add(value.strip().casefold())
+
+        if query not in names:
+            return False
+
+        if candidate.addresstype in (None, "city", "town", "village", "municipality"):
+            return True
+
+        # A regional name alone cannot identify the city served by the airport.
+        if candidate.addresstype not in {"state", "province", "prefecture", "administrative"}:
+            return False
+
+        country = candidate.address.country_code if candidate.address else None
+        if not country:
+            return False
+
+        nearby = self.nearby_codes((candidate.lat, candidate.lon), limit=1)
+        if not nearby:
+            return False
+
+        airport = self.by_iata[nearby[0].upper()]
+        return (
+            airport.country_code.upper() == country.upper()
+            and (airport.city or "").strip().casefold() == query
+        )
 
     async def resolve_place(self, place, country_code=None, region=None):
         query = f"{place}, {region}" if region else place
