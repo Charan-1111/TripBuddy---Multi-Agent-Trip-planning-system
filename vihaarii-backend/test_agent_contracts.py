@@ -64,3 +64,38 @@ class AgentContractTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.data.validated_answer, update["validated_answer"])
         self.assertFalse(result.data.fallback_used)
         self.assertIsNone(result.data.draft)
+
+    async def test_delhi_hotel_follow_up(self):
+        from langgraph.checkpoint.memory import InMemorySaver
+        from langsmith import tracing_context
+
+        from graph import build_travel_agent
+        from logic import run_travel_agent
+        from models import HotelSearchResult, ProviderResult
+        from services.agent_context import get_accepted_hotels
+        from services.evidence_builder import current_evidence
+
+        hotels = ProviderResult[HotelSearchResult](
+            provider="tavily",
+            status="SUCCESS",
+            results=[HotelSearchResult(title="Delhi Hotel", url="https://example.org", description="Central")],
+        )
+        for live_prices in (False, True):
+            with self.subTest(live_prices=live_prices), tracing_context(enabled=False), patch(
+                "agents.travel_intent.extract_travel_intent",
+                side_effect=[
+                    TravelIntent(requested_services=["hotel"], adults=2, departure_date="2099-01-03",
+                                 return_date="2099-01-05", requires_live_hotel_prices=live_prices),
+                    TravelIntent(destination="Delhi", destination_country_code="IN"),
+                ],
+            ), patch("agents.hotel.tavily_search", return_value=hotels):
+                graph = build_travel_agent([], None, InMemorySaver())
+                first = await run_travel_agent(graph, "Hotels for two adults, January 3–5, 2099")
+                self.assertIn("destination", first["missing_fields"])
+                thread = first["thread_id"]
+                reply = await run_travel_agent(graph, "Delhi, India", thread_id=thread)
+                expected = "PARTIAL_SUCCESS" if live_prices else "SUCCESS"
+                self.assertEqual(reply["service_status"]["hotel"], expected)
+                snapshot = await graph.aget_state({"configurable": {"thread_id": thread}})
+                state = snapshot.values
+                self.assertEqual(get_accepted_hotels(state, current_evidence(state)), hotels.results)

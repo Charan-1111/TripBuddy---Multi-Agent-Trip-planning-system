@@ -2,11 +2,10 @@ import logging
 
 from gaurdrails.budget_validator import normalize_budget
 from models import PublishedItinerary, TravelIntent
-from models.responses import BudgetSummary, TravelResponse, WarningMessage, outcome
+from models.responses import BudgetSummary, TravelResponse, WarningMessage, outcome, search_service_status
 from services.evidence_builder import current_evidence
 from services.expense_reconciliation import assess_budget, party_size
 from services.telemetry import metric
-from .agent_context import get_hotel_agent_result
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +23,7 @@ def public_response(state: dict, thread_id: str) -> dict:
     def warn(code, message):
         warnings.append(WarningMessage(code=code, message=message))
 
-    hotel_result = get_hotel_agent_result(state)
+    trip = TravelIntent.model_validate(intent) if services else None
 
     # Only expose provider results that match the current evidence.
     for service in ("flight", "hotel"):
@@ -33,15 +32,7 @@ def public_response(state: dict, thread_id: str) -> dict:
 
         status = getattr(evidence, f"{service}_status") or "FAILED"
 
-        statuses[service] = status
-
-        if (
-            service == "hotel"
-            and hotel_result is not None
-            and hotel_result.status == "PARTIAL_SUCCESS"
-            and status == "SUCCESS"
-        ):
-            statuses["hotel"] = "PARTIAL_SUCCESS"
+        statuses[service] = search_service_status(service, status, trip)
 
         key = f"{service}_results"
         result = state.get(key)
@@ -49,8 +40,6 @@ def public_response(state: dict, thread_id: str) -> dict:
             providers[key] = result
 
         if service == "flight" and intent.get("requires_live_fares"):
-            if status == "SUCCESS":
-                statuses[service] = "PARTIAL_SUCCESS"
             warn(
                 "LIVE_FARES_UNSUPPORTED",
                 "The flight status provider cannot supply live fares.",
@@ -85,8 +74,7 @@ def public_response(state: dict, thread_id: str) -> dict:
     # Start with the requested budget until a validated plan supplies costs.
     budget = None
 
-    if services:
-        trip = TravelIntent.model_validate(intent)
+    if trip is not None:
         total = None
 
         if trip.total_budget is not None:
