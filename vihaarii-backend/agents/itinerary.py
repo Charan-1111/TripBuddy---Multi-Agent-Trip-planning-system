@@ -27,7 +27,7 @@ from services.agent_execution import (
     build_task_id,
     elapsed_ms,
 )
-
+from services.agent_context import build_agent_context
 
 
 structured_llm = llm.with_structured_output(TripItinerary, method="json_schema")
@@ -167,7 +167,9 @@ async def itinerary_agent(state: TravelState, *, graph_recovery: bool = False):
 
 async def generate_itinerary(state: TravelState, run: Generation):
     intent = TravelIntent.model_validate(state["travel_intent"])
+
     evidence = current_evidence(state)
+
     if run.deadline <= time.monotonic():
         run.fail("DEADLINE_EXCEEDED")
         return None
@@ -178,7 +180,15 @@ async def generate_itinerary(state: TravelState, run: Generation):
     if not configured_buffer.isdecimal() or len(configured_buffer) > 4:
         configured_buffer = "0"
     buffer_minutes = min(int(configured_buffer), 1440)
+
     summary = evidence.planning_summary()
+
+    summary["agent_outcomes"] = build_agent_context(
+        state= state,
+        evidence= evidence
+    )
+
+
     summary["attractions"] = [
         candidate.model_dump(
             include={
